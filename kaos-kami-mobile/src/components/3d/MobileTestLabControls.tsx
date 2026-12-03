@@ -9,9 +9,12 @@ import {
   Sparkles,
   RefreshCw,
   Sliders,
+  Eye,
+  Compass,
 } from 'lucide-react';
 import {
   useMobileStudioStore,
+  type MobileDecalSide,
   type SpecialInkEffect,
   type StretchDirection,
   type TestLabMode,
@@ -20,6 +23,7 @@ import {
 import { useMobileDeviceTier } from '@/hooks/useMobileDeviceTier';
 import { useShallow } from 'zustand/shallow';
 import { haptic } from '@/lib/bridge/haptics';
+import { QC_GRAZING_PRESETS } from '@/lib/3d/mobileQcLighting';
 import {
   U_MAX_ELONG,
   elongationPercent,
@@ -53,6 +57,13 @@ export function MobileTestLabControls() {
     setStretchDirection,
     flashlightFocus,
     setFlashlightFocus,
+    qcGrazingDeg,
+    setQcGrazingDeg,
+    qcSide,
+    setQcSide,
+    qcAzimuth,
+    setQcAzimuth,
+    qcLux,
     setActiveAnimation,
   } = useMobileStudioStore(
     useShallow((s) => ({
@@ -70,6 +81,13 @@ export function MobileTestLabControls() {
       setStretchDirection: s.setStretchDirection,
       flashlightFocus: s.flashlightFocus,
       setFlashlightFocus: s.setFlashlightFocus,
+      qcGrazingDeg: s.qcGrazingDeg,
+      setQcGrazingDeg: s.setQcGrazingDeg,
+      qcSide: s.qcSide,
+      setQcSide: s.setQcSide,
+      qcAzimuth: s.qcAzimuth,
+      setQcAzimuth: s.setQcAzimuth,
+      qcLux: s.qcLux,
       setActiveAnimation: s.setActiveAnimation,
     }))
   );
@@ -108,11 +126,8 @@ export function MobileTestLabControls() {
       {/* Header */}
       <div className="flex justify-between items-center pb-2 border-b border-white/10">
         <span className="text-xs font-mono font-bold tracking-wider text-white flex items-center gap-1.5">
-          <Activity size={15} className="text-[#FF6B35] animate-pulse" />
-          <span>3D TEST LAB</span>
-          <span className="text-[9px] font-mono font-bold uppercase px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/30">
-            BETA
-          </span>
+          <Activity size={15} className="text-[#FF6B35]" />
+          <span>SIMULASI BAHAN &amp; QC 3D</span>
         </span>
         <span className="text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded-full border border-[#FF6B35]/30 bg-[#FF6B35]/10 text-[#FF6B35]">
           {testLabMode === 'none' ? 'STANDAR' : testLabMode.toUpperCase()}
@@ -275,12 +290,75 @@ export function MobileTestLabControls() {
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-white flex items-center gap-1.5">
               <Flashlight size={13} className="text-[#FF6B35]" />
-              Inspeksi Senter 3D & Tinta Spesial
+              Senter QC &amp; Tinta Spesial
             </span>
             <span className="text-[10px] font-mono text-emerald-400 font-bold flex items-center gap-1">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
-              DARKROOM AKTIF
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+              {qcLux > 0 ? `≈ ${qcLux} lux` : 'DARKROOM'}
             </span>
+          </div>
+
+          <div className="space-y-1.5">
+            <span className="text-[10px] font-mono font-bold text-zinc-400 uppercase flex items-center gap-1">
+              <Eye size={11} className="text-[#FF6B35]" />
+              <span>Sudut Raking QC:</span>
+            </span>
+            <div className="grid grid-cols-4 gap-1">
+              {QC_GRAZING_PRESETS.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => setQcGrazingDeg(p.deg)}
+                  className={`py-1.5 rounded-lg border text-[10px] font-mono font-bold ${
+                    qcGrazingDeg === p.deg
+                      ? 'bg-[#FF6B35] text-white border-[#FF6B35]'
+                      : 'bg-zinc-900 border-zinc-800 text-zinc-400'
+                  }`}
+                >
+                  {p.deg}°
+                </button>
+              ))}
+            </div>
+            <div className="grid grid-cols-4 gap-1">
+              {(
+                [
+                  { id: 'front', label: 'Depan' },
+                  { id: 'back', label: 'Blkg' },
+                  { id: 'left_sleeve', label: 'Lgn Kiri' },
+                  { id: 'right_sleeve', label: 'Lgn Kanan' },
+                ] as Array<{ id: MobileDecalSide; label: string }>
+              ).map((s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  onClick={() => setQcSide(s.id)}
+                  className={`py-1 rounded-lg border text-[10px] font-sans font-semibold ${
+                    qcSide === s.id
+                      ? 'bg-[#FF6B35]/20 border-[#FF6B35] text-[#FF6B35]'
+                      : 'bg-zinc-900 border-zinc-800 text-zinc-400'
+                  }`}
+                >
+                  {s.label}
+                </button>
+              ))}
+            </div>
+            <div className="flex justify-between text-[10px] font-mono text-zinc-400">
+              <span className="flex items-center gap-1">
+                <Compass size={11} />
+                <span>AZIMUTH:</span>
+              </span>
+              <span className="text-[#FF6B35] font-bold">{qcAzimuth}°</span>
+            </div>
+            <input
+              type="range"
+              min="0"
+              max="360"
+              step="15"
+              value={qcAzimuth}
+              onChange={(e) => setQcAzimuth(parseInt(e.target.value, 10))}
+              className="w-full accent-[#FF6B35]"
+              aria-label="Azimuth cahaya senter"
+            />
           </div>
 
           <div className="grid grid-cols-2 gap-1.5">
@@ -335,9 +413,9 @@ export function MobileTestLabControls() {
             </div>
             <input
               type="range"
-              min="0.18"
-              max="0.75"
-              step="0.03"
+              min="0.15"
+              max="0.85"
+              step="0.02"
               value={flashlightFocus}
               onChange={(e) => setFlashlightFocus(parseFloat(e.target.value))}
               className="w-full accent-[#FF6B35]"

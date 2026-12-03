@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { ChatMessage, User, UserPresence } from "@/lib/drizzle-schema";
-import { eq, or, and, desc, inArray } from "drizzle-orm";
+import { desc, inArray } from "drizzle-orm";
+import { getAuthenticatedUser } from "@/lib/security/authGuard";
 import { checkRateLimitAsync, getClientIp, rateLimitHeaders } from "@/lib/security/rateLimiter";
 
 export const dynamic = "force-dynamic";
@@ -13,19 +13,27 @@ export async function GET(req: NextRequest) {
     if (rl.isLimited) {
       return NextResponse.json({ error: "Terlalu sering. Tunggu sebentar." }, { status: 429, headers: rateLimitHeaders(rl, 30) });
     }
-    const session = await auth.api.getSession({ headers: req.headers }).catch(() => null);
-    const user = session?.user;
+    const user = await getAuthenticatedUser().catch(() => null);
     if (!user?.id) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const role = (user as any)?.role || "CUSTOMER";
-    if (!["ADMIN", "SUPER_ADMIN", "PRODUCTION_STAFF"].includes(role)) {
+    if (!["ADMIN", "SUPER_ADMIN", "PRODUCTION_STAFF"].includes(user.role)) {
       return NextResponse.json({ error: "Forbidden: Khusus pengelola workshop" }, { status: 403 });
     }
 
-    // Ambil 300 pesan terakhir untuk merangkum percakapan per user
+    // Proyeksi kolom TANPA attachments agar tidak menarik ratusan MB base64 ke Worker RAM.
     const recentMessages = await db.query.ChatMessage.findMany({
+      columns: {
+        id: true,
+        senderId: true,
+        receiverId: true,
+        senderRole: true,
+        senderName: true,
+        content: true,
+        isRead: true,
+        createdAt: true,
+      },
       orderBy: (t, { desc }: any) => desc(t.createdAt),
       limit: 300,
     });

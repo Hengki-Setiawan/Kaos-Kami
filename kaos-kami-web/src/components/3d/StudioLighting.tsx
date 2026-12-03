@@ -27,13 +27,13 @@ const ReactiveExposure: React.FC<{ value: number }> = ({ value }) => {
 // M2.6: lantai studio — lingkaran matte receiveShadow + refleksi TIPIS khusus
 // high-tier (mixStrength 0.08 dalam rentang 0.05–0.12). Tier mid/low = matte
 // polos (nol biaya shader reflektor di HP).
-const StudioFloor: React.FC<{ color: string; reflective: boolean }> = ({ color, reflective }) => {
+const StudioFloor: React.FC<{ color: string; reflective: boolean; isLight: boolean }> = ({ color, reflective, isLight }) => {
   const reflectorArgs = useMemo(
     () => ({
       blur: [280, 60] as [number, number],
       resolution: 1024,
       mixBlur: 1,
-      mixStrength: 0.08, // M2.6: refleksi tipis high-tier saja
+      mixStrength: 0.08,
       roughness: 0.9,
       depthScale: 1,
       minDepthThreshold: 0.4,
@@ -45,20 +45,32 @@ const StudioFloor: React.FC<{ color: string; reflective: boolean }> = ({ color, 
     [color]
   );
   return (
-    <mesh name="studio-floor" rotation-x={-Math.PI / 2} position={[0, -1.28, 0]} receiveShadow>
-      <planeGeometry args={[40, 40]} />
-      {reflective ? (
-        <MeshReflectorMaterial {...reflectorArgs} />
-      ) : (
-        // Matte polos tier-low/mid: 1 draw call, tanpa render-target ekstra.
-        <meshStandardMaterial color={color} roughness={0.96} metalness={0} />
-      )}
-    </mesh>
+    <group name="studio-floor">
+      {/* Podium/lantai studio tepat di bawah hem baju & ContactShadows (-0.82) */}
+      <mesh name="studio-floor" rotation-x={-Math.PI / 2} position={[0, -0.84, 0]} receiveShadow>
+        <circleGeometry args={[isLight ? 1.55 : 2.8, 64]} />
+        {reflective && !isLight ? (
+          <MeshReflectorMaterial {...reflectorArgs} />
+        ) : (
+          <meshStandardMaterial
+            color={color}
+            roughness={0.96}
+            metalness={0}
+            envMapIntensity={isLight ? 0.25 : 0.5}
+          />
+        )}
+      </mesh>
+      {/* Ring tepi tipis panggung studio agar batas lantai tegas namun tetap bersih */}
+      <mesh name="studio-floor" rotation-x={-Math.PI / 2} position={[0, -0.838, 0]}>
+        <ringGeometry args={[isLight ? 1.535 : 2.78, isLight ? 1.55 : 2.8, 64]} />
+        <meshBasicMaterial color={isLight ? "#94a3b8" : "#1e293b"} transparent opacity={isLight ? 0.35 : 0.35} />
+      </mesh>
+    </group>
   );
 };
 
 export const StudioLighting: React.FC = () => {
-  const { studioTheme, lightingPreset, selectedColor, testLabMode, inspectMode, viewMode } = useConfiguratorStore(
+  const { studioTheme, lightingPreset, selectedColor, testLabMode, inspectMode, viewMode, activePhase, isMobile, isArModalOpen } = useConfiguratorStore(
     useShallow((s) => ({
       studioTheme: s.studioTheme,
       lightingPreset: s.lightingPreset,
@@ -66,6 +78,9 @@ export const StudioLighting: React.FC = () => {
       testLabMode: s.testLabMode,
       inspectMode: s.inspectMode,
       viewMode: s.viewMode,
+      activePhase: s.activePhase,
+      isMobile: s.isMobile,
+      isArModalOpen: s.isArModalOpen,
     }))
   );
   // Tiering HP: tier-low = rig ramping (hemi+key+fill+rear), TANPA spot /
@@ -74,8 +89,8 @@ export const StudioLighting: React.FC = () => {
   const isLow = tier === "low" || tier === "no-webgl";
   const isHigh = tier === "high";
 
-  // Redupkan pencahayaan ruangan saat mode Senter 3D aktif agar sorotan senter & pantulan 3M dramatis
-  const isFlashlight = testLabMode === "flashlight";
+  // Redupkan pencahayaan ruangan saat mode Senter 3D aktif (kecuali di dalam modal AR)
+  const isFlashlight = testLabMode === "flashlight" && !isArModalOpen;
   const testLabDim = isFlashlight ? 0.04 : 1.0;
 
   const isLightMode = !isFlashlight && studioTheme === "gallery";
@@ -84,13 +99,12 @@ export const StudioLighting: React.FC = () => {
     isFlashlight
       ? "#030304"
       : studioTheme === "gallery"
-        ? "#F8FAFC"
+        ? "#BCC7D6"
         : studioTheme === "concrete"
           ? "#141518"
           : "#0A0B10";
 
-  // A1: lampu ADAPTIF warna kain — kain gelap "terbakar" jadi abu belang oleh
-  // key+rim bila intensitas penuh. darkFactor 0.55 (hitam) → 1.0 (putih).
+  // A1: lampu ADAPTIF warna kain — jaga minimum 0.82 agar kain gelap (Navy/Hitam) tetap punya kontras lipatan & sheen benang!
   const lum = (() => {
     try {
       const c = new Color(selectedColor as any);
@@ -99,7 +113,7 @@ export const StudioLighting: React.FC = () => {
       return 0.5;
     }
   })();
-  const darkFactor = Math.min(1, Math.max(0.55, 0.55 + lum * 1.6));
+  const darkFactor = Math.min(1, Math.max(0.82, 0.82 + lum * 0.8));
   const k = (v: number) => v * (isLightMode ? 1 : darkFactor);
 
   // Kalibrasi suhu warna lampu berdasarkan SUASANA CAHAYA (Golden, Sunset, Galeri)
@@ -128,12 +142,12 @@ export const StudioLighting: React.FC = () => {
     ? "#64748B"
     : "#2a2b30";
 
-  const hemiIntensity = (isLightMode ? 0.28 : 0.4) * testLabDim;
+  const hemiIntensity = (isLightMode ? (lum > 0.65 ? 0.58 : 0.72) : 0.4) * testLabDim;
 
-  const keyIntensity = (lightingPreset === "cyber" ? k(2.2) : isLightMode ? (lum > 0.6 ? 1.05 : 1.55) : k(2.2)) * testLabDim;
-  const fillIntensity = (isLightMode ? (lum > 0.6 ? 0.32 : 0.45) : k(0.6)) * testLabDim;
-  const spotIntensity = (isLightMode ? (lum > 0.6 ? 0.45 : 0.45) : k(0.6)) * testLabDim;
-  const rimIntensity = (lightingPreset === "cyber" ? k(0.8) : isLightMode ? (lum > 0.6 ? 0.95 : 0.55) : k(0.8)) * testLabDim;
+  const keyIntensity = (lightingPreset === "cyber" ? k(2.2) : isLightMode ? (lum > 0.65 ? 1.68 : 1.9) : k(2.3)) * testLabDim;
+  const fillIntensity = (isLightMode ? (lum > 0.65 ? 0.58 : 0.62) : k(0.55)) * testLabDim;
+  const spotIntensity = (isLightMode ? (lum > 0.65 ? 0.42 : 0.45) : k(0.6)) * testLabDim;
+  const rimIntensity = (lightingPreset === "cyber" ? k(0.8) : isLightMode ? (lum > 0.65 ? 1.05 : 0.55) : k(0.8)) * testLabDim;
 
   return (
     <>
@@ -150,15 +164,15 @@ export const StudioLighting: React.FC = () => {
           terbaca, bukan flat seperti ambientLight tunggal). */}
       <hemisphereLight args={[hemiSky, hemiGround, hemiIntensity]} />
 
-      {/* 2. Key depan-kanan — terkalibrasi agar kain putih tidak terbakar di mode terang */}
+      {/* 2. Key depan-kanan — shadow 2048px + radius 2.5 di high-tier agar lipatan kain tajam */}
       <directionalLight
         position={[2.8, 5.0, 4.0]}
         intensity={keyIntensity}
         color={keyColor}
         castShadow={!isLow}
-        shadow-mapSize={[1024, 1024]}
+        shadow-mapSize={[isHigh ? 2048 : 1024, isHigh ? 2048 : 1024]}
         shadow-bias={-0.0001}
-        shadow-radius={5}
+        shadow-radius={2.5}
         shadow-camera-near={0.5}
         shadow-camera-far={15}
         shadow-camera-left={-1.5}
@@ -197,16 +211,49 @@ export const StudioLighting: React.FC = () => {
         />
       )}
 
-      {/* M2.6: lantai & bayangan lantai studio HANYA dirender saat mode studio agar landing page bersih tanpa bercak bayangan */}
-      {viewMode === "studio" && (
+      {/* Panggung 3D: podium studio matte + ContactShadows tepat di bawah kaos */}
+      {viewMode === "story" ? (
+        <group
+          name="story-stage-shadow"
+          position={[
+            isMobile ? 0 : activePhase === 1 ? 0.88 : activePhase === 2 ? 0.72 : activePhase === 3 ? -0.68 : 0,
+            -0.78,
+            0,
+          ]}
+        >
+          <mesh rotation-x={-Math.PI / 2} position={[0, -0.02, 0]} receiveShadow>
+            <circleGeometry args={[0.62, 64]} />
+            <meshStandardMaterial
+              color={isLightMode ? "#BAC6D6" : "#13151B"}
+              roughness={0.94}
+              metalness={0}
+              envMapIntensity={0.25}
+            />
+          </mesh>
+          <mesh rotation-x={-Math.PI / 2} position={[0, -0.018, 0]}>
+            <ringGeometry args={[0.608, 0.62, 64]} />
+            <meshBasicMaterial color={isLightMode ? "#94A3B8" : "#334155"} transparent opacity={0.42} />
+          </mesh>
+          <ContactShadows
+            position={[0, 0, 0]}
+            opacity={isLightMode ? 0.36 : 0.44}
+            scale={1.35}
+            blur={2.4}
+            far={2.4}
+            frames={1}
+            resolution={isLow ? 256 : 512}
+            color={shadowColor}
+          />
+        </group>
+      ) : !isArModalOpen ? (
         <>
-          <StudioFloor color={floorColor} reflective={isHigh} />
+          <StudioFloor color={floorColor} reflective={isHigh} isLight={isLightMode} />
           <group name="studio-floor">
             <ContactShadows
-              position={[0, -1.25, 0]}
-              opacity={0.35}
-              scale={4.5}
-              blur={3.2}
+              position={[0, -0.82, 0]}
+              opacity={isLightMode ? 0.34 : 0.35}
+              scale={3.0}
+              blur={2.4}
               far={3.5}
               frames={1}
               resolution={isLow ? 256 : 512}
@@ -214,7 +261,7 @@ export const StudioLighting: React.FC = () => {
             />
           </group>
         </>
-      )}
+      ) : null}
     </>
   );
 };

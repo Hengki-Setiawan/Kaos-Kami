@@ -27,13 +27,14 @@ interface PrintZoneGuideInnerProps extends PrintZoneGuideProps {
 }
 
 const PrintZoneGuideInner: React.FC<PrintZoneGuideInnerProps> = ({ surfaceZ, isGridMode = false }) => {
-  const { viewMode, isHideWebsiteUI, decals, selectedDecalId, activeApparel } = useConfiguratorStore(
+  const { viewMode, isHideWebsiteUI, decals, selectedDecalId, activeApparel, showMannequin } = useConfiguratorStore(
     useShallow((s) => ({
       viewMode: s.viewMode,
       isHideWebsiteUI: s.isHideWebsiteUI,
       decals: s.decals,
       selectedDecalId: s.selectedDecalId,
       activeApparel: s.activeApparel,
+      showMannequin: s.showMannequin,
     }))
   );
 
@@ -88,7 +89,7 @@ const PrintZoneGuideInner: React.FC<PrintZoneGuideInnerProps> = ({ surfaceZ, isG
     crosshairGeometry.dispose();
   }, [edgeGeometry, crosshairGeometry]);
 
-  if (viewMode !== "studio" || isHideWebsiteUI) {
+  if (viewMode !== "studio" || isHideWebsiteUI || showMannequin) {
     return null;
   }
 
@@ -140,14 +141,14 @@ const PrintZoneGuideInner: React.FC<PrintZoneGuideInnerProps> = ({ surfaceZ, isG
         <div className="flex flex-col items-center gap-1 pointer-events-none">
           {isGridMode ? (
             <div className="flex items-center gap-1 px-2 py-0.5 rounded bg-surface/90 backdrop-blur-sm border border-cyan-500/40 whitespace-nowrap shadow-md">
-              <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse" />
-              <span className="text-[8px] font-mono tracking-wider font-semibold text-cyan-300 uppercase">
-                Laser Simetri &amp; Garis Tengah
+              <span className="w-1.5 h-1.5 rounded-full bg-cyan-400" />
+              <span className="text-[9px] font-sans font-semibold text-cyan-300">
+                Garis Tengah
               </span>
             </div>
           ) : (
             <div className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-surface/90 backdrop-blur-sm border border-emerald-500/30 whitespace-nowrap">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
               <span className="text-[8px] font-mono tracking-wider font-semibold text-emerald-400 uppercase">
                 Batas Cetak {boxCm.w}×{boxCm.h}cm
               </span>

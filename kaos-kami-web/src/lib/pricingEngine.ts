@@ -150,6 +150,7 @@ export function calculate6VariablePrice(input: CalculatePricingInput): PricingBr
   const upperSize = size.toUpperCase().trim();
   if (upperSize === "XXL") sizeSurchargeIdr = 10000;
   else if (upperSize === "XXXL" || upperSize === "3XL") sizeSurchargeIdr = 20000;
+  else if (upperSize === "XXXXL" || upperSize === "4XL") sizeSurchargeIdr = 30000;
 
   // Color Treatment Surcharge — pigmen khusus +15k dipertahankan;
   // acid-wash (+30k) DIHAPUS total Sep 2026 (keputusan owner).

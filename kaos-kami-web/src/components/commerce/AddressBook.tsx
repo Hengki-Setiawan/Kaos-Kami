@@ -21,8 +21,13 @@ import {
   User,
   Compass,
 } from "lucide-react";
+import dynamic from "next/dynamic";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
-import { LocationPickerModal, type PickedLocation } from "@/components/maps/LocationPickerModal";
+import type { PickedLocation } from "@/components/maps/LocationPickerModal";
+const LocationPickerModal = dynamic(
+  () => import("@/components/maps/LocationPickerModal").then((m) => m.LocationPickerModal),
+  { ssr: false }
+);
 import { Z_CLASS_MODAL } from "@/lib/zIndex";
 
 export interface AddressRow {
@@ -484,26 +489,26 @@ export function AddressBook({
   return (
     <div className="space-y-4 font-sans">
       {/* Header & Tombol Tambah */}
-      <div className="p-5 sm:p-6 rounded-3xl bg-surface/75 dark:bg-black/40 backdrop-blur-2xl border border-border-subtle/80 dark:border-white/10 shadow-[0_12px_40px_rgba(0,0,0,0.15)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="p-5 sm:p-6 rounded-2xl bg-surface border border-border-subtle flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
             <MapPin size={16} className="text-brand-accent" />
-            <h3 className="font-sans font-bold text-sm uppercase tracking-wide text-text-primary">
+            <h3 className="font-sans font-bold text-sm text-text-primary">
               Buku Alamat Pengiriman ({addresses.length})
             </h3>
           </div>
           <p className="text-xs text-text-muted mt-1 font-sans">
-            Simpan alamat rumah, kantor, atau tujuan pengiriman untuk checkout instan tanpa mengetik ulang.
+            Simpan alamat rumah, kantor, atau tujuan pengiriman untuk pesan cepat tanpa mengetik ulang.
           </p>
         </div>
 
         <button
           type="button"
           onClick={openAddModal}
-          className="py-2.5 px-5 rounded-full bg-brand-accent text-canvas font-bold text-xs uppercase tracking-wider hover:brightness-110 active:scale-95 transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer shrink-0"
+          className="py-2.5 px-4 rounded-xl bg-brand-accent text-white font-semibold text-xs hover:brightness-110 active:scale-[0.98] transition-[filter,transform] flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
         >
           <Plus size={14} />
-          <span>TAMBAH ALAMAT BARU</span>
+          <span>Tambah Alamat</span>
         </button>
       </div>
 
@@ -525,23 +530,23 @@ export function AddressBook({
 
       {/* Daftar Kartu Alamat */}
       {addresses.length === 0 ? (
-        <div className="p-8 sm:p-10 rounded-3xl bg-surface/60 dark:bg-black/30 backdrop-blur-xl border border-dashed border-border-subtle/80 dark:border-white/10 text-center space-y-3">
-          <div className="w-12 h-12 rounded-full bg-surface-elevated flex items-center justify-center mx-auto text-text-muted">
-            <Compass size={24} />
+        <div className="p-8 sm:p-10 rounded-2xl bg-surface border border-dashed border-border-subtle text-center space-y-3">
+          <div className="w-12 h-12 rounded-full bg-canvas border border-border-subtle flex items-center justify-center mx-auto text-text-muted">
+            <Compass size={22} />
           </div>
-          <h4 className="font-sans font-bold text-sm text-text-primary uppercase">
+          <h4 className="font-sans font-bold text-sm text-text-primary">
             Belum Ada Alamat Tersimpan
           </h4>
           <p className="text-xs text-text-muted max-w-md mx-auto font-sans leading-relaxed">
-            Tambahkan alamat pengiriman pertama Anda menggunakan GPS atau ketik manual untuk kemudahan proses pengiriman sablon DTF.
+            Tambahkan alamat pengiriman pertama Anda lewat peta atau ketik manual agar proses pesan lebih cepat.
           </p>
           <button
             type="button"
             onClick={openAddModal}
-            className="mt-2 py-2 px-4 rounded-full bg-surface-elevated hover:bg-brand-accent/20 border border-border-subtle hover:border-brand-accent/40 text-brand-accent text-xs font-bold transition-all inline-flex items-center gap-2 cursor-pointer"
+            className="mt-2 py-2 px-4 rounded-xl bg-canvas hover:border-brand-accent border border-border-subtle text-brand-accent text-xs font-semibold transition-colors inline-flex items-center gap-1.5 cursor-pointer"
           >
             <Plus size={13} />
-            <span>Pasang Alamat Sekarang</span>
+            <span>Tambah Alamat Sekarang</span>
           </button>
         </div>
       ) : (
@@ -549,10 +554,10 @@ export function AddressBook({
           {addresses.map((a) => (
             <div
               key={a.id}
-              className={`p-5 rounded-3xl bg-surface/75 dark:bg-black/40 backdrop-blur-2xl transition-all flex flex-col justify-between border ${
+              className={`p-5 rounded-2xl bg-surface transition-colors flex flex-col justify-between border ${
                 a.isDefault
-                  ? "border-amber-500/50 shadow-[0_8px_30px_rgba(245,158,11,0.12)] bg-gradient-to-b from-amber-500/[0.04] to-transparent"
-                  : "border-border-subtle/80 dark:border-white/10 hover:border-brand-accent/40 shadow-sm"
+                  ? "border-amber-500/45 bg-amber-500/[0.03]"
+                  : "border-border-subtle hover:border-brand-accent/40"
               }`}
             >
               <div className="space-y-2.5">
@@ -731,7 +736,7 @@ export function AddressBook({
                   <button
                     type="button"
                     onClick={() => setIsMapModalOpen(true)}
-                    className="py-1.5 px-3 rounded-lg bg-surface border border-border-subtle hover:border-brand-accent text-text-primary font-bold text-xs transition-all flex items-center gap-1.5 cursor-pointer shadow-xs"
+                    className="py-1.5 px-3 rounded-lg bg-surface border border-border-subtle hover:border-brand-accent text-text-primary font-bold text-xs transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center gap-1.5 cursor-pointer shadow-xs"
                   >
                     <MapPin size={12} className="text-brand-accent" />
                     <span>Pilih di Peta</span>
@@ -741,7 +746,7 @@ export function AddressBook({
                     type="button"
                     disabled={isGpsLoading}
                     onClick={handleGpsDetect}
-                    className="py-1.5 px-3 rounded-lg bg-surface border border-border-subtle hover:border-brand-accent text-text-primary font-bold text-xs transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shadow-xs"
+                    className="py-1.5 px-3 rounded-lg bg-surface border border-border-subtle hover:border-brand-accent text-text-primary font-bold text-xs transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shadow-xs"
                   >
                     {isGpsLoading ? (
                       <>
@@ -782,7 +787,7 @@ export function AddressBook({
                       key={preset}
                       type="button"
                       onClick={() => setLabel(preset)}
-                      className={`py-1 px-3 rounded-lg text-xs font-bold transition-all border cursor-pointer ${
+                      className={`py-1 px-3 rounded-lg text-xs font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] border cursor-pointer ${
                         label.toLowerCase() === preset.toLowerCase()
                           ? "bg-brand-accent text-canvas border-brand-accent"
                           : "bg-surface-elevated border-border-subtle text-text-muted hover:text-text-primary"
@@ -798,7 +803,7 @@ export function AddressBook({
                   value={label}
                   onChange={(e) => setLabel(e.target.value)}
                   placeholder="Label (Rumah / Kantor)"
-                  className="w-full px-3 py-2 rounded-xl bg-surface-elevated border border-border-subtle focus:border-brand-accent text-text-primary focus:outline-none transition-all text-xs"
+                  className="w-full px-3 py-2 rounded-xl bg-surface-elevated border border-border-subtle focus:border-brand-accent text-text-primary focus:outline-none transition-[color,background-color,border-color,opacity,transform,box-shadow] text-xs"
                 />
               </div>
 
@@ -816,7 +821,7 @@ export function AddressBook({
                       value={recipientName}
                       onChange={(e) => setRecipientName(e.target.value)}
                       placeholder="Nama lengkap penerima"
-                      className="w-full pl-8 pr-3 py-2 rounded-xl bg-surface-elevated border border-border-subtle focus:border-brand-accent text-text-primary focus:outline-none transition-all text-xs"
+                      className="w-full pl-8 pr-3 py-2 rounded-xl bg-surface-elevated border border-border-subtle focus:border-brand-accent text-text-primary focus:outline-none transition-[color,background-color,border-color,opacity,transform,box-shadow] text-xs"
                     />
                   </div>
                 </div>
@@ -833,7 +838,7 @@ export function AddressBook({
                       value={phoneNumber}
                       onChange={(e) => setPhoneNumber(e.target.value)}
                       placeholder="08..."
-                      className="w-full pl-8 pr-3 py-2 rounded-xl bg-surface-elevated border border-border-subtle focus:border-brand-accent text-text-primary focus:outline-none transition-all text-xs"
+                      className="w-full pl-8 pr-3 py-2 rounded-xl bg-surface-elevated border border-border-subtle focus:border-brand-accent text-text-primary focus:outline-none transition-[color,background-color,border-color,opacity,transform,box-shadow] text-xs"
                     />
                   </div>
                 </div>
@@ -854,7 +859,7 @@ export function AddressBook({
                   value={fullAddress}
                   onChange={(e) => setFullAddress(e.target.value)}
                   placeholder="Nama jalan, nomor rumah, RT/RW"
-                  className="w-full px-3 py-2 rounded-xl bg-surface-elevated border border-border-subtle focus:border-brand-accent text-text-primary focus:outline-none transition-all text-xs font-sans leading-relaxed"
+                  className="w-full px-3 py-2 rounded-xl bg-surface-elevated border border-border-subtle focus:border-brand-accent text-text-primary focus:outline-none transition-[color,background-color,border-color,opacity,transform,box-shadow] text-xs font-sans leading-relaxed"
                 />
               </div>
 
@@ -870,7 +875,7 @@ export function AddressBook({
                     value={city}
                     onChange={(e) => setCity(e.target.value)}
                     placeholder="Makassar"
-                    className="w-full px-3 py-2 rounded-xl bg-surface-elevated border border-border-subtle focus:border-brand-accent text-text-primary focus:outline-none transition-all text-xs"
+                    className="w-full px-3 py-2 rounded-xl bg-surface-elevated border border-border-subtle focus:border-brand-accent text-text-primary focus:outline-none transition-[color,background-color,border-color,opacity,transform,box-shadow] text-xs"
                   />
                 </div>
 
@@ -884,7 +889,7 @@ export function AddressBook({
                     value={district}
                     onChange={(e) => setDistrict(e.target.value)}
                     placeholder="Kecamatan"
-                    className="w-full px-3 py-2 rounded-xl bg-surface-elevated border border-border-subtle focus:border-brand-accent text-text-primary focus:outline-none transition-all text-xs"
+                    className="w-full px-3 py-2 rounded-xl bg-surface-elevated border border-border-subtle focus:border-brand-accent text-text-primary focus:outline-none transition-[color,background-color,border-color,opacity,transform,box-shadow] text-xs"
                   />
                   <datalist id="makassar-districts-list">
                     {MAKASSAR_DISTRICTS.map((d) => (
@@ -902,7 +907,7 @@ export function AddressBook({
                     value={postalCode}
                     onChange={(e) => setPostalCode(e.target.value)}
                     placeholder="Kode pos"
-                    className="w-full px-3 py-2 rounded-xl bg-surface-elevated border border-border-subtle focus:border-brand-accent text-text-primary focus:outline-none transition-all text-xs"
+                    className="w-full px-3 py-2 rounded-xl bg-surface-elevated border border-border-subtle focus:border-brand-accent text-text-primary focus:outline-none transition-[color,background-color,border-color,opacity,transform,box-shadow] text-xs"
                   />
                 </div>
               </div>
@@ -917,7 +922,7 @@ export function AddressBook({
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   placeholder="Patokan alamat (opsional)"
-                  className="w-full px-3 py-2 rounded-xl bg-surface-elevated border border-border-subtle focus:border-brand-accent text-text-primary focus:outline-none transition-all text-xs font-sans"
+                  className="w-full px-3 py-2 rounded-xl bg-surface-elevated border border-border-subtle focus:border-brand-accent text-text-primary focus:outline-none transition-[color,background-color,border-color,opacity,transform,box-shadow] text-xs font-sans"
                 />
               </div>
 
@@ -942,14 +947,14 @@ export function AddressBook({
                   type="button"
                   disabled={isSaving}
                   onClick={() => setIsModalOpen(false)}
-                  className="py-2.5 px-4 rounded-xl border border-border-subtle hover:bg-surface-elevated text-text-muted hover:text-text-primary text-xs font-bold transition-all cursor-pointer"
+                  className="py-2.5 px-4 rounded-xl border border-border-subtle hover:bg-surface-elevated text-text-muted hover:text-text-primary text-xs font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
                   disabled={isSaving}
-                  className="py-2.5 px-5 rounded-xl bg-brand-accent text-white font-bold text-xs uppercase tracking-wider hover:brightness-110 active:scale-95 transition-all shadow-[0_0_15px_rgba(37,99,235,0.3)] flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  className="py-2.5 px-5 rounded-xl bg-brand-accent text-white font-bold text-xs uppercase tracking-wider hover:brightness-110 active:scale-95 transition-[color,background-color,border-color,opacity,transform,box-shadow] shadow-sm flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                 >
                   {isSaving ? (
                     <>

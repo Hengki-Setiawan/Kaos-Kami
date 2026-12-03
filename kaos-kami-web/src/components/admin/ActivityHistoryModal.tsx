@@ -124,7 +124,7 @@ export function ActivityHistoryModal({
               type="button"
               onClick={fetchEvents}
               disabled={loading}
-              className="p-2 rounded-xl bg-surface border border-border-subtle text-text-muted hover:text-text-primary transition-all cursor-pointer"
+              className="p-2 rounded-xl bg-surface border border-border-subtle text-text-muted hover:text-text-primary transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer"
               title="Segarkan Riwayat"
             >
               <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
@@ -132,7 +132,7 @@ export function ActivityHistoryModal({
             <button
               type="button"
               onClick={onClose}
-              className="p-2 rounded-xl bg-surface border border-border-subtle text-text-muted hover:text-text-primary transition-all cursor-pointer"
+              className="p-2 rounded-xl bg-surface border border-border-subtle text-text-muted hover:text-text-primary transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer"
               title="Tutup"
             >
               <X size={16} />
@@ -174,7 +174,7 @@ export function ActivityHistoryModal({
               return (
                 <div
                   key={item.id}
-                  className="p-3.5 rounded-xl bg-surface border border-border-subtle space-y-2 hover:border-border-strong transition-all"
+                  className="p-3.5 rounded-xl bg-surface border border-border-subtle space-y-2 hover:border-border-strong transition-[color,background-color,border-color,opacity,transform,box-shadow]"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
@@ -221,7 +221,7 @@ export function ActivityHistoryModal({
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-1.5 rounded-xl bg-canvas border border-border-subtle hover:text-text-primary text-xs font-bold transition-all cursor-pointer"
+            className="px-4 py-1.5 rounded-xl bg-canvas border border-border-subtle hover:text-text-primary text-xs font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer"
           >
             Tutup
           </button>

@@ -8,9 +8,15 @@ import type { OrbitControls as OrbitControlsImpl } from "three-stdlib";
 import { useConfiguratorStore } from "@/store/useConfiguratorStore";
 import { useShallow } from "zustand/shallow";
 
+interface Vec3Like {
+  x: number;
+  y: number;
+  z: number;
+}
+
 interface CameraRigProps {
-  targetPosition?: THREE.Vector3;
-  targetLookAt?: THREE.Vector3;
+  targetPosition?: Vec3Like;
+  targetLookAt?: Vec3Like;
 }
 
 export const CameraRig: React.FC<CameraRigProps> = ({ targetPosition, targetLookAt }) => {
@@ -27,6 +33,9 @@ export const CameraRig: React.FC<CameraRigProps> = ({ targetPosition, targetLook
     testLabMode,
     modelPosX,
     modelPosY,
+    showMannequin,
+    activeApparel,
+    npcClip,
   } = useConfiguratorStore(
     useShallow((s) => ({
       viewMode: s.viewMode,
@@ -41,16 +50,77 @@ export const CameraRig: React.FC<CameraRigProps> = ({ targetPosition, targetLook
       testLabMode: s.testLabMode,
       modelPosX: s.modelPosX,
       modelPosY: s.modelPosY,
+      showMannequin: s.showMannequin,
+      activeApparel: s.activeApparel,
+      npcClip: s.npcClip,
     }))
   );
 
-  const { camera, gl, invalidate } = useThree();
+  const { camera, gl, invalidate, size } = useThree();
   const controlsRef = useRef<OrbitControlsImpl>(null);
 
   const isMobile = useConfiguratorStore((s) => s.isMobile);
 
-  // Ukuran besar & megah: targetZ 1.46 untuk desktop, 1.82 untuk mobile dengan elevasi aman dari HUD dock
-  const targetZ = isMobile ? 1.82 : 1.46;
+  // Full-body mannequin framing when active (`pants`/`shorts`/`ragdoll` show crown-to-ankles on podium!)
+  const isFullBodyMode =
+    showMannequin && (activeApparel === "pants" || activeApparel === "shorts" || npcClip === "ragdoll");
+  const targetZ = !showMannequin
+    ? isMobile
+      ? 2.20
+      : 1.46
+    : isFullBodyMode
+      ? isMobile
+        ? 2.65
+        : 2.02
+      : isMobile
+        ? 2.40
+        : 1.76;
+  const lookOffsetY = !showMannequin ? -0.10 : isFullBodyMode ? -0.32 : -0.24;
+
+  // Sinkronkan aspect, setViewOffset & jarak kamera saat viewport resize antara desktop <-> mobile (390x844)
+  const prevMobileRef = useRef(isMobile);
+  useEffect(() => {
+    const W = size.width || gl.domElement.clientWidth || (typeof window !== "undefined" ? window.innerWidth : 1280);
+    const H = size.height || gl.domElement.clientHeight || (typeof window !== "undefined" ? window.innerHeight : 800);
+    if (W <= 0 || H <= 0) return;
+
+    const cam = camera as THREE.PerspectiveCamera;
+    cam.aspect = W / H;
+
+    if (prevMobileRef.current !== isMobile && viewMode === "studio") {
+      prevMobileRef.current = isMobile;
+      const center = controlsRef.current
+        ? controlsRef.current.target.clone()
+        : new THREE.Vector3(modelPosX, modelPosY + lookOffsetY, 0);
+      const dir = cam.position.clone().sub(center);
+      if (dir.lengthSq() < 1e-4) dir.set(0, 0.11, 1);
+      dir.normalize().multiplyScalar(targetZ);
+      cam.position.copy(center.clone().add(dir));
+      controlsRef.current?.update();
+    }
+
+    if (viewMode === "studio") {
+      const wantX =
+        isMobile || isHideWebsiteUI || isDrawerCollapsed
+          ? 0
+          : drawerPosition === "left"
+            ? 185
+            : -185;
+      const wantY =
+        isMobile && !isHideWebsiteUI && !isDrawerCollapsed
+          ? Math.round(H * 0.145)
+          : 0;
+      currentPixelOffset.current = wantX;
+      currentPixelOffsetY.current = wantY;
+      if (wantX !== 0 || wantY !== 0) {
+        cam.setViewOffset(W, H, -wantX, wantY, W, H);
+      } else {
+        cam.clearViewOffset?.();
+      }
+    }
+    cam.updateProjectionMatrix?.();
+    invalidate();
+  }, [size.width, size.height, isMobile, isHideWebsiteUI, isDrawerCollapsed, viewMode, drawerPosition, targetZ, camera, gl, modelPosX, modelPosY, invalidate]);
 
   // Viewport Offset Dinamis via Three.js camera.setViewOffset:
   // - Panel di Kiri  -> Aset 3D otomatis bergeser ke panggung KANAN (+280px)
@@ -65,7 +135,12 @@ export const CameraRig: React.FC<CameraRigProps> = ({ targetPosition, targetLook
       ? 185
       : -185;
 
+  // Di HP saat sheet bawah terbuka, geser kamera ke bawah agar kaos naik ke paruh atas layar
+  const targetPixelOffsetY =
+    isMobile && !isHideWebsiteUI && !isDrawerCollapsed && viewMode === "studio" ? 130 : 0;
+
   const currentPixelOffset = useRef(targetPixelOffset);
+  const currentPixelOffsetY = useRef(targetPixelOffsetY);
   const currentLookAt = useRef(new THREE.Vector3(modelPosX, modelPosY - 0.10, 0));
   const presetAnim = useRef<{
     from: THREE.Vector3;
@@ -75,10 +150,10 @@ export const CameraRig: React.FC<CameraRigProps> = ({ targetPosition, targetLook
     t: number;
   } | null>(null);
 
-  // Trigger re-render instan saat posisi drawer berubah (menghilangkan bug macet/stuck di demand frameloop)
+  // Trigger re-render instan saat posisi drawer/sheet berubah (menghilangkan bug macet/stuck di demand frameloop)
   useEffect(() => {
     invalidate();
-  }, [targetPixelOffset, invalidate]);
+  }, [targetPixelOffset, targetPixelOffsetY, invalidate]);
 
   // Inisialisasi posisi kamera & viewOffset saat pertama kali mount
   useEffect(() => {
@@ -91,20 +166,25 @@ export const CameraRig: React.FC<CameraRigProps> = ({ targetPosition, targetLook
         : drawerPosition === "left"
         ? 280
         : -280;
+    const initOffsetY =
+      isMobile && !isHideWebsiteUI && !isDrawerCollapsed && viewMode === "studio"
+        ? Math.round(H * 0.145)
+        : 0;
 
     currentPixelOffset.current = initOffset;
+    currentPixelOffsetY.current = initOffsetY;
 
-    if (initOffset !== 0) {
-      (camera as THREE.PerspectiveCamera).setViewOffset(W, H, -initOffset, 0, W, H);
+    if (initOffset !== 0 || initOffsetY !== 0) {
+      (camera as THREE.PerspectiveCamera).setViewOffset(W, H, -initOffset, initOffsetY, W, H);
     } else {
       (camera as THREE.PerspectiveCamera).clearViewOffset?.();
       (camera as THREE.PerspectiveCamera).updateProjectionMatrix?.();
     }
 
     if (controlsRef.current) {
-      controlsRef.current.target.set(modelPosX, modelPosY - 0.10, 0);
-      camera.position.set(modelPosX, modelPosY + 0.01, targetZ);
-      camera.lookAt(modelPosX, modelPosY - 0.10, 0);
+      controlsRef.current.target.set(modelPosX, modelPosY + lookOffsetY, 0);
+      camera.position.set(modelPosX, modelPosY + lookOffsetY + 0.11, targetZ);
+      camera.lookAt(modelPosX, modelPosY + lookOffsetY, 0);
       controlsRef.current.update();
     }
 
@@ -136,11 +216,11 @@ export const CameraRig: React.FC<CameraRigProps> = ({ targetPosition, targetLook
 
     const currentTarget = controlsRef.current
       ? controlsRef.current.target.clone()
-      : new THREE.Vector3(modelPosX, modelPosY - 0.10, 0);
+      : new THREE.Vector3(modelPosX, modelPosY + lookOffsetY, 0);
     const targetLook =
       cameraPreset === "collar"
         ? new THREE.Vector3(modelPosX, modelPosY + 0.12, 0)
-        : new THREE.Vector3(modelPosX, modelPosY - 0.10, 0);
+        : new THREE.Vector3(modelPosX, modelPosY + lookOffsetY, 0);
     const dest = baseDest.clone().add(targetLook);
 
     presetAnim.current = {
@@ -151,7 +231,41 @@ export const CameraRig: React.FC<CameraRigProps> = ({ targetPosition, targetLook
       t: 0,
     };
     invalidate();
-  }, [cameraPreset, camera, modelPosX, modelPosY, targetZ, invalidate]);
+  }, [cameraPreset, camera, modelPosX, modelPosY, targetZ, lookOffsetY, invalidate]);
+
+  // Smoothly reframe camera distance & lookAt when toggling Mannequin / Full-body Pants / Ragdoll
+  const prevFramingRef = useRef({ showMannequin, isFullBodyMode, isMobile });
+  useEffect(() => {
+    const prev = prevFramingRef.current;
+    if (
+      prev.showMannequin === showMannequin &&
+      prev.isFullBodyMode === isFullBodyMode &&
+      prev.isMobile === isMobile
+    ) {
+      return;
+    }
+    prevFramingRef.current = { showMannequin, isFullBodyMode, isMobile };
+    if (viewMode !== "studio") return;
+
+    const currentTarget = controlsRef.current
+      ? controlsRef.current.target.clone()
+      : new THREE.Vector3(modelPosX, modelPosY + lookOffsetY, 0);
+    const targetLook = new THREE.Vector3(modelPosX, modelPosY + lookOffsetY, 0);
+    const dir = camera.position.clone().sub(currentTarget);
+    if (dir.lengthSq() < 1e-4) dir.set(0, 0.11, 1);
+    dir.y = Math.max(-0.15, Math.min(0.45, dir.y));
+    dir.normalize().multiplyScalar(targetZ);
+    const dest = targetLook.clone().add(dir);
+
+    presetAnim.current = {
+      from: camera.position.clone(),
+      to: dest,
+      fromLook: currentTarget,
+      toLook: targetLook,
+      t: 0,
+    };
+    invalidate();
+  }, [showMannequin, isFullBodyMode, isMobile, viewMode, camera, modelPosX, modelPosY, targetZ, lookOffsetY, invalidate]);
 
   // Pola eksklusif: busur kamera — preset naik y+0.25 di tengah jalan (sinus)
   const tmpVec = useRef(new THREE.Vector3());
@@ -184,12 +298,21 @@ export const CameraRig: React.FC<CameraRigProps> = ({ targetPosition, targetLook
     if (viewMode === "studio") {
       const d = Math.min(delta, 0.05);
 
-      // Smooth View Offset Gliding (transisi mulus ketika drawer dibuka/ditutup/dipindah)
+      // Smooth View Offset Gliding (transisi mulus ketika drawer/sheet dibuka/ditutup/dipindah)
+      const HNow = gl.domElement.clientHeight || (typeof window !== "undefined" ? window.innerHeight : 1080);
+      const goalY = targetPixelOffsetY > 0 ? Math.round(HNow * 0.145) : 0;
       const diffOffset = targetPixelOffset - currentPixelOffset.current;
-      if (Math.abs(diffOffset) > 0.5) {
+      const diffOffsetY = goalY - currentPixelOffsetY.current;
+      if (Math.abs(diffOffset) > 0.5 || Math.abs(diffOffsetY) > 0.5) {
         currentPixelOffset.current = THREE.MathUtils.damp(
           currentPixelOffset.current,
           targetPixelOffset,
+          6.0,
+          d
+        );
+        currentPixelOffsetY.current = THREE.MathUtils.damp(
+          currentPixelOffsetY.current,
+          goalY,
           6.0,
           d
         );
@@ -199,14 +322,14 @@ export const CameraRig: React.FC<CameraRigProps> = ({ targetPosition, targetLook
           W,
           H,
           -currentPixelOffset.current,
-          0,
+          currentPixelOffsetY.current,
           W,
           H
         );
-        // Terus minta render frame berikutnya sampai transisi konvergen (mengatasi bug macet tanpa klik!)
         invalidate();
-      } else if (targetPixelOffset === 0 && (camera as any).view && (camera as any).view.enabled) {
+      } else if (targetPixelOffset === 0 && goalY === 0 && (camera as any).view && (camera as any).view.enabled) {
         currentPixelOffset.current = 0;
+        currentPixelOffsetY.current = 0;
         (camera as THREE.PerspectiveCamera).clearViewOffset?.();
         (camera as THREE.PerspectiveCamera).updateProjectionMatrix?.();
         invalidate();
@@ -216,7 +339,7 @@ export const CameraRig: React.FC<CameraRigProps> = ({ targetPosition, targetLook
     if (viewMode === "story" && !isHideWebsiteUI && targetPosition && targetLookAt) {
       // Damp λ=3: halus tanpa overshoot (ganti lerp kasar).
       const d = Math.min(delta, 0.05);
-      tmpVec.current.copy(targetPosition);
+      tmpVec.current.set(targetPosition.x, targetPosition.y, targetPosition.z);
       camera.position.x = THREE.MathUtils.damp(camera.position.x, tmpVec.current.x, 3, d);
       camera.position.y = THREE.MathUtils.damp(camera.position.y, tmpVec.current.y, 3, d);
       camera.position.z = THREE.MathUtils.damp(camera.position.z, tmpVec.current.z, 3, d);
@@ -246,14 +369,14 @@ export const CameraRig: React.FC<CameraRigProps> = ({ targetPosition, targetLook
   if (viewMode === "studio" || isHideWebsiteUI) {
     const isPanMode = interactionTool === "pan";
     const isStretchMode = testLabMode === "stretch";
-    const canRotateOrPan = !isGizmoDragging && !isStretchDragging && !isStretchMode;
+    const canInteractCamera = !isGizmoDragging && !isStretchDragging;
 
     return (
       <OrbitControls
         ref={controlsRef}
-        enabled={!isGizmoDragging && !isStretchDragging}
-        enableRotate={canRotateOrPan}
-        enablePan={canRotateOrPan}
+        enabled={canInteractCamera}
+        enableRotate={canInteractCamera}
+        enablePan={canInteractCamera && !isStretchMode}
         enableZoom={true}
         enableDamping
         dampingFactor={0.06}
@@ -266,9 +389,9 @@ export const CameraRig: React.FC<CameraRigProps> = ({ targetPosition, targetLook
           TWO: THREE.TOUCH.DOLLY_PAN,
         }}
         mouseButtons={{
-          LEFT: isPanMode ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE,
+          LEFT: isStretchMode ? (undefined as unknown as THREE.MOUSE) : isPanMode ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE,
           MIDDLE: THREE.MOUSE.DOLLY,
-          RIGHT: isPanMode ? THREE.MOUSE.ROTATE : THREE.MOUSE.PAN,
+          RIGHT: isStretchMode ? THREE.MOUSE.ROTATE : isPanMode ? THREE.MOUSE.ROTATE : THREE.MOUSE.PAN,
         }}
         minDistance={0.25}
         maxDistance={4.8}

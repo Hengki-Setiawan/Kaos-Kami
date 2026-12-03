@@ -100,14 +100,25 @@ export function calculateMasterCourierRates(
   const cleanQ = cleanQuery(rawQ);
   if (!rawQ) return null;
 
-  // 1. Temukan kecocokan terbaik di antara 514 kota
+  // 1. Temukan kecocokan terbaik di antara 514 kota (termasuk kode pos persis,
+  // tanpa fallback provinsi yang ambigu seperti "Sulawesi Selatan" → "Makassar")
   const match =
     MASTER_INDONESIA_CITIES.find((c) => c.id === cityOrId) ||
+    MASTER_INDONESIA_CITIES.find((c) => c.postalCode === rawQ) ||
     MASTER_INDONESIA_CITIES.find((c) => cleanQuery(c.city) === cleanQ) ||
     MASTER_INDONESIA_CITIES.find((c) => c.city.toLowerCase() === rawQ) ||
-    MASTER_INDONESIA_CITIES.find((c) => cleanQuery(c.city).includes(cleanQ) || (cleanQ.length >= 3 && cleanQ.includes(cleanQuery(c.city)))) ||
-    MASTER_INDONESIA_CITIES.find((c) => c.city.toLowerCase().includes(rawQ) || rawQ.includes(c.city.toLowerCase())) ||
-    MASTER_INDONESIA_CITIES.find((c) => c.province.toLowerCase().includes(rawQ));
+    (cleanQ.length >= 2
+      ? MASTER_INDONESIA_CITIES.find(
+          (c) =>
+            cleanQuery(c.city).includes(cleanQ) ||
+            (cleanQ.length >= 3 && cleanQ.includes(cleanQuery(c.city)))
+        )
+      : undefined) ||
+    (rawQ.length >= 3
+      ? MASTER_INDONESIA_CITIES.find(
+          (c) => c.city.toLowerCase().includes(rawQ) || rawQ.includes(c.city.toLowerCase())
+        )
+      : undefined);
 
   if (!match) return null;
 

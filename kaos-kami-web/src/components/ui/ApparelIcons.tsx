@@ -17,7 +17,7 @@ export function TShirtIcon({ size = 20, className = "", ...props }: ApparelIconP
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="2"
+      strokeWidth="1.6"
       strokeLinecap="round"
       strokeLinejoin="round"
       className={className}
@@ -37,7 +37,7 @@ export function LongsleeveIcon({ size = 20, className = "", ...props }: ApparelI
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="2"
+      strokeWidth="1.6"
       strokeLinecap="round"
       strokeLinejoin="round"
       className={className}
@@ -60,7 +60,7 @@ export function SweaterIcon({ size = 20, className = "", ...props }: ApparelIcon
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="2"
+      strokeWidth="1.6"
       strokeLinecap="round"
       strokeLinejoin="round"
       className={className}
@@ -83,7 +83,7 @@ export function HoodieIcon({ size = 20, className = "", ...props }: ApparelIconP
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="2"
+      strokeWidth="1.6"
       strokeLinecap="round"
       strokeLinejoin="round"
       className={className}
@@ -108,7 +108,7 @@ export function JacketIcon({ size = 20, className = "", ...props }: ApparelIconP
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="2"
+      strokeWidth="1.6"
       strokeLinecap="round"
       strokeLinejoin="round"
       className={className}
@@ -133,7 +133,7 @@ export function CapIcon({ size = 20, className = "", ...props }: ApparelIconProp
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="2"
+      strokeWidth="1.6"
       strokeLinecap="round"
       strokeLinejoin="round"
       className={className}
@@ -157,7 +157,7 @@ export function PantsIcon({ size = 20, className = "", ...props }: ApparelIconPr
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="2"
+      strokeWidth="1.6"
       strokeLinecap="round"
       strokeLinejoin="round"
       className={className}
@@ -181,7 +181,7 @@ export function ShortsIcon({ size = 20, className = "", ...props }: ApparelIconP
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="2"
+      strokeWidth="1.6"
       strokeLinecap="round"
       strokeLinejoin="round"
       className={className}

@@ -32,8 +32,9 @@ export async function setPendingPaymentUrl(url: string | null): Promise<void> {
 export async function getStoredUserId(): Promise<string> {
   return (await prefGet(KK_USER_ID)) || '';
 }
-export async function setStoredUserId(id: string): Promise<void> {
+export async function setStoredUserId(id: string | null): Promise<void> {
   if (id) await prefSet(KK_USER_ID, id);
+  else await prefRemove(KK_USER_ID);
 }
 
 function readMapSync(): Record<string, number> {

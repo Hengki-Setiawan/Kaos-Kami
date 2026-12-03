@@ -95,18 +95,18 @@ export function AdminWhatsAppDispatch({
     : "#";
 
   return (
-    <div className="p-4 rounded-xl bg-surface/60 border border-white/5 space-y-3 font-mono text-xs">
-      <div className="flex items-center justify-between gap-2 pb-2 border-b border-white/5">
-        <span className="font-bold text-white flex items-center gap-1.5 uppercase text-[11px]">
+    <div className="p-4 rounded-xl bg-surface/80 border border-border-subtle space-y-3 font-mono text-xs">
+      <div className="flex items-center justify-between gap-2 pb-2 border-b border-border-subtle">
+        <span className="font-bold text-text-primary flex items-center gap-1.5 uppercase text-[11px]">
           <MessageCircle size={14} className="text-[#25D366]" />
           <span>Quick Dispatch WhatsApp Customer</span>
         </span>
         {hasValidPhone ? (
-          <span className="text-[10px] text-emerald-400 font-bold">
+          <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold">
             +{formattedPhone}
           </span>
         ) : (
-          <span className="text-[10px] text-rose-400 font-bold">
+          <span className="text-[10px] text-rose-600 dark:text-rose-400 font-bold">
             No. WA Tidak Valid
           </span>
         )}
@@ -119,10 +119,10 @@ export function AdminWhatsAppDispatch({
             key={tmpl.id}
             type="button"
             onClick={() => handleSelect(tmpl.id)}
-            className={`px-2.5 py-1 rounded-lg text-[10px] font-bold transition-all border ${
+            className={`px-2.5 py-1 rounded-lg text-[10px] font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] border cursor-pointer ${
               selectedTemplate === tmpl.id
-                ? "bg-[#25D366]/20 border-[#25D366]/50 text-[#25D366]"
-                : "bg-black/20 border-white/10 text-text-muted hover:text-white"
+                ? "bg-[#25D366]/15 border-[#25D366]/50 text-emerald-700 dark:text-[#25D366]"
+                : "bg-canvas border-border-subtle text-text-muted hover:text-text-primary"
             }`}
           >
             {tmpl.title}
@@ -136,7 +136,7 @@ export function AdminWhatsAppDispatch({
           rows={3}
           value={customText}
           onChange={(e) => setCustomText(e.target.value)}
-          className="w-full p-2.5 rounded-lg bg-black/40 border border-white/10 text-white text-[11px] leading-relaxed resize-none focus:border-[#25D366] focus:outline-none"
+          className="w-full p-2.5 rounded-lg bg-canvas border border-border-subtle text-text-primary text-[11px] leading-relaxed resize-none focus:border-[#25D366] focus:ring-2 focus:ring-[#25D366]/25 focus-visible:outline-none"
           placeholder="Teks pesan WhatsApp..."
         />
       </div>
@@ -146,9 +146,9 @@ export function AdminWhatsAppDispatch({
         <button
           type="button"
           onClick={handleCopy}
-          className="py-1.5 px-3 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-white font-bold text-[11px] flex items-center gap-1.5 transition-all"
+          className="py-1.5 px-3 rounded-lg bg-surface-elevated hover:border-border-strong border border-border-subtle text-text-primary font-bold text-[11px] flex items-center gap-1.5 transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer"
         >
-          {copied ? <Check size={12} className="text-emerald-400" /> : <Copy size={12} />}
+          {copied ? <Check size={12} className="text-emerald-500" /> : <Copy size={12} />}
           <span>{copied ? "Tersalin!" : "Salin Pesan"}</span>
         </button>
 
@@ -157,7 +157,7 @@ export function AdminWhatsAppDispatch({
             href={waHref}
             target="_blank"
             rel="noopener noreferrer"
-            className="py-1.5 px-3.5 rounded-lg bg-[#25D366] text-black hover:brightness-110 font-black text-[11px] flex items-center gap-1.5 transition-all shadow-[0_0_12px_rgba(37,211,102,0.3)]"
+            className="py-1.5 px-3.5 rounded-lg bg-[#25D366] text-neutral-950 hover:brightness-110 font-black text-[11px] flex items-center gap-1.5 transition-[color,background-color,border-color,opacity,transform,box-shadow] shadow-sm"
           >
             <Send size={12} />
             <span>Kirim via WhatsApp Web / App</span>

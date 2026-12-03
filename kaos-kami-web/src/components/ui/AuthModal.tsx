@@ -130,16 +130,19 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             // OTP berlaku selama 10 menit
             if (elapsed < 10 * 60 * 1000 && saved.email) {
               setMode("register");
-              setRegisterStep(2);
               setRegisterName(saved.name || "");
               setRegisterEmail(saved.email || "");
               setRegisterPhone(saved.phone || "");
-              // A6 keamanan: password TIDAK PERNAH disimpan — user ketik ulang.
-              setRegisterPassword("");
-              setRegisterConfirmPassword("");
-              const remainingCooldown = Math.max(0, 60 - Math.floor(elapsed / 1000));
-              setOtpCooldown(remainingCooldown);
-              setSuccessMessage(`Kode verifikasi telah dikirim ke ${saved.email}. Silakan masukkan OTP Anda.`);
+              // Jika password kosong (mis. pasca reload), kembalikan ke Step 1 agar user isi password baru dan tidak gagal di signUp.
+              if (!registerPassword) {
+                setRegisterStep(1);
+                setSuccessMessage(`Lengkapi kembali kata sandi untuk ${saved.email}, lalu lanjut verifikasi OTP.`);
+              } else {
+                setRegisterStep(2);
+                const remainingCooldown = Math.max(0, 60 - Math.floor(elapsed / 1000));
+                setOtpCooldown(remainingCooldown);
+                setSuccessMessage(`Kode verifikasi telah dikirim ke ${saved.email}. Silakan masukkan OTP Anda.`);
+              }
               hasPendingOtp = true;
             } else {
               sessionStorage.removeItem("kaoskami_pending_reg");
@@ -289,8 +292,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       setErrorMessage("Nomor WhatsApp wajib diisi.");
       return;
     }
-    if (registerPassword.length < 6) {
-      setErrorMessage("Password minimal 6 karakter.");
+    if (registerPassword.length < 8) {
+      setErrorMessage("Password minimal 8 karakter agar sesuai kebijakan keamanan.");
       return;
     }
     if (registerPassword !== registerConfirmPassword) {
@@ -478,8 +481,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       setErrorMessage("Masukkan 6 digit angka kode verifikasi OTP.");
       return;
     }
-    if (forgotNewPassword.length < 6) {
-      setErrorMessage("Password baru minimal 6 karakter.");
+    if (forgotNewPassword.length < 8) {
+      setErrorMessage("Password baru minimal 8 karakter.");
       return;
     }
     if (forgotNewPassword !== forgotConfirmPassword) {
@@ -539,7 +542,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       <div className="min-h-full flex items-center justify-center w-full py-4 text-center">
         {/* Modal Dialog Card */}
         <div
-          className="relative w-full max-w-md max-h-[min(85vh,560px)] flex flex-col bg-surface border border-border-subtle rounded-2xl shadow-2xl text-text-primary my-auto overflow-hidden text-left"
+          className="relative w-full max-w-md max-h-[min(92dvh,680px)] flex flex-col bg-surface border border-border-subtle rounded-2xl shadow-2xl text-text-primary my-auto overflow-hidden text-left"
           onClick={(e) => e.stopPropagation()}
           data-lenis-prevent="true"
         >
@@ -549,7 +552,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           {/* Close Button */}
           <button
             onClick={onClose}
-            className="absolute top-3.5 right-3.5 p-2 rounded-full text-text-muted hover:text-text-primary hover:bg-surface-elevated transition-all z-20 cursor-pointer"
+            className="absolute top-3.5 right-3.5 p-2 rounded-full text-text-muted hover:text-text-primary hover:bg-surface-elevated transition-[color,background-color,border-color,opacity,transform,box-shadow] z-20 cursor-pointer"
             aria-label="Tutup modal"
           >
             <X size={18} />
@@ -557,7 +560,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
           {/* Scrollable Container */}
           <div
-            className="flex-1 overflow-y-auto overscroll-contain p-5 sm:p-7 space-y-4 focus:outline-none [scrollbar-width:thin] [scrollbar-color:rgba(255,255,255,0.2)_transparent]"
+            className="flex-1 overflow-y-auto overscroll-contain p-5 sm:p-6 space-y-3.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent/30 [scrollbar-width:thin] [scrollbar-color:rgba(255,255,255,0.2)_transparent]"
             data-lenis-prevent="true"
           >
             {session?.user ? (() => {
@@ -634,7 +637,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                         <button
                           type="button"
                           onClick={() => setAdminViewMode("admin")}
-                          className={`px-2.5 py-1 rounded text-[10px] font-bold transition-all ${
+                          className={`px-2.5 py-1 rounded text-[10px] font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] ${
                             adminViewMode === "admin"
                               ? "bg-amber-500 text-black shadow-sm"
                               : "text-text-muted hover:text-text-primary"
@@ -645,7 +648,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                         <button
                           type="button"
                           onClick={() => setAdminViewMode("customer")}
-                          className={`px-2.5 py-1 rounded text-[10px] font-bold transition-all ${
+                          className={`px-2.5 py-1 rounded text-[10px] font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] ${
                             adminViewMode === "customer"
                               ? "bg-emerald-500 text-black shadow-sm"
                               : "text-text-muted hover:text-text-primary"
@@ -664,7 +667,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       <Link
                         href="/admin"
                         onClick={onClose}
-                        className="group flex items-center justify-between w-full p-3.5 rounded-xl bg-gradient-to-r from-amber-500/20 via-brand-accent/20 to-amber-500/10 border-2 border-amber-500/60 hover:border-amber-400 text-text-primary transition-all duration-200 shadow-[0_0_15px_rgba(245,158,11,0.15)] hover:shadow-[0_0_20px_rgba(245,158,11,0.3)] cursor-pointer"
+                        className="group flex items-center justify-between w-full p-3.5 rounded-xl bg-gradient-to-r from-amber-500/20 via-brand-accent/20 to-amber-500/10 border-2 border-amber-500/60 hover:border-amber-400 text-text-primary transition-[color,background-color,border-color,opacity,transform,box-shadow] duration-200 shadow-sm hover:shadow-sm cursor-pointer"
                       >
                         <div className="flex items-center gap-3">
                           <div className="w-10 h-10 rounded-lg bg-amber-500 text-black flex items-center justify-center shrink-0 font-bold shadow-sm group-hover:scale-105 transition-transform">
@@ -692,7 +695,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     <Link
                       href="/dashboard/orders"
                       onClick={onClose}
-                      className="group flex items-center justify-between w-full p-3 rounded-xl bg-surface/70 border border-border-subtle hover:border-brand-accent/50 text-text-primary transition-all duration-200 cursor-pointer"
+                      className="group flex items-center justify-between w-full p-3 rounded-xl bg-surface/70 border border-border-subtle hover:border-brand-accent/50 text-text-primary transition-[color,background-color,border-color,opacity,transform,box-shadow] duration-200 cursor-pointer"
                     >
                       <div className="flex items-center gap-3">
                         <div className="w-9 h-9 rounded-lg bg-brand-accent/15 border border-brand-accent/30 text-brand-accent flex items-center justify-center shrink-0">
@@ -714,7 +717,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     <Link
                       href="/studio"
                       onClick={onClose}
-                      className="group flex items-center justify-between w-full p-2.5 rounded-xl bg-surface/40 border border-border-subtle hover:border-border-strong text-text-primary transition-all cursor-pointer"
+                      className="group flex items-center justify-between w-full p-2.5 rounded-xl bg-surface/40 border border-border-subtle hover:border-border-strong text-text-primary transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer"
                     >
                       <div className="flex items-center gap-2.5">
                         <div className="w-7 h-7 rounded-lg bg-surface-elevated text-text-muted flex items-center justify-center shrink-0">
@@ -740,13 +743,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                         onClose();
                       }}
                       disabled={loading}
-                      className="flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl font-sans text-xs font-bold border border-red-500/30 text-red-400 hover:bg-red-500/10 transition-all cursor-pointer"
+                      className="flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl font-sans text-xs font-bold border border-red-500/30 text-red-400 hover:bg-red-500/10 transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer"
                     >
                       <LogOut size={14} /> KELUAR
                     </button>
                     <button
                       onClick={onClose}
-                      className="flex-1 py-2.5 px-4 rounded-xl font-sans text-xs font-bold bg-brand-accent text-canvas hover:brightness-110 transition-all cursor-pointer"
+                      className="flex-1 py-2.5 px-4 rounded-xl font-sans text-xs font-bold bg-brand-accent text-canvas hover:brightness-110 transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer"
                     >
                       SELESAI
                     </button>
@@ -821,10 +824,15 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                           setLoading(false);
                         }
                       }}
-                      className="w-full py-2.5 rounded-xl bg-white text-black font-sans font-bold text-xs flex items-center justify-center gap-2 hover:bg-zinc-100 active:scale-[0.99] transition-all dark:shadow-md border border-black/10 dark:border-white/25 cursor-pointer"
+                      className="w-full py-2.5 rounded-xl bg-white text-zinc-900 font-sans font-semibold text-xs flex items-center justify-center gap-2.5 hover:bg-zinc-50 active:scale-[0.99] transition-[color,background-color,border-color,opacity,transform,box-shadow] dark:shadow-md border border-border-strong cursor-pointer"
                     >
-                      <Chrome size={16} className="text-[#4285F4]" />
-                      <span>LANJUT DENGAN GOOGLE</span>
+                      <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                        <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z" />
+                        <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z" />
+                        <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z" />
+                        <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z" />
+                      </svg>
+                      <span>Lanjutkan dengan Google</span>
                     </button>
 
                     <div className="flex items-center gap-3 my-2">
@@ -843,7 +851,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                           setMode("login");
                           resetMessages();
                         }}
-                        className={`flex-1 py-1.5 rounded-lg font-bold transition-all cursor-pointer ${
+                        className={`flex-1 py-1.5 rounded-lg font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer ${
                           mode === "login"
                             ? "bg-brand-accent text-canvas shadow"
                             : "text-text-muted hover:text-text-primary"
@@ -858,7 +866,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                           setRegisterStep(1);
                           resetMessages();
                         }}
-                        className={`flex-1 py-1.5 rounded-lg font-bold transition-all cursor-pointer ${
+                        className={`flex-1 py-1.5 rounded-lg font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer ${
                           mode === "register"
                             ? "bg-brand-accent text-canvas shadow"
                             : "text-text-muted hover:text-text-primary"
@@ -900,7 +908,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                           value={loginIdentifier}
                           onChange={(e) => setLoginIdentifier(e.target.value)}
                           placeholder="nama@email.com atau 08..."
-                          className="w-full pl-10 pr-4 py-2 rounded-xl bg-surface border border-border-subtle focus:border-brand-accent text-sm text-text-primary placeholder:text-neutral-600 focus:outline-none transition-all font-sans"
+                          className="w-full pl-10 pr-4 py-2 rounded-xl bg-surface border border-border-subtle focus:border-brand-accent text-sm text-text-primary placeholder:text-neutral-600 focus:outline-none transition-[color,background-color,border-color,opacity,transform,box-shadow] font-sans"
                         />
                       </div>
                     </div>
@@ -918,7 +926,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                           onChange={(e) => setLoginPassword(e.target.value)}
                           placeholder="••••••••"
                           autoComplete="current-password"
-                          className="w-full pl-10 pr-11 py-2 rounded-xl bg-surface border border-border-subtle focus:border-brand-accent text-sm text-text-primary placeholder:text-neutral-600 focus:outline-none transition-all font-sans"
+                          className="w-full pl-10 pr-11 py-2 rounded-xl bg-surface border border-border-subtle focus:border-brand-accent text-sm text-text-primary placeholder:text-neutral-600 focus:outline-none transition-[color,background-color,border-color,opacity,transform,box-shadow] font-sans"
                         />
                         <button
                           type="button"
@@ -961,7 +969,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     <button
                       type="submit"
                       disabled={loading}
-                      className="w-full mt-2 py-2.5 px-4 rounded-xl font-sans text-xs font-bold tracking-wider uppercase bg-brand-accent text-canvas dark:shadow-[0_0_20px_rgba(37,99,235,0.35)] hover:brightness-110 active:scale-[0.99] disabled:opacity-50 transition-all flex items-center justify-center gap-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+                      className="w-full mt-2 py-2.5 px-4 rounded-xl font-sans text-xs font-bold tracking-wider uppercase bg-brand-accent text-canvas shadow-sm hover:brightness-110 active:scale-[0.99] disabled:opacity-50 transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center justify-center gap-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
                     >
                       {loading ? (
                         <>
@@ -995,7 +1003,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                           value={registerName}
                           onChange={(e) => setRegisterName(e.target.value)}
                           placeholder="Nama lengkap"
-                          className="w-full pl-10 pr-4 py-2 rounded-xl bg-surface border border-border-subtle focus:border-brand-accent text-sm text-text-primary placeholder:text-neutral-600 focus:outline-none transition-all font-sans"
+                          className="w-full pl-10 pr-4 py-2 rounded-xl bg-surface border border-border-subtle focus:border-brand-accent text-sm text-text-primary placeholder:text-neutral-600 focus:outline-none transition-[color,background-color,border-color,opacity,transform,box-shadow] font-sans"
                         />
                       </div>
                     </div>
@@ -1012,7 +1020,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                           value={registerEmail}
                           onChange={(e) => setRegisterEmail(e.target.value)}
                           placeholder="nama@email.com"
-                          className="w-full pl-10 pr-4 py-2 rounded-xl bg-surface border border-border-subtle focus:border-brand-accent text-sm text-text-primary placeholder:text-neutral-600 focus:outline-none transition-all font-sans"
+                          className="w-full pl-10 pr-4 py-2 rounded-xl bg-surface border border-border-subtle focus:border-brand-accent text-sm text-text-primary placeholder:text-neutral-600 focus:outline-none transition-[color,background-color,border-color,opacity,transform,box-shadow] font-sans"
                         />
                       </div>
                     </div>
@@ -1029,7 +1037,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                           value={registerPhone}
                           onChange={(e) => setRegisterPhone(e.target.value)}
                           placeholder="08..."
-                          className="w-full pl-10 pr-4 py-2 rounded-xl bg-surface border border-border-subtle focus:border-brand-accent text-sm text-text-primary placeholder:text-neutral-600 focus:outline-none transition-all font-sans"
+                          className="w-full pl-10 pr-4 py-2 rounded-xl bg-surface border border-border-subtle focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/25 text-sm text-text-primary placeholder:text-text-muted/60 focus:outline-none transition-colors font-sans"
                         />
                       </div>
                     </div>
@@ -1044,11 +1052,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                           <input
                             type={showRegisterPassword ? "text" : "password"}
                             required
-                            minLength={6}
+                            minLength={8}
                             value={registerPassword}
                             onChange={(e) => setRegisterPassword(e.target.value)}
-                            placeholder="Minimal 6 karakter"
-                            className="w-full pl-10 pr-10 py-2 rounded-xl bg-surface border border-border-subtle focus:border-brand-accent text-sm text-text-primary placeholder:text-neutral-600 focus:outline-none transition-all font-sans"
+                            placeholder="Minimal 8 karakter"
+                            className="w-full pl-10 pr-10 py-2 rounded-xl bg-surface border border-border-subtle focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/25 text-sm text-text-primary placeholder:text-text-muted/60 focus:outline-none transition-colors font-sans"
                           />
                           <button
                             type="button"
@@ -1069,11 +1077,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                           <input
                             type={showRegisterPassword ? "text" : "password"}
                             required
-                            minLength={6}
+                            minLength={8}
                             value={registerConfirmPassword}
                             onChange={(e) => setRegisterConfirmPassword(e.target.value)}
                             placeholder="Ulangi password"
-                            className="w-full pl-10 pr-4 py-2 rounded-xl bg-surface border border-border-subtle focus:border-brand-accent text-sm text-text-primary placeholder:text-neutral-600 focus:outline-none transition-all font-sans"
+                            className="w-full pl-10 pr-4 py-2 rounded-xl bg-surface border border-border-subtle focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/25 text-sm text-text-primary placeholder:text-text-muted/60 focus:outline-none transition-colors font-sans"
                           />
                         </div>
                       </div>
@@ -1093,7 +1101,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     <button
                       type="submit"
                       disabled={loading}
-                      className="w-full mt-2 py-2.5 px-4 rounded-xl font-sans text-xs font-bold tracking-wider uppercase bg-brand-accent text-canvas dark:shadow-[0_0_20px_rgba(37,99,235,0.35)] hover:brightness-110 active:scale-[0.99] disabled:opacity-50 transition-all flex items-center justify-center gap-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+                      className="w-full mt-2 py-2.5 px-4 rounded-xl font-sans text-xs font-bold tracking-wider uppercase bg-brand-accent text-canvas shadow-sm hover:brightness-110 active:scale-[0.99] disabled:opacity-50 transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center justify-center gap-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
                     >
                       {loading ? (
                         <>
@@ -1137,7 +1145,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                         value={registerOtpCode}
                         onChange={(e) => setRegisterOtpCode(e.target.value.replace(/[^0-9]/g, ""))}
                         placeholder="••••••"
-                        className="w-full text-center tracking-[12px] text-2xl font-mono tabular-nums py-3 rounded-xl bg-surface border-2 border-brand-accent/40 focus:border-brand-accent text-brand-accent placeholder:text-neutral-700 focus:outline-none transition-all shadow-inner"
+                        className="w-full text-center tracking-[12px] text-2xl font-mono tabular-nums py-3 rounded-xl bg-surface border-2 border-brand-accent/40 focus:border-brand-accent text-brand-accent placeholder:text-neutral-700 focus:outline-none transition-[color,background-color,border-color,opacity,transform,box-shadow] shadow-inner"
                       />
                     </div>
 
@@ -1213,7 +1221,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     <button
                       type="submit"
                       disabled={loading || registerOtpCode.length !== 6}
-                      className="w-full mt-2 py-3 px-4 rounded-xl font-sans text-xs font-bold tracking-wider uppercase bg-brand-accent text-canvas dark:shadow-[0_0_20px_rgba(37,99,235,0.35)] hover:brightness-110 active:scale-[0.99] disabled:opacity-50 transition-all flex items-center justify-center gap-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+                      className="w-full mt-2 py-3 px-4 rounded-xl font-sans text-xs font-bold tracking-wider uppercase bg-brand-accent text-canvas shadow-sm hover:brightness-110 active:scale-[0.99] disabled:opacity-50 transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center justify-center gap-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
                     >
                       {loading ? (
                         <>
@@ -1247,7 +1255,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                           value={forgotEmail}
                           onChange={(e) => setForgotEmail(e.target.value)}
                           placeholder="nama@email.com"
-                          className="w-full pl-10 pr-4 py-2 rounded-xl bg-surface border border-border-subtle focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/20 text-sm text-text-primary placeholder:text-neutral-600 focus:outline-none transition-all font-sans"
+                          className="w-full pl-10 pr-4 py-2 rounded-xl bg-surface border border-border-subtle focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/20 text-sm text-text-primary placeholder:text-neutral-600 focus:outline-none transition-[color,background-color,border-color,opacity,transform,box-shadow] font-sans"
                         />
                       </div>
                     </div>
@@ -1265,7 +1273,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     <button
                       type="submit"
                       disabled={loading || !forgotEmail.trim()}
-                      className="w-full mt-2 py-2.5 px-4 rounded-xl font-sans text-xs font-bold tracking-wider uppercase bg-brand-accent text-canvas dark:shadow-[0_0_20px_rgba(37,99,235,0.35)] hover:brightness-110 active:scale-[0.99] disabled:opacity-50 transition-all flex items-center justify-center gap-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+                      className="w-full mt-2 py-2.5 px-4 rounded-xl font-sans text-xs font-bold tracking-wider uppercase bg-brand-accent text-canvas shadow-sm hover:brightness-110 active:scale-[0.99] disabled:opacity-50 transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center justify-center gap-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
                     >
                       {loading ? (
                         <>
@@ -1320,7 +1328,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                           value={forgotOtp}
                           onChange={(e) => setForgotOtp(e.target.value.replace(/\D/g, ""))}
                           placeholder="123456"
-                          className="w-full pl-10 pr-4 py-2 rounded-xl bg-surface border border-border-subtle focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/20 text-center tracking-[0.4em] font-mono text-base text-text-primary placeholder:text-neutral-600 focus:outline-none transition-all"
+                          className="w-full pl-10 pr-4 py-2 rounded-xl bg-surface border border-border-subtle focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/20 text-center tracking-[0.4em] font-mono text-base text-text-primary placeholder:text-neutral-600 focus:outline-none transition-[color,background-color,border-color,opacity,transform,box-shadow]"
                         />
                       </div>
                       <div className="flex justify-end mt-1 font-sans text-[11px]">
@@ -1372,8 +1380,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                           required
                           value={forgotNewPassword}
                           onChange={(e) => setForgotNewPassword(e.target.value)}
-                          placeholder="Minimal 6 karakter"
-                          className="w-full pl-10 pr-11 py-2 rounded-xl bg-surface border border-border-subtle focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/20 text-sm text-text-primary placeholder:text-neutral-600 focus:outline-none transition-all font-sans"
+                          placeholder="Minimal 8 karakter"
+                          className="w-full pl-10 pr-11 py-2 rounded-xl bg-surface border border-border-subtle focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/25 text-sm text-text-primary placeholder:text-text-muted/60 focus:outline-none transition-colors font-sans"
                         />
                         <button
                           type="button"
@@ -1398,15 +1406,15 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                           value={forgotConfirmPassword}
                           onChange={(e) => setForgotConfirmPassword(e.target.value)}
                           placeholder="Ulangi password baru"
-                          className="w-full pl-10 pr-11 py-2 rounded-xl bg-surface border border-border-subtle focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/20 text-sm text-text-primary placeholder:text-neutral-600 focus:outline-none transition-all font-sans"
+                          className="w-full pl-10 pr-11 py-2 rounded-xl bg-surface border border-border-subtle focus:border-brand-accent focus:ring-2 focus:ring-brand-accent/20 text-sm text-text-primary placeholder:text-neutral-600 focus:outline-none transition-[color,background-color,border-color,opacity,transform,box-shadow] font-sans"
                         />
                       </div>
                     </div>
 
                     <button
                       type="submit"
-                      disabled={loading || forgotOtp.length !== 6 || forgotNewPassword.length < 6}
-                      className="w-full mt-2 py-3 px-4 rounded-xl font-sans text-xs font-bold tracking-wider uppercase bg-brand-accent text-canvas dark:shadow-[0_0_20px_rgba(37,99,235,0.35)] hover:brightness-110 active:scale-[0.99] disabled:opacity-50 transition-all flex items-center justify-center gap-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+                      disabled={loading || forgotOtp.length !== 6 || forgotNewPassword.length < 8}
+                      className="w-full mt-2 py-3 px-4 rounded-xl font-sans text-xs font-bold tracking-wider uppercase bg-brand-accent text-canvas shadow-sm hover:brightness-110 active:scale-[0.99] disabled:opacity-50 transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center justify-center gap-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
                     >
                       {loading ? (
                         <>

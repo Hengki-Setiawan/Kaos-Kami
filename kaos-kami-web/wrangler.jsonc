@@ -35,6 +35,12 @@
 			// subrequest Worker gratis. Bucket WAJIB privat.
 			"binding": "R2_BACKUPS",
 			"bucket_name": "kaos-kami-backups"
+		},
+		{
+			// Aset produksi/desain: binding native menghindarkan batas 50 subrequest
+			// fetch Worker Free saat simpan banyak decal sekaligus.
+			"binding": "R2_ASSETS",
+			"bucket_name": "kaos-kami-assets"
 		}
 	],
 	// Rate-limit lintas-isolate AKTIF (KV dibuat 07 Sep 2026).

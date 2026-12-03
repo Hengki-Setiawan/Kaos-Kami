@@ -29,12 +29,7 @@
  */
 
 import * as THREE from "three";
-import { useMemo, useRef } from "react";
-
-/** Regangan aksial maksimum (turunan `getStretchFactors` horizontal 0.38). */
-export const STRETCH_MAX_ELONG_DEFAULT = 0.38;
-/** Rasio Poisson efektif kain (0.12/0.38 ≈ 0.316 — turunan SSOT sama). */
-export const STRETCH_POISSON_DEFAULT = 0.32;
+import { U_MAX_ELONG, POISSON_EFF } from "./stretchPhysics";
 
 /** Uniforms deformasi stretch — objek `{ value }` dibagi by-reference. */
 export interface StretchUniforms {
@@ -50,6 +45,10 @@ export interface StretchUniforms {
   uMaxElong: { value: number };
   /** Rasio Poisson efektif (default turunan SSOT). */
   uPoisson: { value: number };
+  /** Dekuantisasi koordinat Meshopt lokal ke meter dunia (identitas pada mesh non-terkuantisasi). */
+  uDequantizeMat: { value: THREE.Matrix4 };
+  /** Invers matriks dekuantisasi untuk mengembalikan delta meter ke ruang atribut buffer. */
+  uInvDequantMat: { value: THREE.Matrix4 };
 }
 
 export interface StretchWeightOpts {
@@ -61,11 +60,28 @@ export interface StretchWeightOpts {
   sleeveX?: number;
   /** Lebar feather smoothstep di tiap batas (default 0.02). */
   feather?: number;
+  /** Opsional: transformasi kuantisasi Meshopt buffer -> meter asli. */
+  dequantizeMatrix?: THREE.Matrix4;
 }
 
 function smoothstep(edge0: number, edge1: number, x: number): number {
   const t = Math.max(0, Math.min(1, (x - edge0) / Math.max(1e-6, edge1 - edge0)));
   return t * t * (3 - 2 * t);
+}
+
+/**
+ * Hitung bobot stretch tunggal untuk satu vertex (0 di kerah/bahu/lengan, 1 di torso).
+ */
+export function computeStretchWeightAt(
+  x: number,
+  y: number,
+  opts: StretchWeightOpts = {}
+): number {
+  const { mode = "chest", collarY = 0.12, sleeveX = 0.165, feather = 0.02 } = opts;
+  const collarFree = 1 - smoothstep(collarY, collarY + feather, y);
+  const sleeveFree =
+    mode === "full" ? 1 : 1 - smoothstep(sleeveX, sleeveX + feather, Math.abs(x));
+  return collarFree * sleeveFree;
 }
 
 /**
@@ -77,20 +93,49 @@ export function ensureStretchWeights(
   geo: THREE.BufferGeometry,
   opts: StretchWeightOpts = {}
 ): THREE.BufferGeometry {
-  if (geo.getAttribute("aStretchW")) return geo;
+  if (geo.getAttribute("aStretchW") && !opts.dequantizeMatrix) return geo;
   const pos = geo.getAttribute("position") as THREE.BufferAttribute | undefined;
   if (!pos) return geo;
-  const { mode = "chest", collarY = 0.12, sleeveX = 0.165, feather = 0.02 } = opts;
+
+  const dq = opts.dequantizeMatrix;
+  const pTmp = new THREE.Vector3();
+  let effectiveOpts = opts;
+  if (opts.collarY === undefined) {
+    let minX = Infinity, maxX = -Infinity, maxY = -Infinity;
+    if (dq) {
+      for (let i = 0; i < pos.count; i++) {
+        pTmp.fromBufferAttribute(pos, i).applyMatrix4(dq);
+        if (pTmp.x < minX) minX = pTmp.x;
+        if (pTmp.x > maxX) maxX = pTmp.x;
+        if (pTmp.y > maxY) maxY = pTmp.y;
+      }
+    } else {
+      if (!geo.boundingBox) geo.computeBoundingBox();
+      const bb = geo.boundingBox;
+      if (bb) {
+        minX = bb.min.x;
+        maxX = bb.max.x;
+        maxY = bb.max.y;
+      }
+    }
+    if (Number.isFinite(maxY) && maxY > 0.75) {
+      effectiveOpts = {
+        ...opts,
+        collarY: maxY - 0.13,
+        sleeveX: opts.sleeveX ?? Math.max(0.18, (maxX - minX) * 0.28),
+        feather: opts.feather ?? 0.035,
+      };
+    }
+  }
+
   const weights = new Float32Array(pos.count);
   for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i);
-    const y = pos.getY(i);
-    // 1 di bawah kerah → 0 di atas kerah (feather selebar `feather`).
-    const collarFree = 1 - smoothstep(collarY, collarY + feather, y);
-    // Mode dada: 1 di torso → 0 di lengan; mode full: seluruh mesh bebas.
-    const sleeveFree =
-      mode === "full" ? 1 : 1 - smoothstep(sleeveX, sleeveX + feather, Math.abs(x));
-    weights[i] = collarFree * sleeveFree;
+    if (dq) {
+      pTmp.fromBufferAttribute(pos, i).applyMatrix4(dq);
+      weights[i] = computeStretchWeightAt(pTmp.x, pTmp.y, effectiveOpts);
+    } else {
+      weights[i] = computeStretchWeightAt(pos.getX(i), pos.getY(i), effectiveOpts);
+    }
   }
   geo.setAttribute("aStretchW", new THREE.BufferAttribute(weights, 1));
   return geo;
@@ -141,6 +186,8 @@ export function applyStretchToMaterial(
     shader.uniforms.uStretchRadius = uniforms.uStretchRadius;
     shader.uniforms.uMaxElong = uniforms.uMaxElong;
     shader.uniforms.uPoisson = uniforms.uPoisson;
+    shader.uniforms.uDequantizeMat = uniforms.uDequantizeMat;
+    shader.uniforms.uInvDequantMat = uniforms.uInvDequantMat;
     shader.vertexShader = String(shader.vertexShader).replace(
       "#include <common>",
       `#include <common>
@@ -150,26 +197,42 @@ uniform vec2 uStretchCenter;
 uniform float uStretchRadius;
 uniform float uMaxElong;
 uniform float uPoisson;
-attribute float aStretchW;`
+uniform mat4 uDequantizeMat;
+uniform mat4 uInvDequantMat;
+attribute float aStretchW;
+varying float vStretchStrain;`
     );
     shader.vertexShader = String(shader.vertexShader).replace(
       "#include <begin_vertex>",
       `#include <begin_vertex>
+vStretchStrain = 0.0;
 {
+  vec3 meterPos = (uDequantizeMat * vec4(transformed, 1.0)).xyz;
   vec2 sDir = uStretchDir / max(length(uStretchDir), 1e-4);
-  vec2 sRel = position.xy - uStretchCenter;
+  vec2 sRel = meterPos.xy - uStretchCenter;
   float sDist = length(sRel);
   float sR = max(uStretchRadius, 1e-4);
-  float sGrip = exp(-pow(sDist / sR, 2.0) * 1.5);
+  float sGrip = exp(-pow(sDist / sR, 2.0) * 1.35);
   float sW = aStretchW;
   float sAmp = uStretch * uMaxElong * sGrip * sW;
   float sAxial = dot(sRel, sDir);
   vec2 sPerp = vec2(-sDir.y, sDir.x);
   float sPerpCoord = dot(sRel, sPerp);
-  transformed.xy += sDir * (sAxial * sAmp);
-  transformed.xy -= sPerp * (sPerpCoord * sAmp * uPoisson);
-  transformed.z *= (1.0 - sAmp * uPoisson * 0.25);
+  vec3 deltaM = vec3(
+    sDir * (sAxial * sAmp) - sPerp * (sPerpCoord * sAmp * uPoisson),
+    -uStretch * sGrip * sW * 0.078
+  );
+  transformed += (uInvDequantMat * vec4(deltaM, 0.0)).xyz;
+  vStretchStrain = sAmp * (0.5 + 0.5 * sin(sPerpCoord * 65.0 + sAxial * 12.0));
 }`
+    );
+    shader.fragmentShader = String(shader.fragmentShader).replace(
+      "#include <common>",
+      `#include <common>\nvarying float vStretchStrain;`
+    );
+    shader.fragmentShader = String(shader.fragmentShader).replace(
+      "#include <color_fragment>",
+      `#include <color_fragment>\ndiffuseColor.rgb *= (1.0 - clamp(vStretchStrain, 0.0, 0.45) * 0.24);`
     );
     (mat.userData as Record<string, unknown>).stretchShader = shader;
   };
@@ -193,36 +256,8 @@ export const sharedStretchUniforms: StretchUniforms = {
   uStretchDir: { value: new THREE.Vector2(1, 0) },
   uStretchCenter: { value: new THREE.Vector2(0, 0) },
   uStretchRadius: { value: 0.25 },
-  uMaxElong: { value: STRETCH_MAX_ELONG_DEFAULT },
-  uPoisson: { value: STRETCH_POISSON_DEFAULT },
+  uMaxElong: { value: U_MAX_ELONG.horizontal },
+  uPoisson: { value: POISSON_EFF },
+  uDequantizeMat: { value: new THREE.Matrix4() },
+  uInvDequantMat: { value: new THREE.Matrix4() },
 };
-
-export interface StretchUniformsInit {
-  stretch?: number;
-  dir?: [number, number];
-  center?: [number, number];
-  radius?: number;
-  maxElong?: number;
-  poisson?: number;
-}
-
-/**
- * Hook uniforms stretch: dibuat SEKALI via `useMemo`, dipegang via `useRef`
- * (stabil antar render — mutasi `.value` per-frame tanpa re-render).
- */
-export function useStretchUniforms(init: StretchUniformsInit = {}): StretchUniforms {
-  const uniforms = useMemo<StretchUniforms>(
-    () => ({
-      uStretch: { value: init.stretch ?? 0 },
-      uStretchDir: { value: new THREE.Vector2(init.dir?.[0] ?? 1, init.dir?.[1] ?? 0) },
-      uStretchCenter: { value: new THREE.Vector2(init.center?.[0] ?? 0, init.center?.[1] ?? 0) },
-      uStretchRadius: { value: init.radius ?? 0.25 },
-      uMaxElong: { value: init.maxElong ?? STRETCH_MAX_ELONG_DEFAULT },
-      uPoisson: { value: init.poisson ?? STRETCH_POISSON_DEFAULT },
-    }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    []
-  );
-  const ref = useRef<StretchUniforms>(uniforms);
-  return ref.current;
-}

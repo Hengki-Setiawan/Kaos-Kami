@@ -2,7 +2,7 @@ import { and, count, inArray, like, notInArray, or, sum } from "drizzle-orm";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { db } from "@/lib/db";
-import { Design, Order, User } from "@/lib/drizzle-schema";
+import { Design, Order, ShopConfig, User } from "@/lib/drizzle-schema";
 import { CustomerTableClient } from "@/components/admin/CustomerTableClient";
 import { Users, Lock } from "lucide-react";
 import { isDevOrTest } from "@/lib/envMode";
@@ -61,11 +61,22 @@ export default async function AdminCustomersPage({
     orderBy: (t, { desc: d }) => d(t.createdAt),
     limit: PER_PAGE,
     offset: (safePage - 1) * PER_PAGE,
-    columns: { id: true, name: true, email: true, phoneNumber: true, role: true, emailVerified: true, createdAt: true },
+    columns: {
+      id: true,
+      name: true,
+      email: true,
+      phoneNumber: true,
+      phoneVerified: true,
+      image: true,
+      role: true,
+      emailVerified: true,
+      createdAt: true,
+    },
   });
 
   const pageIds = users.map((u) => u.id);
-  const [orderData, designCounts] =
+  const agreementKeys = pageIds.map((id) => `agreement:user:${id}`);
+  const [orderData, designCounts, agreementRows] =
     pageIds.length > 0
       ? await Promise.all([
           db
@@ -78,7 +89,7 @@ export default async function AdminCustomersPage({
             .where(
               and(
                 inArray(Order.userId, pageIds),
-                notInArray(Order.status, ["CANCELLED", "REFUNDED"])
+                notInArray(Order.status, ["PENDING_PAYMENT", "CANCELLED", "REFUNDED"])
               )
             )
             .groupBy(Order.userId),
@@ -87,17 +98,33 @@ export default async function AdminCustomersPage({
             .from(Design)
             .where(inArray(Design.userId, pageIds))
             .groupBy(Design.userId),
+          db
+            .select({ key: ShopConfig.key, value: ShopConfig.value })
+            .from(ShopConfig)
+            .where(inArray(ShopConfig.key, agreementKeys))
+            .catch(() => []),
         ])
-      : [[], []];
+      : [[], [], []];
 
   const orderMap = new Map(
     orderData.map((r) => [r.userId, { n: r.n, totalSpent: Number(r.totalSpent ?? 0) }])
   );
   const designMap = new Map(designCounts.map((r) => [r.userId, r.n]));
+  const agreementMap = new Map<string, string>();
+  for (const row of agreementRows || []) {
+    try {
+      const uid = String(row.key).replace("agreement:user:", "");
+      const parsed = row.value ? JSON.parse(row.value) : null;
+      if (parsed?.acceptedAt) agreementMap.set(uid, String(parsed.acceptedAt));
+    } catch {
+      /* ignore invalid JSON */
+    }
+  }
   const usersWithCounts = users.map((u: any) => {
     const ord = orderMap.get(u.id);
     return {
       ...u,
+      agreementAcceptedAt: agreementMap.get(u.id) || null,
       _count: { orders: ord?.n || 0, designs: designMap.get(u.id) || 0 },
       totalSpentIdr: ord?.totalSpent || 0,
     };
@@ -125,7 +152,7 @@ export default async function AdminCustomersPage({
             href="/admin"
             className="px-3.5 py-2 rounded-xl bg-surface border border-border-subtle hover:bg-surface-elevated text-text-primary font-semibold text-xs transition"
           >
-            Kembali ke Pusat Pesanan
+            Ringkasan Toko
           </Link>
         </div>
       </div>

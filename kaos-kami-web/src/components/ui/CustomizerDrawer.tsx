@@ -13,7 +13,6 @@ import {
   Moon,
   Box,
   Layers,
-  Sparkles,
   Sliders,
   PenTool,
   Move,
@@ -48,11 +47,9 @@ import {
   type LightingPreset,
   type DecalTargetSide,
 } from "@/lib/constants";
-import { TestLabControls } from "./TestLabControls";
 import { InspectControls } from "./InspectControls";
 import { calculate6VariablePrice, materialFinishToPricing } from "@/lib/pricingEngine";
 import { useConfiguratorStore } from "@/store/useConfiguratorStore";
-import { useCartStore } from "@/store/useCartStore";
 import { useShallow } from "zustand/shallow";
 import { computePhysicalPrintDimensions, maxDecalScaleUnits, APPAREL_PHYSICAL_SPECS, DECAL_MOVE_LIMITS, clampDecalXY } from "@/lib/scaleCalibration";
 import { classifyPrintTierByCm, printTierCost, PRINT_TIER_LABEL } from "@/lib/printTiers";
@@ -71,7 +68,7 @@ import {
   setOriginalMasterDataUrl,
   uploadMasterDataUrlToR2,
 } from "@/lib/imageEditPipeline";
-import { Ruler, Wand2, Loader2, AlertTriangle, ShieldCheck, ShoppingCart, Type, Shirt, Scissors, Lock, CheckCircle2, Pin, Crosshair, ArrowLeft as ArrowLeftIcon, ArrowRight as ArrowRightIcon, CircleHelp, User, UserCheck, Building2, CircleDot, SlidersHorizontal, Sunrise, Sunset, Image as ImageIcon } from "lucide-react";
+import { Ruler, Loader2, AlertTriangle, ShieldCheck, ShoppingCart, Type, Shirt, Scissors, Lock, CheckCircle2, Pin, Crosshair, ArrowLeft as ArrowLeftIcon, ArrowRight as ArrowRightIcon, CircleHelp, User, UserCheck, Building2, CircleDot, SlidersHorizontal, Sunrise, Sunset, Image as ImageIcon } from "lucide-react";
 import { getApparelIcon } from "@/components/ui/ApparelIcons";
 
 import { BottomSheet } from "@/components/ui/BottomSheet";
@@ -146,6 +143,11 @@ const ImageEditorModalLazy = dynamic(
     ssr: false,
     loading: () => <p className="text-xs font-sans text-text-muted p-2">Memuat editor gambar…</p>,
   }
+);
+
+const CheckoutModalLazy = dynamic(
+  () => import("@/components/ui/CheckoutModal").then((m) => m.CheckoutModal),
+  { ssr: false }
 );
 
 
@@ -638,6 +640,7 @@ export const CustomizerDrawer: React.FC = () => {
   const [customTextShadow, setCustomTextShadow] = useState(false);
   const [activePartId, setActivePartId] = useState<string>("body");
   const [isAuthOpen, setIsAuthOpen] = useState(false);
+  const [isCustomCheckoutOpen, setIsCustomCheckoutOpen] = useState(false);
   const { data: session } = useSession();
   // M3.4 — BG remover: tolerance slider + target putih/hitam (foto malam).
   const [bgTolerance, setBgTolerance] = useState(35);
@@ -653,51 +656,66 @@ export const CustomizerDrawer: React.FC = () => {
     sku: string;
   }
   const [variantStockMap, setVariantStockMap] = useState<Record<string, VariantItemInfo>>({});
+  const [variantsLoaded, setVariantsLoaded] = useState(false);
   useEffect(() => {
     let active = true;
-    fetch("/api/catalog/variants")
+    fetch("/api/catalog/variants?mode=studio")
       .then((r) => r.json())
       .then((data) => {
-        if (!active || !data?.variants) return;
+        if (!active) return;
         const map: Record<string, VariantItemInfo> = {};
-        for (const v of data.variants) {
-          const rawSlug = (v.category?.slug || "").toLowerCase().trim();
-          const slugs = [rawSlug];
-          if (rawSlug === "tee") slugs.push("tshirt");
-          if (rawSlug === "tshirt") slugs.push("tee");
-          if (rawSlug === "sweater") slugs.push("crewneck");
-          if (rawSlug === "crewneck") slugs.push("sweater");
-          if (rawSlug === "jacket") slugs.push("shirt");
-          if (rawSlug === "shirt") slugs.push("jacket");
+        if (Array.isArray(data?.variants)) {
+          for (const v of data.variants) {
+            const rawSlug = (v.category?.slug || "").toLowerCase().trim();
+            const slugs = [rawSlug];
+            if (rawSlug === "tee") slugs.push("tshirt");
+            if (rawSlug === "tshirt") slugs.push("tee");
+            if (rawSlug === "sweater") slugs.push("crewneck");
+            if (rawSlug === "crewneck") slugs.push("sweater");
+            if (rawSlug === "jacket") slugs.push("shirt");
+            if (rawSlug === "shirt") slugs.push("jacket");
 
-          const hex = (v.colorHex || "").toLowerCase().trim();
-          const sz = (v.size || "").toUpperCase().trim();
-          const cName = (v.colorName || "").toLowerCase().trim();
-          const info: VariantItemInfo = {
-            stockQty: v.stockQty ?? 0,
-            priceIdr: v.priceIdr ?? 0,
-            sku: v.sku ?? "",
-          };
+            const hex = (v.colorHex || "").toLowerCase().trim();
+            const sz = (v.size || "").toUpperCase().trim();
+            const cName = (v.colorName || "").toLowerCase().trim();
+            const info: VariantItemInfo = {
+              stockQty: v.stockQty ?? 0,
+              priceIdr: v.priceIdr ?? 0,
+              sku: v.sku ?? "",
+            };
 
-          for (const s of slugs) {
-            // Prioritaskan kunci eksak (hex dan nama warna spesifik)
-            if (hex) map[`${s}_${hex}_${sz}`] = info;
-            if (cName) map[`${s}_${cName}_${sz}`] = info;
+            const isWhiteAlias =
+              ["#ffffff", "#f0efeb", "#efece6", "#f1f5f9", "#f7f5f0"].includes(hex) ||
+              cName.includes("chalk") ||
+              cName.includes("putih");
+            const isBlackAlias =
+              ["#121214", "#111111", "#000000"].includes(hex) ||
+              cName.includes("obsidian") ||
+              cName.includes("hitam");
 
-            // Alias fallback tanpa menimpa varian eksak yang sudah ada
-            if (hex === "#ffffff" || cName.includes("chalk")) {
-              if (!map[`${s}_#ffffff_${sz}`]) map[`${s}_#ffffff_${sz}`] = info;
-              if (!map[`${s}_chalk_${sz}`]) map[`${s}_chalk_${sz}`] = info;
-            }
-            if (hex === "#121214" || cName.includes("obsidian")) {
-              if (!map[`${s}_#121214_${sz}`]) map[`${s}_#121214_${sz}`] = info;
-              if (!map[`${s}_obsidian_${sz}`]) map[`${s}_obsidian_${sz}`] = info;
+            for (const s of slugs) {
+              if (hex) map[`${s}_${hex}_${sz}`] = info;
+              if (cName) map[`${s}_${cName}_${sz}`] = info;
+
+              if (isWhiteAlias) {
+                for (const wh of ["#ffffff", "#f0efeb", "#efece6", "#f1f5f9", "#f7f5f0", "chalk", "chalk white"]) {
+                  if (!map[`${s}_${wh}_${sz}`]) map[`${s}_${wh}_${sz}`] = info;
+                }
+              }
+              if (isBlackAlias) {
+                for (const bh of ["#121214", "#111111", "#000000", "obsidian", "obsidian black"]) {
+                  if (!map[`${s}_${bh}_${sz}`]) map[`${s}_${bh}_${sz}`] = info;
+                }
+              }
             }
           }
         }
         setVariantStockMap(map);
+        setVariantsLoaded(true);
       })
-      .catch(() => {});
+      .catch(() => {
+        if (active) setVariantsLoaded(true);
+      });
     return () => {
       active = false;
     };
@@ -716,20 +734,21 @@ export const CustomizerDrawer: React.FC = () => {
     if (activeColorName && variantStockMap[`${normApparel}_${activeColorName.toLowerCase().trim()}_${sz}`]) {
       return variantStockMap[`${normApparel}_${activeColorName.toLowerCase().trim()}_${sz}`];
     }
-    // 3. Fallback warna putih / hitam standar
-    if (hex === "#ffffff" || hex === "#efece6" || hex === "#f7f5f0") {
-      const whiteInfo = variantStockMap[`${normApparel}_#ffffff_${sz}`] || variantStockMap[`${normApparel}_chalk_${sz}`] || variantStockMap[`${normApparel}_#f7f5f0_${sz}`];
+    // 3. Fallback alias putih / hitam standar (tanpa meminjam stok warna lain)
+    if (["#ffffff", "#f0efeb", "#efece6", "#f1f5f9", "#f7f5f0"].includes(hex)) {
+      const whiteInfo =
+        variantStockMap[`${normApparel}_#ffffff_${sz}`] ||
+        variantStockMap[`${normApparel}_#efece6_${sz}`] ||
+        variantStockMap[`${normApparel}_#f0efeb_${sz}`] ||
+        variantStockMap[`${normApparel}_chalk_${sz}`];
       if (whiteInfo) return whiteInfo;
     }
-    if (hex === "#121214" || hex === "#111111" || hex === "#000000") {
-      const blackInfo = variantStockMap[`${normApparel}_#121214_${sz}`] || variantStockMap[`${normApparel}_obsidian_${sz}`] || variantStockMap[`${normApparel}_#000000_${sz}`];
+    if (["#121214", "#111111", "#000000"].includes(hex)) {
+      const blackInfo =
+        variantStockMap[`${normApparel}_#121214_${sz}`] ||
+        variantStockMap[`${normApparel}_obsidian_${sz}`] ||
+        variantStockMap[`${normApparel}_#000000_${sz}`];
       if (blackInfo) return blackInfo;
-    }
-    // 4. Fallback varian pertama garmen & ukuran sama
-    for (const key of Object.keys(variantStockMap)) {
-      if (key.startsWith(`${normApparel}_`) && key.endsWith(`_${sz}`)) {
-        return variantStockMap[key];
-      }
     }
     return undefined;
   };
@@ -821,32 +840,38 @@ export const CustomizerDrawer: React.FC = () => {
 
   useEffect(() => {
     if (!activeDecal?.url) return;
-    // Badge DPI WAJIB dari MASTER produksi (getMasterDataUrl), bukan preview
-    // 1200px — preview downscale menipu (DPI tampil rendah padahal master
-    // tajam, atau sebaliknya). Pola sama seperti upload (:getImageSize master).
+    // Prioritaskan dimensi raster asli yg tercatat di printPx (master saat upload/edit),
+    // lalu verifikasi ulang dari getImageSize(masterUrl) agar badge DPI 100% akurat.
     const decalId = activeDecal.id;
+    if (activeDecal.printPx?.w && activeDecal.printPx?.h) {
+      setDecalPixelWidth(activeDecal.printPx.w);
+      setDecalPixelHeight(activeDecal.printPx.h);
+      setDecalAspectRatio(activeDecal.printPx.h > 0 ? activeDecal.printPx.w / activeDecal.printPx.h : 1.0);
+    }
     const masterUrl = getMasterDataUrl(decalId, activeDecal.url);
     let alive = true;
     void getImageSize(masterUrl)
       .then((sz) => {
         if (!alive) return;
-        const w = sz.w || 1200;
-        const h = sz.h || 1200;
+        const w = sz.w || activeDecal.printPx?.w || 1200;
+        const h = sz.h || activeDecal.printPx?.h || 1200;
         setDecalPixelWidth(w);
         setDecalPixelHeight(h);
         setDecalAspectRatio(h > 0 ? w / h : 1.0);
       })
       .catch(() => {
         if (!alive) return;
-        setDecalPixelWidth(1200);
-        setDecalPixelHeight(1200);
-        setDecalAspectRatio(1.0);
+        const w = activeDecal.printPx?.w || 1200;
+        const h = activeDecal.printPx?.h || 1200;
+        setDecalPixelWidth(w);
+        setDecalPixelHeight(h);
+        setDecalAspectRatio(h > 0 ? w / h : 1.0);
       });
     // Cleanup: cegah setState balapan bila URL ganti/unmount (audit).
     return () => {
       alive = false;
     };
-  }, [activeDecal?.id, activeDecal?.url]);
+  }, [activeDecal?.id, activeDecal?.url, activeDecal?.printPx]);
 
   // Physical Scale 1:1 CM Calibration Engine per Apparel Type
   const physicalDimensions = useMemo(() => {
@@ -986,11 +1011,8 @@ export const CustomizerDrawer: React.FC = () => {
     if (unsavedMasters.length === 0) setMasterWarnDismissed(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [masterStatusList.map((m) => `${m.id}:${m.https}`).join(",")]);
-  // Blueprint Bab 37.2 + Bab 41 — PESAN SEKARANG = tambah-ke-keranjang lalu
-  // buka CartDrawer. JANGAN bypass langsung ke CheckoutModal; JANGAN paksa
-  // login di sini (guest boleh masuk cart — checkout tamu ditangani
-  // CheckoutModal "Checkout Cepat (Tamu)"). Checkout hanya dibuka dari
-  // CartDrawer ("Proses Checkout (Bayar QRIS)" → checkoutMode="cart").
+  // Alur Custom 3D Studio: desain custom TIDAK masuk keranjang belanja e-commerce,
+  // melainkan langsung membuka modal pengajuan antrean verifikasi workshop (custom-3d).
   const openCheckoutWithMasterGate = () => {
     if (isCurrentVariantOut) {
       setEnhancementMessage(
@@ -1001,37 +1023,13 @@ export const CustomizerDrawer: React.FC = () => {
     }
     if (unsavedMasters.length > 0 && !masterWarnDismissed) {
       setEnhancementMessage(
-        `Master belum tersimpan (${unsavedMasters.length} decal masih base64 lokal): ${unsavedMasters.slice(0, 3).map((m) => m.name).join(", ")}${unsavedMasters.length > 3 ? "…" : ""}. Kualitas tetap master penuh saat checkout. Klik PESAN sekali lagi untuk lanjut.`
+        `Master belum tersimpan (${unsavedMasters.length} decal masih base64 lokal): ${unsavedMasters.slice(0, 3).map((m) => m.name).join(", ")}${unsavedMasters.length > 3 ? "…" : ""}. Kualitas tetap master penuh saat pengajuan. Klik Ajukan Desain sekali lagi untuk lanjut.`
       );
       setMasterWarnDismissed(true);
       setTimeout(() => setEnhancementMessage(null), 8000);
       return;
     }
-    // Harga SELARAS struk checkout: engine 6-variabel yang sama dipakai
-    // CheckoutModal (custom-3d) — tanpa productVariantId agar server hitung
-    // via engine otoritatif (termasuk diskon volume).
-    const mat = materialFinishToPricing(materialFinish);
-    useCartStore.getState().addItem({
-      id: `custom-${activeApparel}-${selectedColor.toLowerCase()}`,
-      name: `Custom ${currentApparelInfo.name} Sablon DTF`,
-      priceIdr: pricing.totalPriceIdr,
-      size: selectedSize,
-      colorName: activeColorName,
-      colorHex: selectedColor,
-      // SENGAJA thumbnail generik: preview decal = base64 raksasa yang
-      // membengkakkan localStorage cart (persist). Master produksi ikut
-      // via `decals` di bawah, bukan via `image`.
-      image: "/lookbook/look-01.jpg",
-      isCustom: true,
-      apparelSlug: activeApparel,
-      ...(typeof currentVariantStock === "number" ? { stockQty: currentVariantStock } : {}),
-      decals,
-      materialFinishSlug: materialFinish,
-      fabricThicknessSlug: mat.fabricThicknessSlug,
-    });
-    // addItem sudah set isCartOpen:true; panggil eksplisit agar niat
-    // "lalu buka CartDrawer" jelas (pola sama: Navbar/StoreShowcaseSection).
-    useCartStore.getState().openCart();
+    setIsCustomCheckoutOpen(true);
   };
 
   // Estimasi live Makassar — SSOT 6-variabel (K-E): pigmen + kain + aspek
@@ -1067,16 +1065,18 @@ export const CustomizerDrawer: React.FC = () => {
       //   produksi), previewDpiAt30cm, masterDpiAt30cm }.
       // DEFENSIF: bila field baru belum ada (kontrak lama), fallback ke
       // perilaku lama — dataUrl dipakai untuk keduanya.
-      const r = (await compressImageClient(file, { maxDimension: 1200, quality: 0.9 })) as unknown as {
+      const r = (await compressImageClient(file, { maxDimension: 2048, quality: 0.94 })) as unknown as {
         dataUrl: string;
         masterDataUrl?: string;
         previewDpiAt30cm?: number;
         masterDpiAt30cm?: number;
+        previewDpiAt35cm?: number;
+        masterDpiAt35cm?: number;
       };
       const previewUrl = r.dataUrl;
       const master = r.masterDataUrl ?? r.dataUrl;
-      // Warning DPI pakai angka MASTER (jujur untuk cetak), bukan preview.
-      const masterDpi = r.masterDpiAt30cm ?? r.previewDpiAt30cm;
+      // Warning DPI pakai angka MASTER @35cm (jujur untuk cetak DTF maks 35.0 cm), bukan preview/30cm.
+      const masterDpi = r.masterDpiAt35cm ?? r.previewDpiAt35cm ?? r.masterDpiAt30cm ?? r.previewDpiAt30cm;
 
       // Tentukan targetSide cerdas sesuai sudut pandang kamera saat ini
       const curCam = useConfiguratorStore.getState().cameraPreset;
@@ -1335,7 +1335,7 @@ export const CustomizerDrawer: React.FC = () => {
     }
   };
 
-  const doExportMockupImage = async (viewName: string = "mockup") => {
+  const doExportMockupImage = async (viewName: string = "mockup", side?: "front" | "back") => {
     const canvas = document.querySelector(".webgl-canvas-container canvas") as HTMLCanvasElement | null;
     if (!canvas) {
       setEnhancementMessage("Kanvas 3D tidak ditemukan.");
@@ -1348,6 +1348,7 @@ export const CustomizerDrawer: React.FC = () => {
         dataUrl = await (canvas as any).exportMockup({
           resolution: exportResolution,
           transparent: exportBgMode === "transparent",
+          ...(side ? { side } : {}),
         });
       } else {
         dataUrl = canvas.toDataURL("image/png");
@@ -1407,7 +1408,7 @@ export const CustomizerDrawer: React.FC = () => {
       setEnhancementMessage("Kamera belum settle: hasil mungkin dari sudut lama.");
       setTimeout(() => setEnhancementMessage(null), 3000);
     }
-    await doExportMockupImage(viewName);
+    await doExportMockupImage(viewName, "front");
   };
 
   const handleExportBackPNG = async (viewName: string = "back-view") => {
@@ -1418,7 +1419,7 @@ export const CustomizerDrawer: React.FC = () => {
       setEnhancementMessage("Kamera belum settle: hasil mungkin dari sudut lama.");
       setTimeout(() => setEnhancementMessage(null), 3000);
     }
-    await doExportMockupImage(viewName);
+    await doExportMockupImage(viewName, "back");
   };
 
   const handleExportCurrentPNG = async (viewName: string = "current-view") => {
@@ -1790,10 +1791,10 @@ export const CustomizerDrawer: React.FC = () => {
       {/* Collapsed Floating Recovery Pill - Hanya aktif saat di Studio Mode, tidak pernah di Story Mode */}
       {isDrawerCollapsed && !isHideWebsiteUI && !isClothLabOpen && viewMode === "studio" && (
         <div
-          className={`fixed ${Z_CLASS_DRAWER} pointer-events-auto transition-all ${
+          className={`fixed ${Z_CLASS_DRAWER} pointer-events-auto transition-[color,background-color,border-color,opacity,transform,box-shadow] bottom-4 left-4 right-4 sm:right-auto md:bottom-22 ${
             drawerPosition === "left"
-              ? "left-4 sm:left-6 right-auto bottom-20 md:bottom-22"
-              : "right-4 sm:right-6 left-auto bottom-20 md:bottom-22"
+              ? "sm:left-6 sm:right-auto"
+              : "sm:right-6 sm:left-auto"
           }`}
         >
           <button
@@ -1802,26 +1803,26 @@ export const CustomizerDrawer: React.FC = () => {
               e.stopPropagation();
               setIsDrawerCollapsed(false);
             }}
-            className="w-full sm:w-auto flex items-center justify-between sm:justify-start space-x-3 px-4 py-2.5 rounded-2xl glass-panel-elevated shadow-2xl border-2 border-brand-accent text-text-primary hover:bg-brand-accent/10 active:scale-95 transition-all group ring-4 ring-brand-accent/20 cursor-pointer"
+            className="w-full sm:w-auto flex items-center justify-between sm:justify-start space-x-3 px-4 py-2.5 rounded-2xl shadow-xl border border-border-strong bg-white/95 dark:bg-[#0B0C10]/95 backdrop-blur-xl text-text-primary hover:bg-surface active:scale-95 transition-[color,background-color,border-color,opacity,transform,box-shadow] group cursor-pointer"
             title="Klik untuk membuka kembali menu kustomisasi"
             aria-label="Buka Menu Kustomisasi"
           >
             <div className="flex items-center space-x-2.5">
               <div
-                className="w-4 h-4 rounded-full border border-white/40 shadow-sm shrink-0"
+                className="w-3.5 h-3.5 rounded-full border border-border-strong shadow-xs shrink-0"
                 style={{ backgroundColor: selectedColor }}
               />
-              <span className="font-sans font-semibold text-xs tracking-wider text-text-primary flex items-center gap-1.5">
-                <SlidersHorizontal size={13} className="text-brand-accent shrink-0" />
+              <span className="font-sans font-semibold text-xs text-text-primary flex items-center gap-1.5">
+                <SlidersHorizontal size={13} className="text-text-secondary shrink-0" />
                 <span>Kustomisasi · {currentApparelInfo.name}</span>
               </span>
             </div>
             <div className="flex items-center space-x-2">
-              <span className="font-mono font-bold text-xs text-brand-accent">
+              <span className="font-sans font-bold text-xs text-text-primary tabular-nums">
                 {pricing.formattedTotal}
               </span>
-              <div className="w-6 h-6 rounded-lg bg-brand-accent/20 flex items-center justify-center text-brand-accent group-hover:-translate-y-0.5 transition-transform">
-                <ChevronUp size={14} />
+              <div className="w-6 h-6 rounded-lg bg-surface border border-border-subtle flex items-center justify-center text-text-primary group-hover:-translate-y-0.5 transition-transform">
+                <ChevronUp size={13} />
               </div>
             </div>
           </button>
@@ -1830,7 +1831,7 @@ export const CustomizerDrawer: React.FC = () => {
 
       {/* Full Customizer Drawer — Desktop Floating Luxury Panel (md+ via CSS) */}
       <aside
-        className={`fixed top-[68px] bottom-4 ${Z_CLASS_DRAWER} max-w-[385px] w-full hidden md:flex flex-col pointer-events-none transition-all duration-500 ease-out ${
+        className={`fixed top-[68px] bottom-4 ${Z_CLASS_DRAWER} max-w-[385px] w-full hidden md:flex flex-col pointer-events-none transition-[opacity,transform] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
           drawerPosition === "left" ? "left-4 sm:left-5" : "right-4 sm:right-5"
         } ${
           isDrawerHidden
@@ -1838,23 +1839,23 @@ export const CustomizerDrawer: React.FC = () => {
             : "opacity-100 translate-y-0 pointer-events-auto visible"
         }`}
       >
-        <div className={`w-full h-full rounded-3xl glass-panel-elevated shadow-[0_25px_60px_-15px_rgba(0,0,0,0.3)] border border-border-subtle overflow-hidden flex flex-col backdrop-blur-2xl bg-surface/90 ${
+        <div className={`w-full h-full rounded-2xl shadow-[0_20px_50px_-15px_rgba(0,0,0,0.22)] border border-border-subtle overflow-hidden flex flex-col bg-white/95 dark:bg-[#0B0C10]/95 backdrop-blur-xl ${
           isDrawerHidden ? "pointer-events-none" : "pointer-events-auto"
         }`}>
-          {/* Top Header Bar - Ultra Clean, Minimal & Luxury */}
-          <div className="px-5 py-3.5 border-b border-border-subtle flex items-center justify-between bg-surface/90 backdrop-blur-md shrink-0">
-            <div className="flex items-center space-x-2.5 min-w-0">
-              <span className="w-2.5 h-2.5 rounded-full bg-brand-accent shrink-0 shadow-[0_0_8px_rgba(37,99,235,0.6)] animate-pulse" />
-              <h3 className="text-sm sm:text-base font-sans font-bold uppercase text-text-primary truncate tracking-tight">
+          {/* Top Header Bar */}
+          <div className="px-4 py-3 border-b border-border-subtle/50 flex items-center justify-between shrink-0">
+            <div className="flex items-center space-x-2 min-w-0">
+              <span className="w-2 h-2 rounded-full bg-brand-accent shrink-0" />
+              <h3 className="text-[13px] font-display font-semibold text-text-primary truncate tracking-tight">
                 {currentApparelInfo.name}
               </h3>
             </div>
 
-            <div className="flex items-center space-x-1.5 shrink-0">
+            <div className="flex items-center space-x-1 shrink-0">
               {/* Dock Left / Right Toggle */}
               <button
                 onClick={toggleDrawerPosition}
-                className="p-2 rounded-xl bg-surface border border-border-subtle text-text-muted hover:text-text-primary hover:bg-surface-elevated transition-all cursor-pointer shadow-sm active:scale-95"
+                className="p-1.5 rounded-lg text-text-muted hover:text-text-primary hover:bg-surface/80 transition-colors cursor-pointer active:scale-[0.97]"
                 title={drawerPosition === "right" ? "Pindahkan panel ke kiri" : "Pindahkan panel ke kanan"}
                 aria-label="Pindahkan posisi panel"
               >
@@ -1864,7 +1865,7 @@ export const CustomizerDrawer: React.FC = () => {
               {/* Tutup Menu */}
               <button
                 onClick={toggleDrawerCollapsed}
-                className="p-2 rounded-xl bg-surface border border-border-subtle text-text-muted hover:text-text-primary hover:border-brand-accent/40 transition-all flex items-center justify-center cursor-pointer shadow-sm active:scale-95"
+                className="p-1.5 rounded-lg text-text-muted hover:text-text-primary hover:bg-surface/80 transition-colors flex items-center justify-center cursor-pointer active:scale-[0.97]"
                 title="Tutup menu kustomisasi"
                 aria-label="Tutup menu kustomisasi"
               >
@@ -1873,29 +1874,52 @@ export const CustomizerDrawer: React.FC = () => {
             </div>
           </div>
 
-          {/* 3 Primary Tabs Navigation - Balanced Segmented Controls */}
-          <div role="tablist" aria-label="Menu kustomisasi" className="grid grid-cols-3 border-b border-border-subtle bg-canvas/60 text-xs font-sans tabular-nums shrink-0">
-            {[
-              { id: "apparel", label: "PRODUK", icon: Shirt },
-              { id: "decals", label: `SABLON (${decals.length})`, icon: Sliders },
-              { id: "options", label: "SIMPAN & EKSPOR", icon: Sparkles },
-            ].map(({ id, label, icon: Icon }) => (
+          {enhancementMessage && (
+            <div
+              role="status"
+              aria-live="polite"
+              className="mx-4 mt-3 px-3 py-2 rounded-xl bg-surface border border-border-subtle text-text-primary text-[11px] font-sans font-medium flex items-center justify-between gap-2 shrink-0 animate-fadeIn"
+            >
+              <span className="leading-snug">{enhancementMessage}</span>
               <button
-                key={id}
-                id={`studio-tab-${id}`}
-                role="tab"
-                aria-selected={activeTab === id}
-                onClick={() => handleTabChange(id as StudioTab)}
-                className={`py-3 px-2 flex items-center justify-center space-x-1.5 border-b-2 whitespace-nowrap transition-all cursor-pointer ${
-                  activeTab === id
-                    ? "border-brand-accent text-brand-accent font-bold bg-surface/80 shadow-inner"
-                    : "border-transparent text-text-muted hover:text-text-primary hover:bg-surface/30"
-                }`}
+                type="button"
+                onClick={() => setEnhancementMessage(null)}
+                aria-label="Tutup notifikasi"
+                className="p-1 rounded-md text-text-muted hover:text-text-primary hover:bg-surface-elevated transition-colors shrink-0"
               >
-                <Icon size={13} />
-                <span className="text-[11px] sm:text-xs font-bold uppercase truncate">{label}</span>
+                <X size={12} />
               </button>
-            ))}
+            </div>
+          )}
+
+          {/* 3 Primary Tabs Navigation — Clean Pro-Tool Segmented Control */}
+          <div className="px-4 pt-2.5 pb-1 shrink-0">
+            <div
+              role="tablist"
+              aria-label="Menu kustomisasi"
+              className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-surface/75 text-xs font-sans tabular-nums"
+            >
+              {[
+                { id: "apparel", label: "Produk" },
+                { id: "decals", label: `Sablon (${decals.length})` },
+                { id: "options", label: "Simpan" },
+              ].map(({ id, label }) => (
+                <button
+                  key={id}
+                  id={`studio-tab-${id}`}
+                  role="tab"
+                  aria-selected={activeTab === id}
+                  onClick={() => handleTabChange(id as StudioTab)}
+                  className={`py-1.5 px-2 rounded-lg text-xs whitespace-nowrap transition-[color,background-color,box-shadow] cursor-pointer ${
+                    activeTab === id
+                      ? "bg-white dark:bg-[#171923] text-brand-accent font-semibold shadow-xs"
+                      : "text-text-muted hover:text-text-primary font-medium"
+                  }`}
+                >
+                  <span className="truncate">{label}</span>
+                </button>
+              ))}
+            </div>
           </div>
 
           {/* Scrollable Content Body with Independent Fluid Scrolling */}
@@ -1920,6 +1944,7 @@ export const CustomizerDrawer: React.FC = () => {
                 setIsSizeGuideOpen={setIsSizeGuideOpen}
                 currentVariantStock={currentVariantStock}
                 currentVariantSku={currentVariantSku}
+                variantsLoaded={variantsLoaded}
                 currentApparelSizes={currentApparelInfo.sizes}
                 resolveVariantInfo={resolveVariantInfo}
               />
@@ -2084,12 +2109,20 @@ export const CustomizerDrawer: React.FC = () => {
         setShowPriceBreakdown={setShowPriceBreakdown}
         openCheckoutWithMasterGate={openCheckoutWithMasterGate}
         isCurrentVariantOut={isCurrentVariantOut}
+        currentVariantStock={currentVariantStock}
+        variantsLoaded={variantsLoaded}
       />
 
       {/* Auth Modal for SAVED gate */}
       <AuthModal isOpen={isAuthOpen} onClose={() => setIsAuthOpen(false)} />
-      {/* Blueprint Bab 37.2 + 41: checkout HANYA via CartDrawer
-          (checkoutMode="cart") — JANGAN render CheckoutModal langsung di sini. */}
+      {/* Pengajuan Desain 3D Custom langsung ke antrean review workshop (terpisah dari Keranjang E-Commerce) */}
+      {isCustomCheckoutOpen && (
+        <CheckoutModalLazy
+          isOpen={isCustomCheckoutOpen}
+          onClose={() => setIsCustomCheckoutOpen(false)}
+          checkoutMode="custom-3d"
+        />
+      )}
       {/* FASE F — Editor gambar in-mockup (edit dari MASTER, Simpan refresh DPI) */}
       {isImageEditorOpen && activeDecal && (
         <ImageEditorModalLazy

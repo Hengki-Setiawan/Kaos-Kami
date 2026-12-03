@@ -96,7 +96,7 @@ export function FaqClient() {
                 key={cat.id}
                 type="button"
                 onClick={() => setSelectedCategory(cat.id)}
-                className={`px-3.5 py-2 rounded-full text-xs flex items-center gap-2 whitespace-nowrap transition-all cursor-pointer backdrop-blur-md ${
+                className={`px-3.5 py-2 rounded-full text-xs flex items-center gap-2 whitespace-nowrap transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer backdrop-blur-md ${
                   isActive
                     ? "bg-brand-accent text-canvas font-bold shadow-[0_2px_12px_rgba(37,99,235,0.4)]"
                     : "bg-surface/80 dark:bg-black/30 border border-border-subtle/80 dark:border-white/10 text-text-muted hover:text-text-primary hover:border-brand-accent/40"
@@ -131,7 +131,7 @@ export function FaqClient() {
               return (
                 <div
                   key={idx}
-                  className="rounded-2xl bg-surface/75 dark:bg-black/35 backdrop-blur-xl border border-border-subtle/80 dark:border-white/10 overflow-hidden transition-all hover:border-brand-accent/40 shadow-xs"
+                  className="rounded-2xl bg-surface/75 dark:bg-black/35 backdrop-blur-xl border border-border-subtle/80 dark:border-white/10 overflow-hidden transition-[color,background-color,border-color,opacity,transform,box-shadow] hover:border-brand-accent/40 shadow-xs"
                 >
                   <button
                     type="button"
@@ -238,7 +238,7 @@ export function FaqClient() {
             href={shopWaLink("Halo CS Kaos Kami, saya ingin bertanya hal yang belum ada di FAQ.")}
             target="_blank"
             rel="noopener noreferrer"
-            className="px-5 py-2.5 rounded-xl bg-brand-accent text-canvas font-bold text-xs uppercase tracking-wider hover:brightness-110 transition-all shrink-0 active:scale-95 shadow-sm"
+            className="px-5 py-2.5 rounded-xl bg-brand-accent text-canvas font-bold text-xs uppercase tracking-wider hover:brightness-110 transition-[color,background-color,border-color,opacity,transform,box-shadow] shrink-0 active:scale-95 shadow-sm"
           >
             Hubungi WhatsApp CS
           </a>

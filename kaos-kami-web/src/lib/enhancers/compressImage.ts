@@ -27,10 +27,14 @@ export interface CompressImageResult {
   dataUrl: string;
   /** Master produksi untuk cetak 300 DPI. */
   masterDataUrl: string;
-  /** DPI preview @30cm (sumbu terkecil — jujur untuk portrait). */
+  /** DPI preview @30cm (legacy compat, sumbu terkecil). */
   previewDpiAt30cm: number;
-  /** DPI master @30cm (untuk badge + arsip produksi). */
+  /** DPI master @30cm (legacy compat). */
   masterDpiAt30cm: number;
+  /** DPI preview @35cm (batas max DTF 35.0 cm SSOT). */
+  previewDpiAt35cm: number;
+  /** DPI master @35cm (untuk badge DPI akurat 35.0 cm). */
+  masterDpiAt35cm: number;
   /** Format adaptif yang dipakai KEDUA output (transparan → webp/png). */
   format: AdaptiveImageFormat;
   /** Dimensi preview px (backward-compat). */
@@ -42,9 +46,14 @@ export interface CompressImageResult {
 }
 
 const IN_PER_30CM = 30 / 2.54;
+const IN_PER_35CM = 35 / 2.54;
 
 function dpiAt30cm(w: number, h: number): number {
   return Math.round(Math.min(w, h) / IN_PER_30CM);
+}
+
+function dpiAt35cm(w: number, h: number): number {
+  return Math.round(Math.min(w, h) / IN_PER_35CM);
 }
 
 function fitInside(w: number, h: number, maxSide: number): { w: number; h: number } {
@@ -196,6 +205,8 @@ export function compressImageClient(
         masterDataUrl,
         previewDpiAt30cm: dpiAt30cm(pv.w, pv.h),
         masterDpiAt30cm: dpiAt30cm(masterWidth, masterHeight),
+        previewDpiAt35cm: dpiAt35cm(pv.w, pv.h),
+        masterDpiAt35cm: dpiAt35cm(masterWidth, masterHeight),
         format,
         width: pv.w,
         height: pv.h,

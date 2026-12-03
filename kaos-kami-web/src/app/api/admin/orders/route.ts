@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { headers } from "next/headers";
+import { getAuthenticatedUser } from "@/lib/security/authGuard";
 import { and, desc, eq, lt, or, sql, type SQLWrapper } from "drizzle-orm";
 import { Order } from "@/lib/drizzle-schema";
 import { checkRateLimitAsync, getClientIp, rateLimitHeaders } from "@/lib/security/rateLimiter";
@@ -13,13 +13,11 @@ async function requireStaff(req: NextRequest) {
     return { error: NextResponse.json({ error: "Rate limited" }, { status: 429, headers: rateLimitHeaders(rl, 30) }) };
   }
   try {
-    const { auth } = await import("@/lib/auth");
-    const session = await auth.api.getSession({ headers: (await headers()) as any });
-    const role = (session?.user as any)?.role;
-    if (!session?.user || !["ADMIN", "SUPER_ADMIN", "PRODUCTION_STAFF", "COURIER"].includes(role)) {
+    const user = await getAuthenticatedUser();
+    if (!user || !["ADMIN", "SUPER_ADMIN", "PRODUCTION_STAFF", "COURIER"].includes(user.role)) {
       return { error: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) };
     }
-    return { role: role as string };
+    return { role: user.role };
   } catch {
     return { error: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) };
   }

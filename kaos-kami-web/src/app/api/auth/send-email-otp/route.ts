@@ -82,12 +82,20 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Generate kode OTP 6-digit (CSPRNG)
+    // Generate kode OTP 6-digit (CSPRNG) — kirim dulu, baru simpan ke DB
+    // agar kegagalan gateway Resend tidak meninggalkan kode yatim.
     const code = randomOtp6();
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 menit
 
-    // Simpan ke tabel Verification (ganti kode lama untuk email ini).
-    // Upsert: identifier UNIQUE; dua permintaan paralel tidak boleh 500.
+    const emailResult = await sendEmailOtp(cleanEmail, code, name);
+    if (!emailResult.success) {
+      console.warn("[Email OTP] Gagal mengirim:", emailResult.error);
+      return NextResponse.json(
+        { error: emailResult.error || "Gagal mengirim email verifikasi. Coba beberapa saat lagi." },
+        { status: 502 }
+      );
+    }
+
     await db
       .insert(Verification)
       .values({
@@ -100,16 +108,6 @@ export async function POST(req: NextRequest) {
         target: Verification.identifier,
         set: { value: hashOtp(code), expiresAt },
       });
-
-    // Kirim email OTP
-    const emailResult = await sendEmailOtp(cleanEmail, code, name);
-    if (!emailResult.success) {
-      console.warn("[Email OTP] Gagal mengirim:", emailResult.error);
-      return NextResponse.json(
-        { error: emailResult.error || "Gagal mengirim email verifikasi. Coba beberapa saat lagi." },
-        { status: 502 }
-      );
-    }
 
     return NextResponse.json({
       success: true,

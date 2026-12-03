@@ -1,10 +1,15 @@
 "use client";
 
 import React, { useCallback, useEffect, useState, useMemo } from "react";
+import dynamic from "next/dynamic";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { DEFAULT_ZONE_ID } from "@/app/api/admin/zones/_shared";
 import { INDONESIA_514_CITIES, type MasterCityRateData } from "@/lib/shipping/data/indonesia514Cities";
-import { ShippingHubLeafletMap } from "@/components/maps/ShippingHubLeafletMap";
+
+const ShippingHubLeafletMap = dynamic(
+  () => import("@/components/maps/ShippingHubLeafletMap").then((m) => m.ShippingHubLeafletMap),
+  { ssr: false }
+);
 import {
   MapPin,
   Search,
@@ -68,11 +73,15 @@ export default function AdminShippingPage() {
   const [edits, setEdits] = useState<Record<string, { costIdr: number; etdLabel: string; sortOrder: number }>>({});
   const [askingDelete, setAskingDelete] = useState<Zone | null>(null);
 
-  // Master 514 Explorer states
+  // Master 514 Explorer states (langsung terisi dari SSOT lokal 514 kota tanpa tunggu API)
+  const [masterCities, setMasterCities] = useState<MasterCityRateData[]>(INDONESIA_514_CITIES);
   const [masterSearch, setMasterSearch] = useState("");
   const [selectedRegion, setSelectedRegion] = useState("ALL");
   const [selectedMapCity, setSelectedMapCity] = useState<MasterCityRateData | null>(
-    INDONESIA_514_CITIES.find((c) => c.city.toLowerCase().includes("surabaya")) || INDONESIA_514_CITIES[0] || null
+    () =>
+      INDONESIA_514_CITIES.find((c) => c.city.toLowerCase().includes("surabaya")) ||
+      INDONESIA_514_CITIES[0] ||
+      null
   );
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 15;
@@ -112,9 +121,24 @@ export default function AdminShippingPage() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const zr = await fetch("/api/admin/zones").then(async (r) => ({ status: r.status, body: await r.json().catch(() => ({})) }));
+      const [zr, cr] = await Promise.all([
+        fetch("/api/admin/zones").then(async (r) => ({ status: r.status, body: await r.json().catch(() => ({})) })),
+        fetch("/api/shipping/locations?all=1")
+          .then(async (r) => (r.ok ? r.json().catch(() => ({})) : {}))
+          .catch(() => ({})),
+      ]);
       if (Array.isArray(zr.body.zones)) setZones(zr.body.zones);
       else setMsg(statusMessage(zr.status, zr.body.error || "Gagal muat zona"));
+      if (Array.isArray(cr.cities)) {
+        setMasterCities(cr.cities);
+        setSelectedMapCity(
+          (prev) =>
+            prev ||
+            cr.cities.find((c: MasterCityRateData) => c.city.toLowerCase().includes("surabaya")) ||
+            cr.cities[0] ||
+            null
+        );
+      }
     } catch {
       setMsg("Gagal koneksi server");
     } finally {
@@ -188,7 +212,7 @@ export default function AdminShippingPage() {
 
   // Filter 514 Kota berdasarkan Region dan Kata Kunci
   const filteredMasterCities = useMemo(() => {
-    return INDONESIA_514_CITIES.filter((c) => {
+    return masterCities.filter((c) => {
       if (selectedRegion !== "ALL" && c.region !== selectedRegion) {
         return false;
       }
@@ -200,7 +224,7 @@ export default function AdminShippingPage() {
         c.postalCode.includes(q)
       );
     });
-  }, [selectedRegion, masterSearch]);
+  }, [masterCities, selectedRegion, masterSearch]);
 
   const totalPages = Math.ceil(filteredMasterCities.length / itemsPerPage) || 1;
   const pagedCities = useMemo(() => {
@@ -213,11 +237,11 @@ export default function AdminShippingPage() {
     if (!simQuery.trim()) return null;
     const q = simQuery.toLowerCase().trim();
     return (
-      INDONESIA_514_CITIES.find(
+      masterCities.find(
         (c) => c.city.toLowerCase().includes(q) || c.province.toLowerCase().includes(q) || c.postalCode === q
       ) || null
     );
-  }, [simQuery]);
+  }, [masterCities, simQuery]);
 
   return (
     <div className="p-4 sm:p-7 space-y-6 max-w-7xl mx-auto font-sans text-xs">
@@ -225,16 +249,16 @@ export default function AdminShippingPage() {
       <div className="pb-4 border-b border-border-subtle flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
+            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
             <span className="font-mono text-[11px] uppercase tracking-wider text-text-muted font-bold">
               Hub Logistik & Ekspedisi Nasional
             </span>
           </div>
           <h1 className="text-xl sm:text-2xl font-bold text-text-primary tracking-tight">
-            Pusat Logistik & Master Tarif 514 Kota
+            Pusat Logistik &amp; Master Tarif 514 Kota
           </h1>
           <p className="text-text-muted text-xs mt-0.5">
-            Peta interaktif Leaflet OSM, pin point pengiriman, dan rincian tarif 5 kurir resmi dari Kota Makassar.
+            Gratis Se-Kota Makassar &amp; tarif otomatis 514 kota/kabupaten se-Indonesia (tanpa API berbayar).
           </p>
         </div>
 
@@ -265,7 +289,7 @@ export default function AdminShippingPage() {
               </span>
             </div>
             <p className="text-[11px] text-text-muted leading-relaxed">
-              Tercakup 38 Provinsi dengan 5 Kurir Aktif: <strong className="text-text-primary">Lion Parcel, SiCepat Ekspres, Pos Indonesia, JNE Express, & J&T Express</strong>.
+              Dalam Kota Makassar: <strong className="text-emerald-400">Gratis Rp 0</strong> (Pickup / Antar Tim). Luar Kota: tarif dihitung server dari <strong className="text-text-primary">Master 514 Kota (5 Kurir: Lion Parcel, SiCepat, Pos Indonesia, JNE, J&amp;T)</strong> — terkalibrasi 2025/2026 dari UPG Makassar.
             </p>
           </div>
 
@@ -294,7 +318,7 @@ export default function AdminShippingPage() {
         <button
           type="button"
           onClick={() => setActiveTab("master514")}
-          className={`py-2 px-4 rounded-xl font-bold text-xs uppercase tracking-wider transition-all flex items-center gap-2 cursor-pointer ${
+          className={`py-2 px-4 rounded-xl font-bold text-xs uppercase tracking-wider transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center gap-2 cursor-pointer ${
             activeTab === "master514"
               ? "bg-brand-accent text-canvas shadow-sm"
               : "bg-surface text-text-muted hover:text-text-primary border border-border-subtle"
@@ -307,7 +331,7 @@ export default function AdminShippingPage() {
         <button
           type="button"
           onClick={() => setActiveTab("zones")}
-          className={`py-2 px-4 rounded-xl font-bold text-xs uppercase tracking-wider transition-all flex items-center gap-2 cursor-pointer ${
+          className={`py-2 px-4 rounded-xl font-bold text-xs uppercase tracking-wider transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center gap-2 cursor-pointer ${
             activeTab === "zones"
               ? "bg-brand-accent text-canvas shadow-sm"
               : "bg-surface text-text-muted hover:text-text-primary border border-border-subtle"
@@ -427,7 +451,7 @@ export default function AdminShippingPage() {
                         return (
                           <div
                             key={cr.code}
-                            className={`p-3.5 rounded-xl border transition-all flex flex-col justify-between space-y-2 ${
+                            className={`p-3.5 rounded-xl border transition-[color,background-color,border-color,opacity,transform,box-shadow] flex flex-col justify-between space-y-2 ${
                               isCheapest
                                 ? "bg-emerald-500/10 border-emerald-500/40 shadow-xs"
                                 : "bg-surface-elevated/40 border-border-subtle"

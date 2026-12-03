@@ -6,7 +6,7 @@ import {
   RotateCcw,
   SlidersHorizontal,
   Crop,
-  Sparkles,
+  Palette,
   RotateCw,
   FlipHorizontal,
   Undo2,
@@ -375,7 +375,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
           [
             { id: "sesuaikan", label: "Sesuaikan", icon: SlidersHorizontal },
             { id: "potong", label: "Potong & Putar", icon: Crop },
-            { id: "efek", label: "Efek Warna", icon: Sparkles },
+            { id: "efek", label: "Efek Warna", icon: Palette },
           ] as Array<{ id: EditorTab; label: string; icon: any }>
         ).map((t) => {
           const Icon = t.icon;
@@ -385,7 +385,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
               role="tab"
               aria-selected={tab === t.id}
               onClick={() => setTab(t.id)}
-              className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+              className={`flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2 rounded-lg text-xs font-semibold transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer ${
                 tab === t.id
                   ? "bg-brand-accent text-canvas shadow-sm"
                   : "text-text-muted hover:text-text-primary hover:bg-surface/60"
@@ -423,7 +423,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
             <button
               type="button"
               onClick={() => patchAdjust({ grayscale: !a.grayscale })}
-              className={`py-1.5 px-2 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
+              className={`py-1.5 px-2 rounded-xl border text-xs font-semibold transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer ${
                 a.grayscale ? "bg-text-primary text-canvas border-text-primary" : "bg-surface border-border-subtle text-text-primary hover:bg-surface-elevated"
               }`}
             >
@@ -432,7 +432,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
             <button
               type="button"
               onClick={() => patchAdjust({ sepia: !a.sepia })}
-              className={`py-1.5 px-2 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
+              className={`py-1.5 px-2 rounded-xl border text-xs font-semibold transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer ${
                 a.sepia ? "bg-text-primary text-canvas border-text-primary" : "bg-surface border-border-subtle text-text-primary hover:bg-surface-elevated"
               }`}
             >
@@ -449,7 +449,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
             <button
               type="button"
               onClick={handleRotate90}
-              className="flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-surface border border-border-subtle text-text-primary text-xs font-semibold hover:border-brand-accent transition-all cursor-pointer"
+              className="flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-surface border border-border-subtle text-text-primary text-xs font-semibold hover:border-brand-accent transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer"
             >
               <RotateCw size={13} />
               <span>Putar 90°</span>
@@ -457,7 +457,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
             <button
               type="button"
               onClick={handleFlipX}
-              className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl border text-xs font-semibold transition-all cursor-pointer ${
+              className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl border text-xs font-semibold transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer ${
                 job.flipX ? "bg-brand-accent/15 border-brand-accent text-brand-accent" : "bg-surface border-border-subtle text-text-primary hover:border-brand-accent"
               }`}
             >
@@ -484,7 +484,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
               <button
                 type="button"
                 onClick={() => patchCrop({ x: 0.1, y: 0.1, w: 0.8, h: 0.8 })}
-                className="w-full py-2 rounded-xl border border-dashed border-border-strong text-text-muted text-xs font-semibold hover:border-brand-accent hover:text-text-primary transition-all cursor-pointer"
+                className="w-full py-2 rounded-xl border border-dashed border-border-strong text-text-muted text-xs font-semibold hover:border-brand-accent hover:text-text-primary transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer"
               >
                 + Mulai Potong (80% Area Tengah)
               </button>
@@ -512,7 +512,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
               key={p.id}
               type="button"
               onClick={() => handlePreset(p.id)}
-              className={`w-full p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+              className={`w-full p-2.5 rounded-xl border text-left transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer ${
                 job.preset === p.id
                   ? "bg-brand-accent/15 border-brand-accent shadow-sm"
                   : "bg-surface border-border-subtle hover:border-brand-accent/50"
@@ -538,7 +538,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
         <button
           type="button"
           onClick={handleRestoreOriginal}
-          className="w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-surface border border-emerald-500/30 text-emerald-300 text-xs font-semibold hover:bg-emerald-500/10 transition-all cursor-pointer"
+          className="w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-surface border border-emerald-500/30 text-emerald-300 text-xs font-semibold hover:bg-emerald-500/10 transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer"
           title="Pulihkan file upload awal (batalkan semua edit)"
         >
           <RotateCcw size={13} />
@@ -553,7 +553,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
           onClick={handleUndo}
           disabled={history.length === 0}
           title={`Urungkan (${history.length}/10)`}
-          className="flex items-center gap-1 py-2 px-3 rounded-xl bg-surface border border-border-subtle text-text-primary text-xs font-semibold disabled:opacity-40 hover:border-brand-accent transition-all cursor-pointer"
+          className="flex items-center gap-1 py-2 px-3 rounded-xl bg-surface border border-border-subtle text-text-primary text-xs font-semibold disabled:opacity-40 hover:border-brand-accent transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer"
         >
           <Undo2 size={13} />
           <span>{history.length}/10</span>
@@ -561,14 +561,14 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
         <button
           type="button"
           onClick={handleReset}
-          className="py-2 px-3 rounded-xl bg-surface border border-border-subtle text-text-primary text-xs font-semibold hover:border-brand-accent transition-all cursor-pointer"
+          className="py-2 px-3 rounded-xl bg-surface border border-border-subtle text-text-primary text-xs font-semibold hover:border-brand-accent transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer"
         >
           Reset
         </button>
         <button
           type="button"
           onClick={onClose}
-          className="flex-1 py-2 px-3 rounded-xl bg-surface border border-border-subtle text-text-muted text-xs font-semibold hover:text-text-primary transition-all cursor-pointer"
+          className="flex-1 py-2 px-3 rounded-xl bg-surface border border-border-subtle text-text-muted text-xs font-semibold hover:text-text-primary transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer"
         >
           Batal
         </button>
@@ -576,7 +576,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
           type="button"
           onClick={() => void handleSave()}
           disabled={isSaving}
-          className="flex-[2] py-2 px-4 rounded-xl bg-brand-accent text-canvas text-xs font-bold disabled:opacity-50 hover:brightness-110 active:scale-95 transition-all cursor-pointer shadow-sm"
+          className="flex-[2] py-2 px-4 rounded-xl bg-brand-accent text-canvas text-xs font-bold disabled:opacity-50 hover:brightness-110 active:scale-95 transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer shadow-sm"
         >
           {isSaving ? "Menyimpan…" : "Simpan ke Mockup"}
         </button>
@@ -601,7 +601,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label={`Edit gambar ${decalName}`}
-      className="fixed inset-0 z-[70] flex items-center justify-center p-3 sm:p-4 bg-black/70 backdrop-blur-md animate-fade-in"
+      className="fixed inset-0 z-[70] flex items-center justify-center p-3 sm:p-4 bg-black/70 backdrop-blur-md animate-fadeIn"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -618,7 +618,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Tutup editor gambar"
-            className="w-8 h-8 rounded-full bg-surface border border-border-subtle text-text-muted hover:text-text-primary transition-all flex items-center justify-center cursor-pointer shadow-sm"
+            className="w-8 h-8 rounded-full bg-surface border border-border-subtle text-text-muted hover:text-text-primary transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center justify-center cursor-pointer shadow-sm"
           >
             <X size={15} />
           </button>

@@ -49,13 +49,13 @@ describe("checkoutGuards: DecalLayerSchema sisi", () => {
     rotation: 0,
     opacity: 1,
   };
-  it("5 sisi server lolos (front/back/left_sleeve/right_sleeve/hood)", () => {
-    for (const side of ["front", "back", "left_sleeve", "right_sleeve", "hood"]) {
+  it("7 sisi studio lolos (front/back/left_sleeve/right_sleeve/side_left/side_right/hood)", () => {
+    for (const side of ["front", "back", "left_sleeve", "right_sleeve", "side_left", "side_right", "hood"]) {
       expect(DecalLayerSchema.safeParse({ ...base, targetSide: side }).success).toBe(true);
     }
   });
-  it("side_* DITOLAK 400 (S-030)", () => {
-    for (const side of ["side_left", "side_right", "sleeve", "depan"]) {
+  it("sisi invalid DITOLAK 400 (S-030)", () => {
+    for (const side of ["sleeve", "depan", "collar"]) {
       expect(DecalLayerSchema.safeParse({ ...base, targetSide: side }).success).toBe(false);
     }
   });

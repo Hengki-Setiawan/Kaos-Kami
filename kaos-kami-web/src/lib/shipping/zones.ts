@@ -1,6 +1,6 @@
 import { asc, eq, like } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { ExpeditionZone } from "@/lib/drizzle-schema";
+import { ExpeditionZone, ShopConfig } from "@/lib/drizzle-schema";
 
 export interface ZoneQuote {
   id: string;
@@ -12,8 +12,8 @@ export interface ZoneQuote {
   etdLabel: string;
 }
 
-// Fallback bila tabel kosong / tidak cocok: sama dengan perilaku lama (flat).
-export const DEFAULT_EXPEDITION_COST_IDR = 25000;
+// Fallback aman bila tabel kosong / kota tidak ada di master 514 kota.
+export const DEFAULT_EXPEDITION_COST_IDR = 40000;
 
 function toQuote(z: typeof ExpeditionZone.$inferSelect): ZoneQuote {
   return {
@@ -87,6 +87,17 @@ export async function resolveExpeditionCost(opts: {
   const zones = await listActiveZones();
   const fallback = zones.find((z) => z.id === "zone_default_lainnya") || zones[0];
   if (fallback) return { costIdr: fallback.costIdr, zone: fallback };
+  try {
+    const [cfg] = await db
+      .select({ value: ShopConfig.value })
+      .from(ShopConfig)
+      .where(eq(ShopConfig.key, "flat_outer_shipping_idr"))
+      .limit(1);
+    const customFallback = Number(cfg?.value);
+    if (Number.isFinite(customFallback) && customFallback >= 5000) {
+      return { costIdr: Math.round(customFallback), zone: null };
+    }
+  } catch {}
   return { costIdr: DEFAULT_EXPEDITION_COST_IDR, zone: null };
 }
 

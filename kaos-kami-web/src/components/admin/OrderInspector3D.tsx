@@ -44,11 +44,23 @@ export interface OrderInspector3DProps {
 }
 
 const APPAREL_MODEL_PATHS: Record<string, string> = {
-  tshirt: "/models/tee-basic.glb",
-  hoodie: "/models/hoodie-blue.glb",
-  crewneck: "/models/sweater.glb",
-  longsleeve: "/models/longsleeve.glb",
-  shirt: "/models/jacket.glb",
+  tshirt: "/models/tee-basic.glb?v=7",
+  hoodie: "/models/hoodie-blue.glb?v=8",
+  crewneck: "/models/sweater.glb?v=16",
+  longsleeve: "/models/longsleeve.glb?v=9",
+  shirt: "/models/jacket.glb?v=12",
+  cap: "/models/cap.glb?v=6",
+  pants: "/models/pants.glb?v=1",
+  shorts: "/models/shorts.glb?v=1",
+};
+
+const INSPECTOR_MODEL_CALIBRATION: Record<string, { scaleMultiplier: number; crownYOffset: number }> = {
+  tshirt: { scaleMultiplier: 0.72, crownYOffset: -0.12 },
+  longsleeve: { scaleMultiplier: 0.72, crownYOffset: -0.12 },
+  crewneck: { scaleMultiplier: 0.1965, crownYOffset: -0.093 },
+  hoodie: { scaleMultiplier: 0.74, crownYOffset: 0.0 },
+  shirt: { scaleMultiplier: 0.35, crownYOffset: -0.075 },
+  cap: { scaleMultiplier: 1.0, crownYOffset: -0.11 },
 };
 
 /** Proyeksi Decal Presisi Menggunakan CleanDecal & Matematika getDecal3DPlacement */
@@ -113,8 +125,8 @@ function ProjectedDecal({
       }
     }
 
-    wUnits = Math.max(0.04, Math.min(0.18, wUnits));
-    hUnits = Math.max(0.025, Math.min(0.22, hUnits));
+    wUnits = Math.max(0.04, Math.min(0.45, wUnits));
+    hUnits = Math.max(0.025, Math.min(0.45, hUnits));
 
     return { scaleX: wUnits, scaleY: hUnits };
   }, [texture, printWidthCm, printHeightCm, apparel]);
@@ -161,12 +173,12 @@ function GarmentModel({
 
   const geometry = useMemo(() => {
     if (!gltf?.scene) return null;
-    const isTshirt = modelPath.includes("tee-basic");
+    const cal = INSPECTOR_MODEL_CALIBRATION[apparel] || INSPECTOR_MODEL_CALIBRATION.tshirt!;
     return extractApparelGeometry(gltf.scene, {
-      scaleMultiplier: isTshirt ? 0.72 : 0.85,
-      crownYOffset: isTshirt ? -0.12 : -0.05,
+      scaleMultiplier: cal.scaleMultiplier,
+      crownYOffset: cal.crownYOffset,
     });
-  }, [gltf?.scene, modelPath]);
+  }, [gltf?.scene, apparel]);
 
   const material = useMemo(() => {
     return new THREE.MeshStandardMaterial({
@@ -176,6 +188,22 @@ function GarmentModel({
       side: THREE.DoubleSide,
     });
   }, [colorHex]);
+
+  useEffect(() => {
+    return () => {
+      try {
+        geometry?.dispose();
+      } catch {}
+    };
+  }, [geometry]);
+
+  useEffect(() => {
+    return () => {
+      try {
+        material.dispose();
+      } catch {}
+    };
+  }, [material]);
 
   if (!geometry) return null;
 
@@ -320,7 +348,7 @@ export default function OrderInspector3D({
         <button
           type="button"
           onClick={() => handleSwitchSide("front")}
-          className={`px-2 py-1 rounded-lg text-[10px] font-mono font-bold transition-all cursor-pointer ${
+          className={`px-2 py-1 rounded-lg text-[10px] font-mono font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer ${
             side === "front"
               ? "bg-brand-accent text-canvas shadow-sm"
               : "text-white/80 hover:bg-white/15"
@@ -332,7 +360,7 @@ export default function OrderInspector3D({
         <button
           type="button"
           onClick={() => handleSwitchSide("back")}
-          className={`px-2 py-1 rounded-lg text-[10px] font-mono font-bold transition-all cursor-pointer ${
+          className={`px-2 py-1 rounded-lg text-[10px] font-mono font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer ${
             side === "back"
               ? "bg-brand-accent text-canvas shadow-sm"
               : "text-white/80 hover:bg-white/15"
@@ -344,7 +372,7 @@ export default function OrderInspector3D({
         <button
           type="button"
           onClick={() => handleSwitchSide("left_sleeve")}
-          className={`px-2 py-1 rounded-lg text-[10px] font-mono font-bold transition-all cursor-pointer ${
+          className={`px-2 py-1 rounded-lg text-[10px] font-mono font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer ${
             side === "left_sleeve"
               ? "bg-brand-accent text-canvas shadow-sm"
               : "text-white/80 hover:bg-white/15"
@@ -356,7 +384,7 @@ export default function OrderInspector3D({
         <button
           type="button"
           onClick={() => handleSwitchSide("right_sleeve")}
-          className={`px-2 py-1 rounded-lg text-[10px] font-mono font-bold transition-all cursor-pointer ${
+          className={`px-2 py-1 rounded-lg text-[10px] font-mono font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer ${
             side === "right_sleeve"
               ? "bg-brand-accent text-canvas shadow-sm"
               : "text-white/80 hover:bg-white/15"
@@ -371,7 +399,7 @@ export default function OrderInspector3D({
         <button
           type="button"
           onClick={() => setTheme(isDark ? "gallery" : "obsidian")}
-          className="p-1 rounded-lg text-white hover:bg-white/15 transition-all cursor-pointer"
+          className="p-1 rounded-lg text-white hover:bg-white/15 transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer"
           title={isDark ? "Ganti ke Latar Terang" : "Ganti ke Latar Gelap"}
         >
           {isDark ? <Sun size={13} className="text-amber-400" /> : <Moon size={13} className="text-sky-300" />}
@@ -380,7 +408,7 @@ export default function OrderInspector3D({
         <button
           type="button"
           onClick={() => handleSwitchSide("front")}
-          className="p-1 rounded-lg text-white hover:bg-white/15 transition-all cursor-pointer"
+          className="p-1 rounded-lg text-white hover:bg-white/15 transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer"
           title="Reset Sudut Kamera"
         >
           <RotateCcw size={13} />

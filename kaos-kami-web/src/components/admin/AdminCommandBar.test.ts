@@ -9,10 +9,10 @@ import {
 } from "@/components/admin/adminCommandPalette";
 
 describe("AdminCommandBar — katalog aksi", () => {
-  it("memuat 5 menu + 8 sub-modul + 1 antrean review = 14 aksi", () => {
-    expect(ADMIN_ALL_ACTIONS).toHaveLength(14);
+  it("memuat 5 menu + 9 sub-modul + 1 antrean review = 15 aksi", () => {
+    expect(ADMIN_ALL_ACTIONS).toHaveLength(15);
     const ids = ADMIN_ALL_ACTIONS.map((a) => a.id);
-    expect(new Set(ids).size).toBe(14);
+    expect(new Set(ids).size).toBe(15);
   });
 
   it("RBAC: staf produksi & kurir hanya melihat pilarnya", () => {
@@ -24,15 +24,15 @@ describe("AdminCommandBar — katalog aksi", () => {
     expect(courier.length).toBeGreaterThan(0);
     expect(courier.every((a) => a.pillar === "delivery")).toBe(true);
 
-    expect(visiblePaletteActions("ADMIN")).toHaveLength(14);
-    expect(visiblePaletteActions("SUPER_ADMIN")).toHaveLength(14);
+    expect(visiblePaletteActions("ADMIN")).toHaveLength(15);
+    expect(visiblePaletteActions("SUPER_ADMIN")).toHaveLength(15);
   });
 });
 
 describe("AdminCommandBar — filterPaletteActions", () => {
   it("query kosong mengembalikan semua", () => {
-    expect(filterPaletteActions(ADMIN_ALL_ACTIONS, "")).toHaveLength(14);
-    expect(filterPaletteActions(ADMIN_ALL_ACTIONS, "   ")).toHaveLength(14);
+    expect(filterPaletteActions(ADMIN_ALL_ACTIONS, "")).toHaveLength(15);
+    expect(filterPaletteActions(ADMIN_ALL_ACTIONS, "   ")).toHaveLength(15);
   });
 
   it("cocok label/hint/keywords case-insensitive", () => {
@@ -40,8 +40,8 @@ describe("AdminCommandBar — filterPaletteActions", () => {
       "sub-coupons",
     ]);
     expect(filterPaletteActions(ADMIN_ALL_ACTIONS, "DTF").length).toBeGreaterThanOrEqual(2);
-    expect(filterPaletteActions(ADMIN_ALL_ACTIONS, "/admin/chat").map((a) => a.id)).toEqual([
-      "menu-chat",
+    expect(filterPaletteActions(ADMIN_ALL_ACTIONS, "/admin/shipping").map((a) => a.id)).toEqual([
+      "sub-shipping",
     ]);
     expect(filterPaletteActions(ADMIN_ALL_ACTIONS, "xyz-tak-ada")).toHaveLength(0);
   });

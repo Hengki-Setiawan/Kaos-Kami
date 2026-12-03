@@ -3,8 +3,8 @@
  *
  * Kontrak endpoint POST /api/admin/production-tasks/master-notify:
  * - printFileUrl: https R2 (wajib https://, maks 2048, tolak data:/blob:).
- * - printWidthCm: clamp ≤30.0 (heat press + anatomi dada A3).
- * - placementSide: string ≤40 opsional; offsetFromCollarCm: 0…30 opsional.
+ * - printWidthCm: clamp ≤35.0 (heat press + anatomi dada DTF).
+ * - placementSide: string ≤40 opsional; offsetFromCollarCm: 0…35 opsional.
  * - resi (trackingNumber): trim ≤40 opsional.
  * - notifyWa: default FALSE; WA HANYA bila true eksplisit + try/catch caller.
  */
@@ -13,7 +13,7 @@ export const MASTER_NOTIFY_MAX_WIDTH_CM = 35.0;
 export const MASTER_NOTIFY_MAX_URL_LEN = 2048;
 export const MASTER_NOTIFY_MAX_RESI_LEN = 40;
 
-/** Clamp lebar cetak ke batas fisik DTF (≤30.0). NaN → undefined. */
+/** Clamp lebar cetak ke batas fisik DTF (≤35.0). NaN → undefined. */
 export function clampMasterPrintWidthCm(v: unknown): number | undefined {
   if (v === undefined || v === null || v === "") return undefined;
   const n = typeof v === "string" ? Number(v) : (v as number);

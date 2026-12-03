@@ -43,7 +43,7 @@ export const TechSpecsOverlay: React.FC = () => {
 
   return (
     <section
-      className={`min-h-screen w-full flex flex-col justify-center p-6 md:p-12 relative pointer-events-none select-none transition-all duration-700 ease-out ${
+      className={`min-h-[84vh] w-full flex flex-col justify-center p-6 md:p-12 relative pointer-events-none select-none transition-[opacity,transform] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${
         isVisible
           ? "opacity-100 translate-y-0"
           : "opacity-0 translate-y-12 pointer-events-none"
@@ -54,31 +54,31 @@ export const TechSpecsOverlay: React.FC = () => {
           <span className="font-sans text-[10px] sm:text-xs text-brand-accent tracking-widest uppercase font-bold">
             SPESIFIKASI MATERIAL DISTRO
           </span>
-          <h2 className="text-2xl sm:text-3xl md:text-[34px] font-sans font-extrabold uppercase leading-[1.08] tracking-tight text-text-primary mt-1.5">
+          <h2 className="text-2xl sm:text-3xl md:text-[34px] font-display font-extrabold uppercase leading-[1.06] tracking-tight text-text-primary mt-1.5">
             {cms.specsTitle || "KATUN COMBED NYAMAN"}
           </h2>
         </div>
 
         {/* Minimalist Icon-Driven Specification Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1 font-mono">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1 font-sans">
           {HIGHLIGHT_SPECS.map((spec) => {
             const Icon = spec.icon;
             return (
               <div
                 key={spec.label}
-                className="p-3.5 rounded-2xl bg-surface/75 border border-border-subtle hover:border-brand-accent/40 transition-colors space-y-1.5 backdrop-blur-sm"
+                className="p-3.5 rounded-2xl bg-surface/85 border border-border-subtle hover:border-brand-accent/40 transition-colors space-y-1.5 backdrop-blur-sm"
               >
                 <div className="flex items-center gap-2">
                   <div className="w-6 h-6 rounded-lg bg-brand-accent/10 flex items-center justify-center text-brand-accent shrink-0">
                     <Icon size={13} />
                   </div>
-                  <span className="text-[9px] tracking-widest text-text-muted uppercase font-bold">
+                  <span className="text-[10px] tracking-wider text-brand-accent uppercase font-bold">
                     {spec.label}
                   </span>
                 </div>
                 <div>
-                  <h4 className="text-xs font-bold text-text-primary">{spec.title}</h4>
-                  <p className="text-[10px] text-text-muted leading-tight mt-0.5 font-sans">
+                  <h3 className="text-xs font-bold text-text-primary">{spec.title}</h3>
+                  <p className="text-[11px] text-text-muted leading-snug mt-0.5 font-sans">
                     {spec.desc}
                   </p>
                 </div>

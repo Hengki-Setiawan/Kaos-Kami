@@ -13,7 +13,7 @@ const AutosaveDecalSchema = z.object({
   id: z.string().max(64),
   url: z.string().max(500_000).default(""),
   name: z.string().default("Grafis"),
-  targetSide: z.enum(["front", "back", "left_sleeve", "right_sleeve", "hood"]),
+  targetSide: z.enum(["front", "back", "left_sleeve", "right_sleeve", "side_left", "side_right", "hood"]),
   x: z.number().min(-0.75).max(0.75),
   y: z.number().min(-0.75).max(0.75),
   scale: z.number().min(0.02).max(1.5),
@@ -57,7 +57,7 @@ export async function POST(req: NextRequest) {
     try {
       const session = await auth.api.getSession({ headers: await headers() });
       userId = (session?.user as any)?.id || null;
-    } catch {}
+    } catch { }
 
     if (userId) {
       // Jika user sedang mengedit desain tersimpan (SAVED), JANGAN buat baris draft baru
@@ -118,5 +118,5 @@ export async function POST(req: NextRequest) {
     }
 
     return NextResponse.json({ success: true, autosaved: true, persisted: !!userId });
-  } catch(e:any){ return NextResponse.json({ error: e.message }, { status: 500 }); }
+  } catch (e: any) { return NextResponse.json({ error: e.message }, { status: 500 }); }
 }

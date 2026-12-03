@@ -202,7 +202,7 @@ export function ChatQuickMacros({
                             setModalOpen(false);
                           }}
                           disabled={disabled}
-                          className="px-2.5 py-1 rounded bg-brand-accent text-white text-[10px] font-bold hover:brightness-110 disabled:opacity-40 transition-all cursor-pointer"
+                          className="px-2.5 py-1 rounded bg-brand-accent text-white text-[10px] font-bold hover:brightness-110 disabled:opacity-40 transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer"
                         >
                           Gunakan
                         </button>

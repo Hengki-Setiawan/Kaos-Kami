@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq, inArray, or } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { Verification } from "@/lib/drizzle-schema";
+import { Address, Order, Verification } from "@/lib/drizzle-schema";
 import { hashOtp } from "@/lib/otp";
 import { checkRateLimitAsync, getClientIp, rateLimitHeaders } from "@/lib/security/rateLimiter";
 
@@ -44,16 +44,31 @@ export async function POST(req: NextRequest) {
     }
     await db.delete(Verification).where(eq(Verification.identifier, `otp:${clean}`)).catch(() => {});
 
-    // DB menyimpan 0.../62... campur — cocokkan semua varian kanonis.
+    // DB menyimpan 0.../62... campur — cocokkan User.phoneNumber DAN Address.phoneNumber
+    // (tamu ready-stock memiliki User.phoneNumber null, tapi nomor WA tersimpan di Address).
     const alt0 = clean.startsWith("62") ? `0${clean.slice(2)}` : clean;
-    const user = await db.query.User.findFirst({
-      where: (t, { or, eq }) => or(eq(t.phoneNumber, clean), eq(t.phoneNumber, alt0)),
-      columns: { id: true },
-    });
-    if (!user) return NextResponse.json({ success: true, orders: [] });
+    const [user, addrRows] = await Promise.all([
+      db.query.User.findFirst({
+        where: (t, { or: orFn, eq: eqFn }) => orFn(eqFn(t.phoneNumber, clean), eqFn(t.phoneNumber, alt0)),
+        columns: { id: true },
+      }),
+      db
+        .select({ id: Address.id })
+        .from(Address)
+        .where(or(eq(Address.phoneNumber, clean), eq(Address.phoneNumber, alt0)))
+        .limit(30),
+    ]);
+    const addrIds = addrRows.map((a) => a.id);
+    if (!user && addrIds.length === 0) return NextResponse.json({ success: true, orders: [] });
+    const whereClause =
+      user && addrIds.length > 0
+        ? or(eq(Order.userId, user.id), inArray(Order.shippingAddressId, addrIds))
+        : user
+          ? eq(Order.userId, user.id)
+          : inArray(Order.shippingAddressId, addrIds);
     const orders = await db.query.Order.findMany({
-      where: (t, { eq }) => eq(t.userId, user.id),
-      orderBy: (t, { desc }) => desc(t.createdAt),
+      where: () => whereClause,
+      orderBy: [desc(Order.createdAt)],
       limit: 10,
       columns: { id: true, orderNumber: true, status: true, totalIdr: true, createdAt: true, deliveryMethod: true, trackingNumber: true, reviewNote: true },
       with: { items: { columns: { quantity: true, snapshotName: true } } },

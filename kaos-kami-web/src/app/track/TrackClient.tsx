@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 // Normalisasi phone ID (08…/62…) SEBELUM kirim/cek OTP — selaras CheckoutModal.
 import { normalizePhoneId } from "@/lib/phone";
+import { TurnstileWidget } from "@/components/ui/TurnstileWidget";
 import { ArrowLeft, Search, ShieldCheck, KeyRound, Clock, Package, ArrowRight, CheckCircle2, AlertCircle, Copy, Check, ExternalLink, Truck } from "lucide-react";
 
 interface TrackedOrder {
@@ -99,7 +100,7 @@ function JourneyTimeline({ status }: { status: string }) {
                 todo
                   ? "bg-surface border-border-subtle"
                   : isNow
-                    ? "bg-brand-accent border-brand-accent shadow-[0_0_8px_rgba(37,99,235,0.6)] animate-pulse"
+                    ? "bg-brand-accent border-brand-accent shadow-sm"
                     : "bg-emerald-500 border-emerald-500"
               }`}
             />
@@ -141,10 +142,15 @@ export function TrackClient() {
   const [orders, setOrders] = useState<TrackedOrder[]>([]);
   // Countdown OTP 5 menit + kirim ulang.
   const [otpSentAt, setOtpSentAt] = useState<number | null>(null);
-  const [nowTs, setNowTs] = useState(() => Date.now());
+  const [nowTs, setNowTs] = useState<number>(0);
+  useEffect(() => {
+    setNowTs(Date.now());
+  }, []);
   const codeRef = useRef<HTMLInputElement>(null);
   // State lokal salin resi (tampilan saja — cermin CustomerDashboardView).
   const [copiedResi, setCopiedResi] = useState<string | null>(null);
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const turnstileEnabled = !!process.env.NEXT_PUBLIC_CLOUDFLARE_TURNSTILE_SITE_KEY;
 
   const copyResi = async (resi: string) => {
     try {
@@ -191,13 +197,20 @@ export function TrackClient() {
       say("err", "Nomor WhatsApp tidak valid.");
       return;
     }
+    if (turnstileEnabled && !turnstileToken) {
+      say("err", "Selesaikan verifikasi anti-bot terlebih dahulu.");
+      return;
+    }
     setBusy(true);
     setMsg(null);
     try {
       const res = await fetch("/api/auth/send-otp", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phoneNumber: norm }),
+        body: JSON.stringify({
+          phoneNumber: norm,
+          ...(turnstileToken ? { turnstileToken } : {}),
+        }),
       });
       const data = await res.json().catch(() => null);
       if (!res.ok || !data || (!data.success && !data.mock)) throw new Error(data?.error || "Gagal kirim OTP");
@@ -270,13 +283,13 @@ export function TrackClient() {
 
       {/* Progress Step Indicator — Frameless Segmented Pill */}
       <div className="p-1 sm:p-1.5 rounded-full bg-surface-elevated/40 dark:bg-black/40 border border-border-subtle/60 dark:border-white/10 backdrop-blur-xl grid grid-cols-3 gap-1 text-center font-sans text-[11px] font-bold shadow-inner">
-        <div className={`py-1.5 px-2 rounded-full transition-all ${step >= 1 ? "bg-brand-accent text-canvas shadow-[0_2px_12px_rgba(37,99,235,0.4)]" : "text-text-muted"}`}>
+        <div className={`py-1.5 px-2 rounded-full transition-[color,background-color,border-color,opacity,transform,box-shadow] ${step >= 1 ? "bg-brand-accent text-canvas shadow-[0_2px_12px_rgba(37,99,235,0.4)]" : "text-text-muted"}`}>
           1. Nomor WA
         </div>
-        <div className={`py-1.5 px-2 rounded-full transition-all ${step >= 2 ? "bg-brand-accent text-canvas shadow-[0_2px_12px_rgba(37,99,235,0.4)]" : "text-text-muted"}`}>
+        <div className={`py-1.5 px-2 rounded-full transition-[color,background-color,border-color,opacity,transform,box-shadow] ${step >= 2 ? "bg-brand-accent text-canvas shadow-[0_2px_12px_rgba(37,99,235,0.4)]" : "text-text-muted"}`}>
           2. Kode OTP
         </div>
-        <div className={`py-1.5 px-2 rounded-full transition-all ${step === 3 ? "bg-brand-accent text-canvas shadow-[0_2px_12px_rgba(37,99,235,0.4)]" : "text-text-muted"}`}>
+        <div className={`py-1.5 px-2 rounded-full transition-[color,background-color,border-color,opacity,transform,box-shadow] ${step === 3 ? "bg-brand-accent text-canvas shadow-[0_2px_12px_rgba(37,99,235,0.4)]" : "text-text-muted"}`}>
           3. Riwayat Order
         </div>
       </div>
@@ -299,13 +312,22 @@ export function TrackClient() {
               placeholder="08..."
               inputMode="tel"
               autoComplete="tel"
+              suppressHydrationWarning
               className="w-full px-4 py-3 rounded-2xl bg-surface/90 dark:bg-white/5 border border-border-subtle/80 dark:border-white/10 font-mono text-sm text-text-primary focus:outline-none focus:border-brand-accent transition-colors"
             />
           </label>
+          {turnstileEnabled && (
+            <TurnstileWidget
+              onVerify={(t) => setTurnstileToken(t)}
+              onExpire={() => setTurnstileToken(null)}
+              onError={() => setTurnstileToken(null)}
+              size="flexible"
+            />
+          )}
           <button
             type="submit"
-            disabled={busy}
-            className="w-full py-3.5 rounded-full bg-brand-accent text-canvas font-sans font-bold text-xs uppercase tracking-wider disabled:opacity-50 hover:brightness-110 active:scale-[0.98] transition-all shadow-md cursor-pointer"
+            disabled={busy || (turnstileEnabled && !turnstileToken)}
+            className="w-full py-3.5 rounded-full bg-brand-accent text-canvas font-sans font-bold text-xs uppercase tracking-wider disabled:opacity-50 hover:brightness-110 active:scale-[0.98] transition-[color,background-color,border-color,opacity,transform,box-shadow] shadow-md cursor-pointer"
           >
             {busy ? "Mengirim Kode…" : "Kirim Kode OTP WhatsApp"}
           </button>
@@ -350,7 +372,7 @@ export function TrackClient() {
           <button
             type="submit"
             disabled={busy}
-            className="w-full py-3.5 rounded-full bg-brand-accent text-canvas font-sans font-bold text-xs uppercase tracking-wider disabled:opacity-50 hover:brightness-110 active:scale-[0.98] transition-all shadow-md cursor-pointer"
+            className="w-full py-3.5 rounded-full bg-brand-accent text-canvas font-sans font-bold text-xs uppercase tracking-wider disabled:opacity-50 hover:brightness-110 active:scale-[0.98] transition-[color,background-color,border-color,opacity,transform,box-shadow] shadow-md cursor-pointer"
           >
             {busy ? "Memeriksa…" : "Verifikasi & Buka Pesanan"}
           </button>
@@ -379,7 +401,7 @@ export function TrackClient() {
               </p>
               <Link
                 href="/catalog"
-                className="inline-block mt-2 px-6 py-2.5 rounded-full bg-brand-accent text-canvas font-sans font-bold text-xs uppercase tracking-wider hover:brightness-110 shadow-md transition-all"
+                className="inline-block mt-2 px-6 py-2.5 rounded-full bg-brand-accent text-canvas font-sans font-bold text-xs uppercase tracking-wider hover:brightness-110 shadow-md transition-[color,background-color,border-color,opacity,transform,box-shadow]"
               >
                 Mulai Belanja Kaos
               </Link>
@@ -388,7 +410,7 @@ export function TrackClient() {
             orders.map((o) => (
               <div
                 key={o.id}
-                className="p-5 sm:p-6 rounded-3xl bg-surface/75 dark:bg-black/40 backdrop-blur-2xl border border-border-subtle/80 dark:border-white/10 hover:border-brand-accent/50 hover:shadow-[0_12px_36px_rgba(37,99,235,0.12)] transition-all space-y-3.5 shadow-sm"
+                className="p-5 sm:p-6 rounded-3xl bg-surface/75 dark:bg-black/40 backdrop-blur-2xl border border-border-subtle/80 dark:border-white/10 hover:border-brand-accent/50 hover:shadow-[0_12px_36px_rgba(37,99,235,0.12)] transition-[color,background-color,border-color,opacity,transform,box-shadow] space-y-3.5 shadow-sm"
               >
                 <div className="flex justify-between items-start gap-2">
                   <div>
@@ -450,7 +472,7 @@ export function TrackClient() {
                       <button
                         type="button"
                         onClick={() => void copyResi(o.trackingNumber!.trim())}
-                        className="py-1.5 px-3.5 rounded-full bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-400 font-sans font-bold text-[11px] flex items-center gap-1.5 transition-all cursor-pointer"
+                        className="py-1.5 px-3.5 rounded-full bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-400 font-sans font-bold text-[11px] flex items-center gap-1.5 transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer"
                       >
                         {copiedResi === o.trackingNumber!.trim() ? <Check size={13} /> : <Copy size={13} />}
                         <span>{copiedResi === o.trackingNumber!.trim() ? "Tersalin!" : "Salin Resi"}</span>
@@ -464,7 +486,7 @@ export function TrackClient() {
                         }
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="py-1.5 px-3.5 rounded-full bg-surface/80 border border-border-subtle hover:border-brand-accent text-brand-accent font-sans font-bold text-[11px] flex items-center gap-1.5 transition-all cursor-pointer"
+                        className="py-1.5 px-3.5 rounded-full bg-surface/80 border border-border-subtle hover:border-brand-accent text-brand-accent font-sans font-bold text-[11px] flex items-center gap-1.5 transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer"
                         title="Lacak paket di situs ekspedisi (atau invoice bila kurir tak dikenali)"
                       >
                         <span>Lacak Ekspedisi</span>
@@ -485,7 +507,7 @@ export function TrackClient() {
 
                 <Link
                   href={`/orders/${o.id}`}
-                  className="w-full py-2.5 px-4 rounded-full bg-surface/90 dark:bg-white/5 border border-border-subtle/80 dark:border-white/10 hover:border-brand-accent text-brand-accent font-sans font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all"
+                  className="w-full py-2.5 px-4 rounded-full bg-surface/90 dark:bg-white/5 border border-border-subtle/80 dark:border-white/10 hover:border-brand-accent text-brand-accent font-sans font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 transition-[color,background-color,border-color,opacity,transform,box-shadow]"
                 >
                   <span>Buka Status & Invoice</span>
                   <ArrowRight size={13} />
@@ -501,7 +523,7 @@ export function TrackClient() {
               setOrders([]);
               setOtpSentAt(null);
             }}
-            className="w-full py-2.5 rounded-full border border-dashed border-border-subtle/80 hover:border-brand-accent/50 font-sans text-xs text-text-muted hover:text-text-primary font-semibold transition-all cursor-pointer"
+            className="w-full py-2.5 rounded-full border border-dashed border-border-subtle/80 hover:border-brand-accent/50 font-sans text-xs text-text-muted hover:text-text-primary font-semibold transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer"
           >
             Lacak dengan Nomor Lain
           </button>

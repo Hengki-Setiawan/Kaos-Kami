@@ -5,9 +5,11 @@ export function siteUrl(): string {
     return window.location.origin;
   }
   const v = (process.env.NEXT_PUBLIC_SITE_URL || "").trim();
-  if (process.env.NODE_ENV === "production" || process.env.CF_PAGES || process.env.CLOUDFLARE_ACCOUNT_ID) {
-    if (v && !v.includes("localhost")) return v.replace(/\/+$/, "");
-    return "https://kaoskami.biz.id";
+  // Di dev (`next dev`), hormati localhost / NEXT_PUBLIC_SITE_URL agar redirect/invoiceUrl
+  // tidak melompat ke produksi hanya karena CLOUDFLARE_ACCOUNT_ID terpasang di .env.local.
+  if (process.env.NODE_ENV !== "production") {
+    return (v || "http://localhost:3000").replace(/\/+$/, "");
   }
-  return v || "http://localhost:3000";
+  if (v && !v.includes("localhost")) return v.replace(/\/+$/, "");
+  return "https://kaoskami.biz.id";
 }

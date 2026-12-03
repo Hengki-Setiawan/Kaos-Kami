@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { nanoid } from "nanoid";
 import { deleteFromR2, getR2PublicUrl, listR2Objects, sniffImageMime, uploadToR2 } from "@/lib/r2";
-import { headers } from "next/headers";
+import { getAuthenticatedUser } from "@/lib/security/authGuard";
 import { checkRateLimitAsync, getClientIp, rateLimitHeaders } from "@/lib/security/rateLimiter";
 
 // CMS Lookbook R2 (admin): list + upload + hapus di prefix lookbook/.
@@ -17,11 +17,9 @@ async function requireAdmin(req: NextRequest) {
   if (rl.isLimited)
     return { error: NextResponse.json({ error: "Rate limited" }, { status: 429, headers: rateLimitHeaders(rl, 30) }) };
   try {
-    const { auth } = await import("@/lib/auth");
-    const session = await auth.api.getSession({ headers: (await headers()) as any });
-    const role = (session?.user as any)?.role;
-    if (!session?.user) return { error: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) };
-    if (!["ADMIN", "SUPER_ADMIN"].includes(role)) {
+    const user = await getAuthenticatedUser();
+    if (!user) return { error: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) };
+    if (!["ADMIN", "SUPER_ADMIN"].includes(user.role)) {
       return { error: NextResponse.json({ error: "Forbidden: khusus admin" }, { status: 403 }) };
     }
   } catch {

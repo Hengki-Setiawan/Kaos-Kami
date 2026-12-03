@@ -9,8 +9,10 @@ import { useMobileDeviceTier } from '@/hooks/useMobileDeviceTier';
 import { apparelToArchetype, createClothPhysicalMaterial } from '@/lib/materials/clothPhysicalMaterial';
 import { ClothInertiaSimulator } from '@/lib/3d/clothInertiaPhysics';
 import { applyMobileWind } from '@/lib/3d/windShader';
-import { getStretchFactors } from '@/lib/3d/stretchPhysics';
-import { registerMobileStretchGroup, unregisterMobileStretchGroup } from '@/lib/3d/mobileStretchRegistry';
+import {
+  applyStretchToMaterial,
+  sharedMobileStretchUniforms,
+} from '@/lib/3d/mobileStretchDeform';
 import { extractMobileApparelGeometry } from '@/lib/3d/extractMobileApparelGeometry';
 import { getApparelSizeScaleFactors } from '@/lib/3d/mobileApparelSizing';
 import { MobileDecalLayerRenderer } from './MobileDecalLayerRenderer';
@@ -64,22 +66,9 @@ import {
 export function MobileSweaterModel() {
   const groupRef = useRef<THREE.Group>(null);
   const color = useMobileStudioStore((s) => s.color);
-  // F0 Test Lab stretch — pola group-scale SEMENTARA cermin web ShirtModel.
-  const testLabMode = useMobileStudioStore((s) => s.testLabMode);
-  const stretchIntensity = useMobileStudioStore((s) => s.stretchIntensity);
-  const stretchDirection = useMobileStudioStore((s) => s.stretchDirection);
-  const stretchFactors = getStretchFactors(testLabMode, stretchIntensity, stretchDirection);
   const size = useMobileStudioStore((s) => s.size);
   const sizeScale = useMemo(() => getApparelSizeScaleFactors('crewneck', size), [size]);
   const { tier } = useMobileDeviceTier();
-
-  useEffect(() => {
-    const g = groupRef.current;
-    registerMobileStretchGroup(g);
-    return () => {
-      unregisterMobileStretchGroup(g);
-    };
-  }, []);
 
   const clothPhysics = useMemo(() => new ClothInertiaSimulator({ stiffness: 38.0, damping: 7.2 }), []);
 
@@ -110,6 +99,7 @@ export function MobileSweaterModel() {
     // Archetype hoodie = French Terry fleece (cermin web CrewneckModel).
     const mat = createClothPhysicalMaterial(color, apparelToArchetype('sweater'));
     applyMobileWind(mat, 0.25);
+    applyStretchToMaterial(mat, sharedMobileStretchUniforms);
     return mat;
   }, [color]);
 
@@ -155,9 +145,9 @@ export function MobileSweaterModel() {
     <group
       ref={groupRef}
       scale={[
-        1.4 * sizeScale.scaleX * stretchFactors.stretchX,
-        1.4 * sizeScale.scaleY * stretchFactors.stretchY,
-        1.4 * sizeScale.scaleZ * stretchFactors.stretchZ,
+        1.4 * sizeScale.scaleX,
+        1.4 * sizeScale.scaleY,
+        1.4 * sizeScale.scaleZ,
       ]}
       position={[0, -0.15, 0]}
     >

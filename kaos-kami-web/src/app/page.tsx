@@ -21,7 +21,6 @@ import { Footer } from "@/components/ui/Footer";
 import { HeroOverlay } from "@/components/ui/HeroOverlay";
 import { TechSpecsOverlay } from "@/components/ui/TechSpecsOverlay";
 import { BackGraphicOverlay } from "@/components/ui/BackGraphicOverlay";
-import { CustomizerDrawer } from "@/components/ui/CustomizerDrawer";
 import { StoreShowcaseSection } from "@/components/ui/StoreShowcaseSection";
 import { AboutWorkshopSection } from "@/components/ui/AboutWorkshopSection";
 import { useScrollPhases } from "@/hooks/useScrollPhases";
@@ -113,9 +112,6 @@ export default function Home() {
           <BackGraphicOverlay />
         </div>
       )}
-
-      {/* Floating 3D Sandbox Studio Drawer */}
-      <CustomizerDrawer />
 
       {/* Static Visual Sections, E-Commerce Showcase & Footer (Hidden in Clean Mockup Mode) */}
       {!isHideWebsiteUI && (

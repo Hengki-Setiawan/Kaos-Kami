@@ -3,13 +3,40 @@
 import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { useCartStore } from "@/store/useCartStore";
 
-/** Pelanggan batalkan order PENDING miliknya (butuh sesi login pemilik). */
-export function CancelOrderButton({ orderId }: { orderId: string }) {
+/**
+ * Pelanggan batalkan order PENDING_PAYMENT miliknya (mendukung akun login ATAU
+ * tamu dari browser pemesan via cancelToken di useCartStore).
+ */
+export function CancelOrderButton({
+  orderId,
+  cancelToken,
+  requireOwnerTokenWhenAnon = false,
+  onCancelled,
+  compact = false,
+  inline = false,
+}: {
+  orderId: string;
+  cancelToken?: string;
+  requireOwnerTokenWhenAnon?: boolean;
+  onCancelled?: () => void;
+  compact?: boolean;
+  inline?: boolean;
+}) {
   const router = useRouter();
+  const pendingQrisOrders = useCartStore((s) => s.pendingQrisOrders);
+  const removePendingQrisOrder = useCartStore((s) => s.removePendingQrisOrder);
+  const matchedPending = pendingQrisOrders.find((p) => p.orderId === orderId);
+  const matchedToken = cancelToken || matchedPending?.cancelToken;
+
   const [state, setState] = useState<"idle" | "busy" | "done" | "error">("idle");
   const [msg, setMsg] = useState("");
   const [asking, setAsking] = useState(false);
+
+  if (requireOwnerTokenWhenAnon && !matchedToken) {
+    return null;
+  }
 
   const cancel = async () => {
     if (state === "busy" || state === "done") return;
@@ -19,11 +46,18 @@ export function CancelOrderButton({ orderId }: { orderId: string }) {
     try {
       const ctrl = new AbortController();
       const t = setTimeout(() => ctrl.abort(), 15000);
-      const res = await fetch(`/api/orders/${orderId}/cancel`, { method: "POST", signal: ctrl.signal });
+      const res = await fetch(`/api/orders/${orderId}/cancel`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(matchedToken ? { cancelToken: matchedToken } : {}),
+        signal: ctrl.signal,
+      });
       clearTimeout(t);
       const data = await res.json().catch(() => null);
       if (!res.ok || !data || data.error) throw new Error(data?.error || "Gagal batalkan");
+      removePendingQrisOrder(orderId);
       setState("done");
+      onCancelled?.();
       router.refresh();
     } catch (e: any) {
       setState("error");
@@ -36,19 +70,26 @@ export function CancelOrderButton({ orderId }: { orderId: string }) {
   }
 
   return (
-    <div className="space-y-1">
+    <div className={compact || inline ? "inline-flex flex-col" : "space-y-1"}>
       <button
+        type="button"
         onClick={() => setAsking(true)}
         disabled={state === "busy"}
-        className="w-full py-2.5 px-4 rounded-xl bg-surface border border-white/10 text-text-muted hover:text-red-300 hover:border-red-500/40 font-sans font-bold text-[11px] uppercase tracking-wider disabled:opacity-50 transition-all"
+        className={
+          compact
+            ? "px-3 py-1.5 rounded-lg bg-rose-500/10 border border-rose-500/30 text-rose-500 hover:bg-rose-500/20 font-sans font-semibold text-[11px] disabled:opacity-50 transition-colors cursor-pointer"
+            : inline
+            ? "h-10 px-4 rounded-xl bg-surface border border-rose-500/30 text-rose-500 dark:text-rose-400 hover:bg-rose-500/10 font-sans font-semibold text-xs disabled:opacity-50 transition-colors cursor-pointer whitespace-nowrap"
+            : "w-full py-2.5 px-4 rounded-xl bg-surface border border-border-subtle text-text-muted hover:text-rose-500 hover:border-rose-500/40 font-sans font-semibold text-xs disabled:opacity-50 transition-colors cursor-pointer"
+        }
       >
-        {state === "busy" ? "MEMBATALKAN…" : "Batalkan pesanan ini"}
+        {state === "busy" ? "Membatalkan…" : compact ? "Batalkan" : inline ? "Batalkan Pesanan" : "Batalkan pesanan ini"}
       </button>
       {msg && <p className="font-mono text-[11px] text-amber-300 text-center">{msg}</p>}
       <ConfirmDialog
         open={asking}
         title="Batalkan pesanan?"
-        message="Pesanan PENDING ini akan dibatalkan. Kuota kupon yang dipakai dikembalikan otomatis. Lanjutkan?"
+        message="Pesanan belum dibayar ini akan dibatalkan. Kuota kupon (jika ada) akan dikembalikan otomatis. Lanjutkan?"
         confirmLabel="YA, BATALKAN"
         danger
         busy={state === "busy"}

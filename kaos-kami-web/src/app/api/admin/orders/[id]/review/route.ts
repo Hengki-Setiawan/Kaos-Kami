@@ -159,5 +159,38 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     actorUserId,
   });
 
+  // Notifikasi GRATIS 100% (Firebase FCM Push + Email Resend/Brevo — nol kuota Fonnte).
+  try {
+    const [{ sendUserPushNotification }, { sendOrderStatusEmail }, { siteUrl }] = await Promise.all([
+      import("@/lib/notifications/fcm"),
+      import("@/lib/notifications/email"),
+      import("@/lib/siteUrl"),
+    ]);
+    const buyer = await db.query.User.findFirst({
+      where: (t, { eq: eqFn }) => eqFn(t.id, order.userId),
+      columns: { email: true, name: true },
+    });
+    const heading = action === "approve" ? "Desain Disetujui — Siap Bayar QRIS" : "Desain Perlu Revisi / Ditolak";
+    const msg =
+      action === "approve"
+        ? `Desain pesanan ${order.orderNumber} sudah di-ACC workshop. Buka invoice untuk bayar QRIS.`
+        : `Desain pesanan ${order.orderNumber} ditolak: ${reviewNote}`;
+    await Promise.allSettled([
+      sendUserPushNotification({
+        userId: order.userId,
+        title: heading,
+        body: msg,
+        data: { orderId: order.id, status: target },
+      }),
+      sendOrderStatusEmail(buyer?.email, {
+        orderNumber: order.orderNumber,
+        recipientName: buyer?.name,
+        heading,
+        message: msg,
+        orderUrl: `${siteUrl()}/orders/${order.id}`,
+      }),
+    ]);
+  } catch {}
+
   return NextResponse.json({ success: true, orderId: order.id, status: target });
 }

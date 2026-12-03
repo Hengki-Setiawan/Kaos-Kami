@@ -65,26 +65,26 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         { status: 429, headers: rateLimitHeaders(ipl, 5) }
       );
     }
-    const orl = await checkRateLimitAsync(`request-payment:order:${orderId}`, 5, 60);
-    if (orl.isLimited) {
-      return NextResponse.json(
-        { error: "Terlalu sering minta link bayar. Tunggu sebentar / hubungi admin via WA." },
-        { status: 429, headers: rateLimitHeaders(orl, 5) }
-      );
-    }
-
     const order = await db.query.Order.findFirst({
       where: (t, { eq }) => eq(t.id, orderId),
       with: { items: true, payment: true, user: true },
     });
     if (!order) return NextResponse.json({ error: "Order tidak ditemukan" }, { status: 404 });
 
-    // Owner order ATAU admin — tanpa sesi yang cocok → 401/403.
+    // Owner order ATAU admin — cek SEBELUM consume rate-limit per order (anti pre-auth DoS).
     try {
       await assertResourceOwnerOrAdmin(order.userId);
     } catch (e: any) {
       const msg = e?.message || "Forbidden";
       return NextResponse.json({ error: msg }, { status: msg.startsWith("Unauthorized") ? 401 : 403 });
+    }
+
+    const orl = await checkRateLimitAsync(`request-payment:order:${orderId}`, 5, 60);
+    if (orl.isLimited) {
+      return NextResponse.json(
+        { error: "Terlalu sering minta link bayar. Tunggu sebentar / hubungi admin via WA." },
+        { status: 429, headers: rateLimitHeaders(orl, 5) }
+      );
     }
 
     // KONTRAK: hanya dari PENDING_PAYMENT yang pernah di-ACC (reviewedBy terisi).
@@ -149,10 +149,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       });
     } catch (chargeErr: any) {
       console.error("request-payment iPaymu charge gagal:", order.id, chargeErr?.message);
-      try {
-        const { captureException } = await import("@sentry/nextjs").catch(() => ({ captureException: null as any }));
-        captureException?.(chargeErr, { extra: { orderId: order.id, orderNumber: order.orderNumber } });
-      } catch {}
       return NextResponse.json(
         { error: "Gagal buat tagihan QRIS iPaymu. Coba lagi / hubungi admin.", detail: chargeErr?.message },
         { status: 502 }

@@ -12,7 +12,7 @@ export type ServerPriceMap = Record<string, { priceIdr?: number; stockQty?: numb
 export async function fetchServerPriceMap(timeoutMs = 10000): Promise<ServerPriceMap> {
   try {
     const data = await fetchJson<{ success?: boolean; variants?: any[] }>(
-      "/api/catalog/variants",
+      "/api/catalog/variants?fresh=1",
       undefined,
       timeoutMs
     );
@@ -28,6 +28,25 @@ export async function fetchServerPriceMap(timeoutMs = 10000): Promise<ServerPric
         entry.stockQty = Math.floor(v.stockQty);
       }
       map[v.id] = entry;
+      if (Array.isArray(v.sizes)) {
+        for (const sz of v.sizes) {
+          const vid = sz?.variantId || sz?.id;
+          if (typeof vid === "string" && vid) {
+            map[vid] = {
+              ...(typeof sz.priceIdr === "number" && Number.isFinite(sz.priceIdr)
+                ? { priceIdr: Math.floor(sz.priceIdr) }
+                : entry.priceIdr !== undefined
+                ? { priceIdr: entry.priceIdr }
+                : {}),
+              ...(typeof sz.stockQty === "number" && Number.isFinite(sz.stockQty)
+                ? { stockQty: Math.floor(sz.stockQty) }
+                : entry.stockQty !== undefined
+                ? { stockQty: entry.stockQty }
+                : {}),
+            };
+          }
+        }
+      }
     }
     return map;
   } catch {

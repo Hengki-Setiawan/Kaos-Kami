@@ -12,7 +12,6 @@ import {
   Layers,
   Loader2,
   Check,
-  Sparkles,
 } from "lucide-react";
 import { useConfiguratorStore } from "@/store/useConfiguratorStore";
 import { useShallow } from "zustand/shallow";
@@ -81,12 +80,16 @@ export const ExportStudioModal: React.FC = () => {
 
   if (!isExportModalOpen) return null;
 
-  // Gerakkan kamera preset dengan transisi halus jika user memilih sudut tertentu
+  // Gerakkan kamera preset & tunggu animasi CameraRig selesai agar sudut 100% presisi
   const alignCameraAngle = async (angle: "front" | "back" | "left" | "right" | "current") => {
     if (angle === "current") return;
     setCameraPreset(angle);
-    // Beri waktu 500ms untuk lerp animasi kamera
-    await new Promise((r) => setTimeout(r, 500));
+    const start = Date.now();
+    while (Date.now() - start < 1500) {
+      if (useConfiguratorStore.getState().cameraPreset === null) break;
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
   };
 
   // 1. Ekspor Foto Mockup PNG (2K / HD) dengan Guest Watermark
@@ -157,11 +160,13 @@ export const ExportStudioModal: React.FC = () => {
     setFeedbackMsg("Menyusun kartu media sosial 4:5…");
 
     try {
+      await alignCameraAngle("front");
       let rawDataUrl = "";
       if (typeof (canvas as any).exportMockup === "function") {
         rawDataUrl = await (canvas as any).exportMockup({
           resolution: "2k",
           transparent: true,
+          side: "front",
         });
       } else {
         rawDataUrl = canvas.toDataURL("image/png");
@@ -324,11 +329,24 @@ export const ExportStudioModal: React.FC = () => {
 
     const wasRotating = isRotating;
     let stream: MediaStream | null = null;
+    let activeStream: MediaStream | null = null;
+    let stopCompositor: (() => void) | null = null;
+    let progressInterval: ReturnType<typeof setInterval> | null = null;
 
     const cleanup = () => {
+      try {
+        stopCompositor?.();
+      } catch {}
+      stopCompositor = null;
+      if (progressInterval) {
+        clearInterval(progressInterval);
+        progressInterval = null;
+      }
+      activeStream?.getTracks().forEach((t) => t.stop());
       stream?.getTracks().forEach((t) => t.stop());
       stream = null;
-      if (!wasRotating && isRotating) {
+      activeStream = null;
+      if (!wasRotating && useConfiguratorStore.getState().isRotating) {
         toggleRotating();
       }
       setIsExporting(false);
@@ -347,11 +365,23 @@ export const ExportStudioModal: React.FC = () => {
         return;
       }
 
+      activeStream = stream;
+      if (!session) {
+        try {
+          const { wrapGuestVideoStreamWithWatermark } = await import("@/lib/watermarkVideo");
+          const wrapped = await wrapGuestVideoStreamWithWatermark(stream, { fps: 30 });
+          if (wrapped.supported) {
+            activeStream = wrapped.stream;
+            stopCompositor = wrapped.stop;
+          }
+        } catch {}
+      }
+
       const mimeType = videoFormat === "mp4" && MediaRecorder.isTypeSupported("video/mp4")
         ? "video/mp4"
         : "video/webm";
 
-      const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 6_000_000 });
+      const recorder = new MediaRecorder(activeStream, { mimeType, videoBitsPerSecond: 6_000_000 });
       const chunks: Blob[] = [];
 
       recorder.ondataavailable = (e) => {
@@ -374,12 +404,15 @@ export const ExportStudioModal: React.FC = () => {
       recorder.start();
 
       const startTime = Date.now();
-      const interval = setInterval(() => {
+      progressInterval = setInterval(() => {
         const elapsed = Date.now() - startTime;
         const pct = Math.min(100, Math.round((elapsed / totalMs) * 100));
         setVideoProgress(pct);
         if (elapsed >= totalMs) {
-          clearInterval(interval);
+          if (progressInterval) {
+            clearInterval(progressInterval);
+            progressInterval = null;
+          }
           if (recorder.state === "recording") recorder.stop();
         }
       }, 100);
@@ -395,24 +428,24 @@ export const ExportStudioModal: React.FC = () => {
       role="dialog"
       aria-modal="true"
       aria-labelledby="export-modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-md animate-fade-in"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-md animate-fadeIn"
       onClick={() => setIsExportModalOpen(false)}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="relative w-full max-w-xl max-h-[92dvh] flex flex-col rounded-3xl bg-neutral-900 border border-neutral-800 shadow-2xl overflow-hidden text-neutral-100"
+        className="relative w-full max-w-xl max-h-[92dvh] flex flex-col rounded-3xl bg-surface border border-border-subtle shadow-2xl overflow-hidden text-text-primary dialog-spring-in"
       >
         {/* Header - High Contrast & Clean */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-neutral-800 bg-neutral-900/90 shrink-0">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-border-subtle bg-surface/95 shrink-0">
           <div className="flex items-center space-x-3.5">
-            <div className="w-10 h-10 rounded-2xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-400 shadow-sm">
+            <div className="w-10 h-10 rounded-2xl bg-brand-accent/12 border border-brand-accent/25 flex items-center justify-center text-brand-accent shadow-sm">
               <Download size={20} />
             </div>
             <div>
-              <h3 id="export-modal-title" className="text-base sm:text-lg font-bold text-white tracking-tight flex items-center gap-2">
+              <h3 id="export-modal-title" className="text-base sm:text-lg font-bold text-text-primary tracking-tight flex items-center gap-2">
                 <span>Ekspor &amp; Publikasi Mockup</span>
               </h3>
-              <p className="text-xs text-neutral-400 mt-0.5">
+              <p className="text-xs text-text-muted mt-0.5">
                 Simpan render resolusi tinggi, kartu media sosial, atau video 360°.
               </p>
             </div>
@@ -421,7 +454,7 @@ export const ExportStudioModal: React.FC = () => {
           <button
             type="button"
             onClick={() => setIsExportModalOpen(false)}
-            className="w-8 h-8 rounded-full bg-neutral-800 border border-neutral-700/60 text-neutral-400 hover:text-white hover:bg-neutral-700 flex items-center justify-center transition-all cursor-pointer"
+            className="w-9 h-9 rounded-full bg-surface-elevated border border-border-subtle text-text-muted hover:text-text-primary hover:border-border-strong flex items-center justify-center transition-colors cursor-pointer"
             aria-label="Tutup Modal Ekspor"
           >
             <X size={16} />
@@ -429,7 +462,7 @@ export const ExportStudioModal: React.FC = () => {
         </div>
 
         {/* Tab Switcher - Segmented Pills */}
-        <div className="flex border-b border-neutral-800 px-6 py-2.5 bg-neutral-950/60 gap-1.5 shrink-0">
+        <div className="flex border-b border-border-subtle px-6 py-2.5 bg-canvas/60 gap-1.5 shrink-0">
           {[
             { id: "photo", label: "Foto Mockup (PNG)", icon: Camera },
             { id: "card", label: "Kartu Medsos 4:5", icon: Share2 },
@@ -439,10 +472,10 @@ export const ExportStudioModal: React.FC = () => {
               key={id}
               type="button"
               onClick={() => setActiveTab(id as any)}
-              className={`flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+              className={`flex-1 flex items-center justify-center gap-2 py-2 px-3 rounded-xl text-xs font-semibold transition-colors cursor-pointer ${
                 activeTab === id
-                  ? "bg-blue-600 text-white shadow-sm font-bold"
-                  : "text-neutral-400 hover:text-white hover:bg-neutral-800/60"
+                  ? "bg-brand-accent text-white shadow-sm font-bold"
+                  : "text-text-muted hover:text-text-primary hover:bg-surface-elevated"
               }`}
             >
               <Icon size={14} />
@@ -452,13 +485,13 @@ export const ExportStudioModal: React.FC = () => {
         </div>
 
         {/* Content Body */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-4 min-h-0 text-neutral-100">
+        <div className="flex-1 overflow-y-auto p-6 space-y-4 min-h-0 text-text-primary">
           {/* TAB 1: FOTO MOCKUP PNG */}
           {activeTab === "photo" && (
             <div className="space-y-4">
               {/* Pilihan Sudut Pandang Kamera (5 Presets) */}
               <div className="space-y-2">
-                <label className="block text-xs font-semibold text-neutral-400 uppercase tracking-wider">
+                <label className="block text-xs font-semibold text-text-muted uppercase tracking-wider">
                   Sudut Pandang Kamera
                 </label>
                 <div className="grid grid-cols-5 gap-2">
@@ -473,10 +506,10 @@ export const ExportStudioModal: React.FC = () => {
                       key={id}
                       type="button"
                       onClick={() => setPhotoAngle(id as any)}
-                      className={`py-3 px-1.5 rounded-2xl border text-center transition-all flex flex-col items-center justify-center gap-1.5 cursor-pointer ${
+                      className={`py-3 px-1.5 rounded-2xl border text-center transition-[color,background-color,border-color,transform] flex flex-col items-center justify-center gap-1.5 cursor-pointer ${
                         photoAngle === id
-                          ? "bg-blue-600/15 border-blue-500 text-blue-400 font-bold ring-1 ring-blue-500/30 shadow-sm"
-                          : "bg-neutral-950/60 border-neutral-800 text-neutral-300 hover:text-white hover:bg-neutral-800 hover:border-neutral-700"
+                          ? "bg-brand-accent/15 border-brand-accent text-brand-accent font-bold ring-1 ring-brand-accent/30 shadow-sm"
+                          : "bg-canvas/70 border-border-subtle text-text-muted hover:text-text-primary hover:bg-surface-elevated hover:border-border-strong"
                       }`}
                     >
                       <Icon size={16} />
@@ -489,15 +522,15 @@ export const ExportStudioModal: React.FC = () => {
               {/* Pilihan Resolusi & Latar Belakang */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-semibold text-neutral-400 uppercase tracking-wider">
+                  <label className="block text-xs font-semibold text-text-muted uppercase tracking-wider">
                     Resolusi Render
                   </label>
-                  <div className="flex rounded-xl border border-neutral-800 p-1 bg-neutral-950/60 gap-1">
+                  <div className="flex rounded-xl border border-border-subtle p-1 bg-canvas/70 gap-1">
                     <button
                       type="button"
                       onClick={() => setResolution("hd")}
-                      className={`flex-1 py-1.5 px-2 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                        resolution === "hd" ? "bg-blue-600 text-white shadow-sm" : "text-neutral-400 hover:text-white"
+                      className={`flex-1 py-1.5 px-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                        resolution === "hd" ? "bg-brand-accent text-white shadow-sm" : "text-text-muted hover:text-text-primary"
                       }`}
                     >
                       Full HD (1080p)
@@ -505,8 +538,8 @@ export const ExportStudioModal: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setResolution("2k")}
-                      className={`flex-1 py-1.5 px-2 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                        resolution === "2k" ? "bg-blue-600 text-white shadow-sm" : "text-neutral-400 hover:text-white"
+                      className={`flex-1 py-1.5 px-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                        resolution === "2k" ? "bg-brand-accent text-white shadow-sm" : "text-text-muted hover:text-text-primary"
                       }`}
                     >
                       Ultra HD (2K)
@@ -515,15 +548,15 @@ export const ExportStudioModal: React.FC = () => {
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-semibold text-neutral-400 uppercase tracking-wider">
+                  <label className="block text-xs font-semibold text-text-muted uppercase tracking-wider">
                     Latar Belakang
                   </label>
-                  <div className="flex rounded-xl border border-neutral-800 p-1 bg-neutral-950/60 gap-1">
+                  <div className="flex rounded-xl border border-border-subtle p-1 bg-canvas/70 gap-1">
                     <button
                       type="button"
                       onClick={() => setBgMode("studio")}
-                      className={`flex-1 py-1.5 px-2 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                        bgMode === "studio" ? "bg-blue-600 text-white shadow-sm" : "text-neutral-400 hover:text-white"
+                      className={`flex-1 py-1.5 px-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                        bgMode === "studio" ? "bg-brand-accent text-white shadow-sm" : "text-text-muted hover:text-text-primary"
                       }`}
                     >
                       Studio
@@ -531,8 +564,8 @@ export const ExportStudioModal: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setBgMode("transparent")}
-                      className={`flex-1 py-1.5 px-2 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                        bgMode === "transparent" ? "bg-blue-600 text-white shadow-sm" : "text-neutral-400 hover:text-white"
+                      className={`flex-1 py-1.5 px-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                        bgMode === "transparent" ? "bg-brand-accent text-white shadow-sm" : "text-text-muted hover:text-text-primary"
                       }`}
                     >
                       Transparan
@@ -542,12 +575,12 @@ export const ExportStudioModal: React.FC = () => {
               </div>
 
               {/* Ringkasan Konfigurasi Render */}
-              <div className="p-3 rounded-2xl bg-neutral-950/40 border border-neutral-800/80 flex items-center justify-between text-xs text-neutral-400">
+              <div className="p-3 rounded-2xl bg-canvas/60 border border-border-subtle flex items-center justify-between text-xs text-text-muted">
                 <div className="flex items-center gap-2">
-                  <span className="w-1.5 h-1.5 rounded-full bg-blue-400" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-brand-accent" />
                   <span>{APPAREL_CATALOG[activeApparel]?.name ?? "Pakaian 3D"} · {activeColorName}</span>
                 </div>
-                <span className="font-mono text-[11px] text-neutral-400">
+                <span className="font-mono text-[11px] text-text-muted">
                   {resolution === "2k" ? "2048 × 2048 px" : "1536 × 1536 px"} · PNG Lossless
                 </span>
               </div>
@@ -558,7 +591,7 @@ export const ExportStudioModal: React.FC = () => {
                   type="button"
                   disabled={isExporting}
                   onClick={handleExportPhoto}
-                  className="w-full py-3.5 px-5 rounded-2xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs uppercase tracking-wider transition-all shadow-lg shadow-blue-600/20 active:scale-[0.99] flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
+                  className="w-full py-3.5 px-5 rounded-2xl bg-brand-accent hover:brightness-110 text-white font-semibold text-xs uppercase tracking-wider transition-[filter,transform] shadow-sm active:scale-[0.99] flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
                 >
                   {isExporting ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />}
                   <span>{isExporting ? "Memproses Render 3D…" : `Unduh Mockup PNG (${resolution.toUpperCase()})`}</span>
@@ -571,43 +604,46 @@ export const ExportStudioModal: React.FC = () => {
           {activeTab === "card" && (
             <div className="space-y-4">
               {/* Preview Box */}
-              <div className="p-4 rounded-2xl bg-neutral-950/60 border border-neutral-800 space-y-3">
+              <div className="p-4 rounded-2xl bg-canvas/70 border border-border-subtle space-y-3">
                 <div className="flex items-center justify-between">
                   <div>
-                    <span className="text-xs font-bold text-white block">
+                    <span className="text-xs font-bold text-text-primary block">
                       {APPAREL_CATALOG[activeApparel]?.name ?? "Custom Streetwear"}
                     </span>
-                    <span className="text-[11px] text-neutral-400 block mt-0.5">
+                    <span className="text-[11px] text-text-muted block mt-0.5">
                       Warna {activeColorName} · Ukuran {selectedSize || "L"} · Sablon DTF High-Craft
                     </span>
                   </div>
-                  <span className="text-xs font-mono font-bold text-blue-400 bg-blue-500/10 px-2.5 py-1 rounded-lg border border-blue-500/20">
+                  <span className="text-xs font-mono font-bold text-brand-accent bg-brand-accent/10 px-2.5 py-1 rounded-lg border border-brand-accent/25">
                     1080 × 1350 (4:5)
                   </span>
                 </div>
 
-                <div className="flex items-center justify-between pt-2 border-t border-neutral-800/80 text-xs">
-                  <span className="text-neutral-400">Format Visual:</span>
-                  <span className="font-medium text-neutral-300">
+                <div className="flex items-center justify-between pt-2 border-t border-border-subtle text-xs">
+                  <span className="text-text-muted">Format Visual:</span>
+                  <span className="font-medium text-text-primary">
                     Instagram Feed &amp; WhatsApp Story Ready
                   </span>
                 </div>
               </div>
 
               {/* Toggle Opsi Harga */}
-              <div className="flex items-center justify-between px-3 py-2.5 rounded-xl bg-neutral-950/40 border border-neutral-800/80">
-                <span className="text-xs text-neutral-300 font-medium">
+              <div className="flex items-center justify-between px-3 py-2.5 rounded-xl bg-canvas/60 border border-border-subtle">
+                <span className="text-xs text-text-primary font-medium">
                   Sertakan Rincian Harga Produk (IDR)
                 </span>
                 <button
                   type="button"
+                  role="switch"
+                  aria-checked={includePriceOnCard}
+                  aria-label="Sertakan rincian harga produk"
                   onClick={() => setIncludePriceOnCard(!includePriceOnCard)}
                   className={`w-10 h-5 rounded-full transition-colors relative cursor-pointer ${
-                    includePriceOnCard ? "bg-blue-600" : "bg-neutral-800"
+                    includePriceOnCard ? "bg-brand-accent" : "bg-surface-elevated border border-border-subtle"
                   }`}
                 >
                   <span
-                    className={`block w-4 h-4 rounded-full bg-white transition-transform ${
+                    className={`block w-4 h-4 rounded-full bg-white shadow-xs transition-transform ${
                       includePriceOnCard ? "translate-x-5" : "translate-x-0.5"
                     }`}
                   />
@@ -620,7 +656,7 @@ export const ExportStudioModal: React.FC = () => {
                   type="button"
                   disabled={isExporting}
                   onClick={handleExportCard}
-                  className="w-full py-3.5 px-5 rounded-2xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs uppercase tracking-wider transition-all shadow-lg shadow-blue-600/20 active:scale-[0.99] flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
+                  className="w-full py-3.5 px-5 rounded-2xl bg-brand-accent hover:brightness-110 text-white font-semibold text-xs uppercase tracking-wider transition-[filter,transform] shadow-sm active:scale-[0.99] flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
                 >
                   {isExporting ? <Loader2 size={16} className="animate-spin" /> : <Share2 size={16} />}
                   <span>{isExporting ? "Menyusun Kartu Medsos…" : "Unduh Kartu Medsos 4:5 (PNG)"}</span>
@@ -632,22 +668,22 @@ export const ExportStudioModal: React.FC = () => {
           {/* TAB 3: VIDEO 360° TURNTABLE */}
           {activeTab === "video" && (
             <div className="space-y-4">
-              <p className="text-xs text-neutral-400 leading-relaxed">
+              <p className="text-xs text-text-muted leading-relaxed">
                 Merekam perputaran 360° mulus dari kanvas 3D langsung dari browser. Format ini ideal untuk showcase produk di katalog toko atau konten media sosial.
               </p>
 
               {/* Durasi & Format */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-semibold text-neutral-400 uppercase tracking-wider">
+                  <label className="block text-xs font-semibold text-text-muted uppercase tracking-wider">
                     Durasi Putaran
                   </label>
-                  <div className="flex rounded-xl border border-neutral-800 p-1 bg-neutral-950/60 gap-1">
+                  <div className="flex rounded-xl border border-border-subtle p-1 bg-canvas/70 gap-1">
                     <button
                       type="button"
                       onClick={() => setVideoDuration(5)}
-                      className={`flex-1 py-1.5 px-2 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                        videoDuration === 5 ? "bg-blue-600 text-white shadow-sm" : "text-neutral-400 hover:text-white"
+                      className={`flex-1 py-1.5 px-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                        videoDuration === 5 ? "bg-brand-accent text-white shadow-sm" : "text-text-muted hover:text-text-primary"
                       }`}
                     >
                       5 Detik (Normal)
@@ -655,8 +691,8 @@ export const ExportStudioModal: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setVideoDuration(8)}
-                      className={`flex-1 py-1.5 px-2 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                        videoDuration === 8 ? "bg-blue-600 text-white shadow-sm" : "text-neutral-400 hover:text-white"
+                      className={`flex-1 py-1.5 px-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                        videoDuration === 8 ? "bg-brand-accent text-white shadow-sm" : "text-text-muted hover:text-text-primary"
                       }`}
                     >
                       8 Detik (Sinematik)
@@ -665,15 +701,15 @@ export const ExportStudioModal: React.FC = () => {
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-semibold text-neutral-400 uppercase tracking-wider">
+                  <label className="block text-xs font-semibold text-text-muted uppercase tracking-wider">
                     Format Kontainer
                   </label>
-                  <div className="flex rounded-xl border border-neutral-800 p-1 bg-neutral-950/60 gap-1">
+                  <div className="flex rounded-xl border border-border-subtle p-1 bg-canvas/70 gap-1">
                     <button
                       type="button"
                       onClick={() => setVideoFormat("mp4")}
-                      className={`flex-1 py-1.5 px-2 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                        videoFormat === "mp4" ? "bg-blue-600 text-white shadow-sm" : "text-neutral-400 hover:text-white"
+                      className={`flex-1 py-1.5 px-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                        videoFormat === "mp4" ? "bg-brand-accent text-white shadow-sm" : "text-text-muted hover:text-text-primary"
                       }`}
                     >
                       MP4 (Universal)
@@ -681,8 +717,8 @@ export const ExportStudioModal: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setVideoFormat("webm")}
-                      className={`flex-1 py-1.5 px-2 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                        videoFormat === "webm" ? "bg-blue-600 text-white shadow-sm" : "text-neutral-400 hover:text-white"
+                      className={`flex-1 py-1.5 px-2 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                        videoFormat === "webm" ? "bg-brand-accent text-white shadow-sm" : "text-text-muted hover:text-text-primary"
                       }`}
                     >
                       WebM (Kanvas HD)
@@ -695,12 +731,12 @@ export const ExportStudioModal: React.FC = () => {
               {isExporting && videoProgress > 0 && (
                 <div className="space-y-1.5 pt-1">
                   <div className="flex justify-between text-xs">
-                    <span className="text-neutral-400">Proses Perekaman 360°:</span>
-                    <span className="font-bold text-blue-400">{videoProgress}%</span>
+                    <span className="text-text-muted">Proses Perekaman 360°:</span>
+                    <span className="font-bold text-brand-accent">{videoProgress}%</span>
                   </div>
-                  <div className="w-full h-2 rounded-full bg-neutral-950 border border-neutral-800 overflow-hidden">
+                  <div className="w-full h-2 rounded-full bg-canvas border border-border-subtle overflow-hidden">
                     <div
-                      className="h-full bg-blue-500 transition-all duration-100 ease-out"
+                      className="h-full bg-brand-accent transition-[width] duration-100 ease-out"
                       style={{ width: `${videoProgress}%` }}
                     />
                   </div>
@@ -713,7 +749,7 @@ export const ExportStudioModal: React.FC = () => {
                   type="button"
                   disabled={isExporting}
                   onClick={handleExport360Video}
-                  className="w-full py-3.5 px-5 rounded-2xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs uppercase tracking-wider transition-all shadow-lg shadow-blue-600/20 active:scale-[0.99] flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
+                  className="w-full py-3.5 px-5 rounded-2xl bg-brand-accent hover:brightness-110 text-white font-semibold text-xs uppercase tracking-wider transition-[filter,transform] shadow-sm active:scale-[0.99] flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
                 >
                   {isExporting ? <Loader2 size={16} className="animate-spin" /> : <Film size={16} />}
                   <span>{isExporting ? `Merekam (${videoProgress}%)…` : `Mulai Rekam Video 360° (${videoDuration} Detik)`}</span>
@@ -724,26 +760,26 @@ export const ExportStudioModal: React.FC = () => {
 
           {/* Feedback Toast Banner */}
           {feedbackMsg && (
-            <div className="p-3 rounded-xl bg-neutral-950 border border-blue-500/40 text-xs font-medium text-center text-blue-300 animate-fade-in shadow-md">
+            <div className="p-3 rounded-xl bg-brand-accent/10 border border-brand-accent/30 text-xs font-medium text-center text-brand-accent animate-fadeIn shadow-xs">
               {feedbackMsg}
             </div>
           )}
         </div>
 
         {/* Footer - Watermark Status & Close */}
-        <div className="px-6 py-3 border-t border-neutral-800 bg-neutral-950/80 flex justify-between items-center text-xs shrink-0">
-          <div className="flex items-center gap-2 text-neutral-400">
+        <div className="px-6 py-3 border-t border-border-subtle bg-surface/95 flex justify-between items-center text-xs shrink-0">
+          <div className="flex items-center gap-2 text-text-muted">
             {session ? (
               <>
-                <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0 shadow-[0_0_6px_rgba(52,211,153,0.8)]" />
-                <span className="text-neutral-300 font-medium">
+                <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
+                <span className="text-text-primary font-medium">
                   Akun Terverifikasi · Hasil ekspor bersih tanpa watermark
                 </span>
               </>
             ) : (
               <>
-                <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0" />
-                <span className="text-neutral-400 text-[11px]">
+                <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" />
+                <span className="text-text-muted text-[11px]">
                   Mode Tamu · Watermark preview otomatis disertakan
                 </span>
               </>
@@ -752,7 +788,7 @@ export const ExportStudioModal: React.FC = () => {
           <button
             type="button"
             onClick={() => setIsExportModalOpen(false)}
-            className="px-4 py-1.5 rounded-xl bg-neutral-800 hover:bg-neutral-700 text-neutral-300 hover:text-white font-medium text-xs cursor-pointer transition-all border border-neutral-700/60"
+            className="px-4 py-1.5 rounded-xl bg-surface-elevated hover:border-border-strong text-text-muted hover:text-text-primary font-medium text-xs cursor-pointer transition-colors border border-border-subtle"
           >
             Tutup
           </button>

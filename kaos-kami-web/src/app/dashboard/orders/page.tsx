@@ -3,6 +3,8 @@ import { redirect } from "next/navigation";
 import { headers, cookies } from "next/headers";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { ChatMessage, OrderStatusEvent, ShopConfig } from "@/lib/drizzle-schema";
+import { desc, eq, inArray, and } from "drizzle-orm";
 import { Navbar } from "@/components/ui/Navbar";
 import { Footer } from "@/components/ui/Footer";
 import { CustomerDashboardView } from "@/components/commerce/CustomerDashboardView";
@@ -106,7 +108,16 @@ export default async function CustomerDashboardPage({
   const dCursor = parseCursor(rawDesignsCursor);
   const aCursor = parseCursor(rawAddressesCursor);
 
-  const [recentOrdersRaw, savedDesignsRaw, userProfile] = await Promise.all([
+  const [quotaRow] = await db
+    .select({ value: ShopConfig.value })
+    .from(ShopConfig)
+    .where(eq(ShopConfig.key, "max_designs_per_user"))
+    .limit(1)
+    .catch(() => []);
+  const maxDesignsQuota = Math.max(1, Math.min(200, Number(quotaRow?.value) || 30));
+  const desPageLimit = Math.min(12, maxDesignsQuota);
+
+  const [recentOrdersRaw, savedDesignsRaw, userProfile, agreementRowList] = await Promise.all([
     db.query.Order.findMany({
       where: (t, { eq, lt, and, or }: any) => {
         const conds: any[] = [];
@@ -137,19 +148,51 @@ export default async function CustomerDashboardPage({
           );
         return conds.length === 1 ? conds[0] : and(...conds);
       },
-      limit: DES_LIMIT + 1,
+      limit: desPageLimit + 1,
       orderBy: (t, { desc }) => [desc(t.createdAt), desc(t.id)],
       with: { category: true },
     }),
     db.query.User.findFirst({
       where: (t, { eq }) => eq(t.id, sessionUserId),
-      columns: { id: true, name: true, email: true, phoneNumber: true, role: true },
+      columns: {
+        id: true,
+        name: true,
+        email: true,
+        phoneNumber: true,
+        phoneVerified: true,
+        image: true,
+        role: true,
+      },
     }),
+    db
+      .select({ value: ShopConfig.value })
+      .from(ShopConfig)
+      .where(eq(ShopConfig.key, `agreement:user:${sessionUserId}`))
+      .limit(1)
+      .catch(() => []),
   ]);
 
-  const addressesRaw =
+  let agreementAcceptedAt: string | null = null;
+  try {
+    const rawVal = agreementRowList?.[0]?.value;
+    if (rawVal) {
+      const parsed = JSON.parse(rawVal);
+      agreementAcceptedAt = parsed?.acceptedAt || null;
+    }
+  } catch {
+    agreementAcceptedAt = null;
+  }
+
+  const enrichedUserProfile = userProfile
+    ? { ...userProfile, agreementAcceptedAt }
+    : null;
+
+  const recentOrderIds = recentOrdersRaw.slice(0, ORD_LIMIT).map((o: any) => o.id);
+  const orderNumMap = new Map(recentOrdersRaw.slice(0, ORD_LIMIT).map((o: any) => [o.id, o.orderNumber]));
+
+  const [addressesRaw, statusEventsRaw, chatNotifsRaw] = await Promise.all([
     sessionUserId && !canSeeAll
-      ? await db.query.Address.findMany({
+      ? db.query.Address.findMany({
           where: (t, { eq, lt, and, or }: any) => {
             const base = eq(t.userId, sessionUserId as string);
             if (!aCursor) return base;
@@ -161,13 +204,51 @@ export default async function CustomerDashboardPage({
           orderBy: (t, { desc }) => [desc(t.createdAt), desc(t.id)],
           limit: ADDR_LIMIT + 1,
         })
-      : [];
+      : Promise.resolve([]),
+    recentOrderIds.length > 0
+      ? db
+          .select()
+          .from(OrderStatusEvent)
+          .where(inArray(OrderStatusEvent.orderId, recentOrderIds))
+          .orderBy(desc(OrderStatusEvent.createdAt))
+          .limit(20)
+          .catch(() => [])
+      : Promise.resolve([]),
+    sessionUserId
+      ? db
+          .select()
+          .from(ChatMessage)
+          .where(and(eq(ChatMessage.receiverId, sessionUserId), inArray(ChatMessage.senderRole, ["ADMIN", "BOT"])))
+          .orderBy(desc(ChatMessage.createdAt))
+          .limit(10)
+          .catch(() => [])
+      : Promise.resolve([]),
+  ]);
+
+  const initialNotifications = [
+    ...(statusEventsRaw || []).map((e: any) => ({
+      id: e.id,
+      orderId: e.orderId,
+      orderNumber: orderNumMap.get(e.orderId) || String(e.orderId).slice(0, 8),
+      status: e.status,
+      note: e.note || null,
+      createdAt: e.createdAt instanceof Date ? e.createdAt.toISOString() : String(e.createdAt),
+    })),
+    ...(chatNotifsRaw || []).map((m: any) => ({
+      id: m.id,
+      orderId: m.orderId || "",
+      orderNumber: m.senderName || "Admin Workshop",
+      status: "CHAT_MESSAGE",
+      note: m.content || null,
+      createdAt: m.createdAt instanceof Date ? m.createdAt.toISOString() : String(m.createdAt),
+    })),
+  ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 
   const hasMoreOrders = recentOrdersRaw.length > ORD_LIMIT;
-  const hasMoreDesigns = savedDesignsRaw.length > DES_LIMIT;
+  const hasMoreDesigns = savedDesignsRaw.length > desPageLimit;
   const hasMoreAddresses = addressesRaw.length > ADDR_LIMIT;
   const recentOrders = recentOrdersRaw.slice(0, ORD_LIMIT);
-  const savedDesigns = savedDesignsRaw.slice(0, DES_LIMIT);
+  const savedDesigns = savedDesignsRaw.slice(0, desPageLimit);
   const addresses = addressesRaw.slice(0, ADDR_LIMIT);
   const ordersNextCursor =
     hasMoreOrders && recentOrders.length > 0
@@ -197,7 +278,7 @@ export default async function CustomerDashboardPage({
           orders={recentOrders as any}
           designs={savedDesigns as any}
           addresses={addresses}
-          user={userProfile as any}
+          user={enrichedUserProfile as any}
           ordersNextCursor={ordersNextCursor}
           designsNextCursor={designsNextCursor}
           addressesNextCursor={addressesNextCursor}
@@ -208,6 +289,8 @@ export default async function CustomerDashboardPage({
           }}
           canSeeAll={canSeeAll}
           scope={rawScope === "all" ? "all" : "mine"}
+          maxDesignsQuota={maxDesignsQuota}
+          initialNotifications={initialNotifications}
         />
       </main>
 

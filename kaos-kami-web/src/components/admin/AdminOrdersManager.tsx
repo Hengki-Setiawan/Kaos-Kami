@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
@@ -126,7 +126,7 @@ function getStatusBadge(status: string) {
       return {
         label: "Perlu Review Desain",
         bg: "bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30",
-        dot: "bg-amber-500 animate-pulse",
+        dot: "bg-amber-500",
       };
     case "PENDING_PAYMENT":
     case "PENDING":
@@ -147,7 +147,7 @@ function getStatusBadge(status: string) {
       return {
         label: "Sedang Diproses",
         bg: "bg-blue-500/15 text-blue-600 dark:text-blue-400 border-blue-500/30",
-        dot: "bg-blue-500 animate-pulse",
+        dot: "bg-blue-500",
       };
     case "IN_PRODUCTION_QUEUE":
       return {
@@ -159,7 +159,7 @@ function getStatusBadge(status: string) {
       return {
         label: "Sedang Sablon DTF",
         bg: "bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 border-indigo-500/30",
-        dot: "bg-indigo-500 animate-ping",
+        dot: "bg-indigo-500",
       };
     case "QUALITY_CHECK":
       return {
@@ -236,6 +236,9 @@ export function AdminOrdersManager({
 }) {
   const router = useRouter();
   const [orders, setOrders] = useState<OrderRow[]>(initialOrders);
+  useEffect(() => {
+    setOrders(initialOrders);
+  }, [initialOrders]);
   const [selectedOrder, setSelectedOrder] = useState<OrderRow | null>(null);
   const [labelModalOrder, setLabelModalOrder] = useState<OrderRow | null>(null);
   const [previewMode, setPreviewMode] = useState<"2d" | "3d">("2d");
@@ -475,7 +478,7 @@ export function AdminOrdersManager({
         {/* Opsi 1: Semua Jalur */}
         <Link
           href={buildFilterUrl("all")}
-          className={`p-3.5 rounded-2xl transition-all border flex items-center justify-between gap-3 ${
+          className={`p-3.5 rounded-2xl transition-[color,background-color,border-color,opacity,transform,box-shadow] border flex items-center justify-between gap-3 ${
             currentChannel === "all"
               ? "bg-surface border-brand-accent/60 shadow-sm ring-1 ring-brand-accent/30"
               : "bg-surface/70 hover:bg-surface border-border-subtle text-text-primary hover:border-border-subtle/80"
@@ -514,7 +517,7 @@ export function AdminOrdersManager({
         {/* Opsi 2: Jalur 3D Studio (Custom DTF) */}
         <Link
           href={buildFilterUrl("studio")}
-          className={`p-3.5 rounded-2xl transition-all border flex items-center justify-between gap-3 ${
+          className={`p-3.5 rounded-2xl transition-[color,background-color,border-color,opacity,transform,box-shadow] border flex items-center justify-between gap-3 ${
             currentChannel === "studio"
               ? "bg-surface border-indigo-500/60 shadow-sm ring-1 ring-indigo-500/30"
               : "bg-surface/70 hover:bg-surface border-border-subtle text-text-primary hover:border-border-subtle/80"
@@ -553,7 +556,7 @@ export function AdminOrdersManager({
         {/* Opsi 3: Jalur E-Commerce (Produk Jadi) */}
         <Link
           href={buildFilterUrl("ecommerce")}
-          className={`p-3.5 rounded-2xl transition-all border flex items-center justify-between gap-3 ${
+          className={`p-3.5 rounded-2xl transition-[color,background-color,border-color,opacity,transform,box-shadow] border flex items-center justify-between gap-3 ${
             currentChannel === "ecommerce"
               ? "bg-surface border-emerald-500/60 shadow-sm ring-1 ring-emerald-500/30"
               : "bg-surface/70 hover:bg-surface border-border-subtle text-text-primary hover:border-border-subtle/80"
@@ -599,7 +602,7 @@ export function AdminOrdersManager({
             <Link
               key={tab.id}
               href={href}
-              className={`px-3.5 py-1.5 rounded-xl font-bold whitespace-nowrap transition-all cursor-pointer text-xs ${
+              className={`px-3.5 py-1.5 rounded-xl font-bold whitespace-nowrap transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer text-xs ${
                 isActive
                   ? "bg-brand-accent text-canvas shadow-xs"
                   : "bg-surface border border-border-subtle text-text-muted hover:text-text-primary hover:border-brand-accent/50"
@@ -679,7 +682,7 @@ export function AdminOrdersManager({
                         target="_blank"
                         rel="noreferrer"
                         onClick={(e) => e.stopPropagation()}
-                        className="px-1.5 py-0.5 rounded bg-[#25D366]/15 text-[#128C7E] dark:text-[#25D366] hover:bg-[#25D366] hover:text-white border border-[#25D366]/30 font-bold flex items-center gap-1 text-[10px] transition-all shrink-0"
+                        className="px-1.5 py-0.5 rounded bg-[#25D366]/15 text-[#128C7E] dark:text-[#25D366] hover:bg-[#25D366] hover:text-white border border-[#25D366]/30 font-bold flex items-center gap-1 text-[10px] transition-[color,background-color,border-color,opacity,transform,box-shadow] shrink-0"
                         title="Kirim pesan WhatsApp langsung"
                       >
                         <MessageCircle size={10} />
@@ -744,7 +747,7 @@ export function AdminOrdersManager({
                         e.stopPropagation();
                         setLabelModalOrder(order);
                       }}
-                      className="p-1.5 rounded-xl bg-surface border border-border-subtle text-text-muted hover:text-brand-accent transition-all cursor-pointer shadow-xs"
+                      className="p-1.5 rounded-xl bg-surface border border-border-subtle text-text-muted hover:text-brand-accent transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer shadow-xs"
                       title="Cetak Resi Thermal 80mm / Bluetooth"
                     >
                       <Printer size={13} />
@@ -769,23 +772,23 @@ export function AdminOrdersManager({
 
         {/* Desktop View: Tabel Komprehensif (>= md) */}
         <div className="hidden md:block overflow-x-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
-          <table className="w-full text-left border-collapse text-xs min-w-[940px]">
+          <table className="w-full text-left border-collapse text-xs">
             <colgroup>
-              <col className="w-[180px]" />
-              <col className="w-[185px]" />
+              <col className="w-[162px]" />
+              <col className="w-[140px]" />
               <col className="w-auto" />
-              <col className="w-[175px]" />
-              <col className="w-[145px]" />
-              <col className="w-[95px]" />
+              <col className="w-[128px]" />
+              <col className="w-[122px]" />
+              <col className="w-[124px]" />
             </colgroup>
             <thead>
               <tr className="border-b border-border-subtle text-[11px] text-text-muted font-bold uppercase tracking-wider bg-black/[0.02] dark:bg-white/[0.02]">
-                <th className="py-2.5 px-3.5 whitespace-nowrap">Pesanan & Jalur</th>
-                <th className="py-2.5 px-3.5 whitespace-nowrap">Pemesan & WA</th>
-                <th className="py-2.5 px-3.5">Apparel / Item</th>
-                <th className="py-2.5 px-3.5 whitespace-nowrap">Total & Bayar</th>
-                <th className="py-2.5 px-3.5 whitespace-nowrap text-center">Status</th>
-                <th className="py-2.5 px-3.5 text-right whitespace-nowrap pr-4">Tindakan</th>
+                <th className="py-2.5 px-2.5 whitespace-nowrap">Pesanan &amp; Jalur</th>
+                <th className="py-2.5 px-2.5 whitespace-nowrap">Pemesan &amp; WA</th>
+                <th className="py-2.5 px-2.5">Apparel / Item</th>
+                <th className="py-2.5 px-2.5 whitespace-nowrap">Total &amp; Bayar</th>
+                <th className="py-2.5 px-2.5 whitespace-nowrap text-center">Status</th>
+                <th className="py-2.5 px-2.5 text-right whitespace-nowrap pr-6">Tindakan</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border-subtle">
@@ -872,7 +875,7 @@ export function AdminOrdersManager({
                             target="_blank"
                             rel="noreferrer"
                             onClick={(e) => e.stopPropagation()}
-                            className="px-1.5 py-0.2 rounded bg-[#25D366]/15 text-[#128C7E] dark:text-[#25D366] hover:bg-[#25D366] hover:text-white border border-[#25D366]/30 font-bold flex items-center gap-0.5 text-[10px] transition-all shrink-0"
+                            className="px-1.5 py-0.2 rounded bg-[#25D366]/15 text-[#128C7E] dark:text-[#25D366] hover:bg-[#25D366] hover:text-white border border-[#25D366]/30 font-bold flex items-center gap-0.5 text-[10px] transition-[color,background-color,border-color,opacity,transform,box-shadow] shrink-0"
                             title="Kirim pesan WhatsApp langsung"
                           >
                             <MessageCircle size={9} />
@@ -965,7 +968,7 @@ export function AdminOrdersManager({
                             e.stopPropagation();
                             setLabelModalOrder(order);
                           }}
-                          className="p-1.5 rounded-lg bg-surface border border-border-subtle hover:border-brand-accent text-text-muted hover:text-brand-accent transition-all inline-flex items-center text-[11px] cursor-pointer shadow-2xs"
+                          className="p-1.5 rounded-lg bg-surface border border-border-subtle hover:border-brand-accent text-text-muted hover:text-brand-accent transition-[color,background-color,border-color,opacity,transform,box-shadow] inline-flex items-center text-[11px] cursor-pointer shadow-2xs"
                           title="Cetak Resi Thermal 80mm / Bluetooth"
                         >
                           <Printer size={12} />
@@ -976,7 +979,7 @@ export function AdminOrdersManager({
                             e.stopPropagation();
                             setSelectedOrder(order);
                           }}
-                          className="px-2.5 py-1 rounded-lg bg-surface border border-border-subtle hover:border-brand-accent text-text-primary font-bold hover:text-brand-accent transition-all inline-flex items-center gap-1 text-[11px] cursor-pointer shadow-2xs"
+                          className="px-2.5 py-1 rounded-lg bg-surface border border-border-subtle hover:border-brand-accent text-text-primary font-bold hover:text-brand-accent transition-[color,background-color,border-color,opacity,transform,box-shadow] inline-flex items-center gap-1 text-[11px] cursor-pointer shadow-2xs"
                         >
                           <Eye size={11} />
                           <span>Rincian</span>
@@ -1006,7 +1009,7 @@ export function AdminOrdersManager({
       {/* 4. MODAL / DRAWER RINCIAN & AKSI CEPAT IN-PAGE */}
       {selectedOrder && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/60 backdrop-blur-sm animate-fade-in font-sans text-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/60 backdrop-blur-sm animate-fadeIn font-sans text-xs"
           onClick={() => {
             setSelectedOrder(null);
             setActionType(null);
@@ -1070,7 +1073,7 @@ export function AdminOrdersManager({
                   setActionType(null);
                   setStatusFeedback(null);
                 }}
-                className="w-8 h-8 rounded-xl bg-black/5 dark:bg-white/5 hover:bg-black/10 dark:hover:bg-white/10 flex items-center justify-center text-text-muted hover:text-text-primary transition-all cursor-pointer"
+                className="w-8 h-8 rounded-xl bg-black/5 dark:bg-white/5 hover:bg-black/10 dark:hover:bg-white/10 flex items-center justify-center text-text-muted hover:text-text-primary transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer"
                 title="Tutup Modal"
               >
                 <X size={18} />
@@ -1097,7 +1100,7 @@ export function AdminOrdersManager({
                       <button
                         type="button"
                         onClick={() => setPreviewMode("2d")}
-                        className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
+                        className={`px-2.5 py-1 rounded-lg transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer ${
                           previewMode === "2d"
                             ? "bg-brand-accent text-canvas shadow-xs"
                             : "text-text-muted hover:text-text-primary"
@@ -1108,7 +1111,7 @@ export function AdminOrdersManager({
                       <button
                         type="button"
                         onClick={() => setPreviewMode("3d")}
-                        className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
+                        className={`px-2.5 py-1 rounded-lg transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer ${
                           previewMode === "3d"
                             ? "bg-brand-accent text-canvas shadow-xs"
                             : "text-text-muted hover:text-text-primary"
@@ -1219,7 +1222,7 @@ export function AdminOrdersManager({
                             href={`https://wa.me/${cleanPhoneForWa(selectedOrder.user.phoneNumber)}`}
                             target="_blank"
                             rel="noreferrer"
-                            className="px-2 py-0.5 rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500 hover:text-white font-bold transition-all flex items-center gap-1 text-[10px]"
+                            className="px-2 py-0.5 rounded-lg bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500 hover:text-white font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center gap-1 text-[10px]"
                           >
                             <MessageCircle size={10} />
                             <span>Hubungi WA</span>
@@ -1309,42 +1312,55 @@ export function AdminOrdersManager({
                       Produk jadi katalog siap diproses langsung tanpa melalui meja sablon kanban.
                     </p>
 
-                    {/* Tombol Aksi Cepat E-Commerce */}
+                    {/* Tombol Aksi Cepat E-Commerce sesuai state machine */}
                     <div className="space-y-2 pt-1">
-                      {selectedOrder.status !== "READY_TO_SHIP" && selectedOrder.status !== "SHIPPED" && selectedOrder.status !== "COMPLETED" && (
+                      {selectedOrder.status === "QUALITY_CHECK" && (
                         <button
                           type="button"
                           disabled={isUpdatingStatus}
                           onClick={() => handleUpdateOrderStatus("READY_TO_SHIP")}
-                          className="w-full py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition-all flex items-center justify-center gap-2 cursor-pointer shadow-xs"
+                          className="w-full py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center justify-center gap-2 cursor-pointer shadow-xs"
                         >
                           <Check size={14} />
                           <span>Tandai Siap Kemas (Ready to Ship)</span>
                         </button>
                       )}
 
-                      {/* Input Nomor Resi & Dispatch Kirim */}
-                      {selectedOrder.status !== "COMPLETED" && selectedOrder.status !== "CANCELLED" && (
+                      {/* Input Nomor Resi & Dispatch Kirim (hanya saat READY_TO_SHIP / sedang berjalan) */}
+                      {selectedOrder.status === "READY_TO_SHIP" && (
                         <div className="p-3 rounded-xl bg-surface border border-border-subtle space-y-2">
                           <span className="font-bold text-[11px] text-text-primary block">
-                            Kirim Paket & Input Nomor Resi Ekspedisi:
+                            {selectedOrder.deliveryMethod === "PICKUP"
+                              ? "Ambil di Workshop (PICKUP):"
+                              : selectedOrder.deliveryMethod === "FREE_MAKASSAR"
+                              ? "Antar Tim Makassar (Tanpa Resi Ekspedisi):"
+                              : "Kirim Paket & Input Nomor Resi Ekspedisi:"}
                           </span>
                           <div className="flex gap-2">
-                            <input
-                              type="text"
-                              value={quickTracking}
-                              onChange={(e) => setQuickTracking(e.target.value)}
-                              placeholder={selectedOrder.trackingNumber || "Nomor Resi / Nama Kurir..."}
-                              className="flex-1 px-3 py-2 rounded-xl bg-canvas border border-border-subtle text-xs focus:outline-none focus:border-brand-accent font-mono"
-                            />
+                            {selectedOrder.deliveryMethod === "EXPEDITION_MANUAL" && (
+                              <input
+                                type="text"
+                                value={quickTracking}
+                                onChange={(e) => setQuickTracking(e.target.value)}
+                                placeholder={selectedOrder.trackingNumber || "Nomor Resi..."}
+                                className="flex-1 px-3 py-2 rounded-xl bg-canvas border border-border-subtle text-xs focus:outline-none focus:border-brand-accent font-mono"
+                              />
+                            )}
                             <button
                               type="button"
                               disabled={isUpdatingStatus}
-                              onClick={() => handleUpdateOrderStatus("SHIPPED", quickTracking || selectedOrder.trackingNumber || "DIANTAR_TIM_MAKASSAR")}
-                              className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold transition-all flex items-center gap-1.5 cursor-pointer shrink-0"
+                              onClick={() =>
+                                handleUpdateOrderStatus(
+                                  "SHIPPED",
+                                  selectedOrder.deliveryMethod === "EXPEDITION_MANUAL"
+                                    ? quickTracking || selectedOrder.trackingNumber || undefined
+                                    : undefined
+                                )
+                              }
+                              className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center gap-1.5 cursor-pointer shrink-0"
                             >
                               <Truck size={13} />
-                              <span>Kirim</span>
+                              <span>{selectedOrder.deliveryMethod === "PICKUP" ? "Siap Diambil (Selesai)" : "Kirim"}</span>
                             </button>
                           </div>
                         </div>
@@ -1355,7 +1371,7 @@ export function AdminOrdersManager({
                           type="button"
                           disabled={isUpdatingStatus}
                           onClick={() => handleUpdateOrderStatus("COMPLETED")}
-                          className="w-full py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition-all flex items-center justify-center gap-2 cursor-pointer shadow-xs"
+                          className="w-full py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center justify-center gap-2 cursor-pointer shadow-xs"
                         >
                           <CheckCircle2 size={14} />
                           <span>Tandai Pesanan Selesai (Completed)</span>
@@ -1433,7 +1449,7 @@ export function AdminOrdersManager({
                           type="button"
                           disabled={isSubmitting}
                           onClick={handleExecuteReview}
-                          className={`w-full py-2.5 rounded-xl font-bold text-xs text-white transition-all flex items-center justify-center gap-2 cursor-pointer ${
+                          className={`w-full py-2.5 rounded-xl font-bold text-xs text-white transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center justify-center gap-2 cursor-pointer ${
                             actionType === "APPROVE"
                               ? "bg-emerald-600 hover:bg-emerald-500"
                               : actionType === "REVISE"
@@ -1445,7 +1461,7 @@ export function AdminOrdersManager({
                           <span>{isSubmitting ? "Memproses..." : "Kirim Keputusan Workshop"}</span>
                         </button>
                       </div>
-                    ) : (
+                    ) : selectedOrder.status === "DESIGN_REVIEW" ? (
                       <div className="grid grid-cols-3 gap-2 pt-1">
                         <button
                           type="button"
@@ -1453,7 +1469,7 @@ export function AdminOrdersManager({
                             setActionType("APPROVE");
                             setActionReason("");
                           }}
-                          className="p-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 font-bold hover:bg-emerald-500 hover:text-white transition-all text-xs flex flex-col items-center gap-1 cursor-pointer"
+                          className="p-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 font-bold hover:bg-emerald-500 hover:text-white transition-[color,background-color,border-color,opacity,transform,box-shadow] text-xs flex flex-col items-center gap-1 cursor-pointer"
                         >
                           <CheckCircle2 size={16} />
                           <span>Setujui</span>
@@ -1465,7 +1481,7 @@ export function AdminOrdersManager({
                             setActionType("REVISE");
                             setActionReason("");
                           }}
-                          className="p-2.5 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-600 dark:text-amber-400 font-bold hover:bg-amber-500 hover:text-white transition-all text-xs flex flex-col items-center gap-1 cursor-pointer"
+                          className="p-2.5 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-600 dark:text-amber-400 font-bold hover:bg-amber-500 hover:text-white transition-[color,background-color,border-color,opacity,transform,box-shadow] text-xs flex flex-col items-center gap-1 cursor-pointer"
                         >
                           <RotateCcw size={16} />
                           <span>Minta Revisi</span>
@@ -1477,12 +1493,16 @@ export function AdminOrdersManager({
                             setActionType("REJECT");
                             setActionReason("");
                           }}
-                          className="p-2.5 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-600 dark:text-rose-400 font-bold hover:bg-rose-500 hover:text-white transition-all text-xs flex flex-col items-center gap-1 cursor-pointer"
+                          className="p-2.5 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-600 dark:text-rose-400 font-bold hover:bg-rose-500 hover:text-white transition-[color,background-color,border-color,opacity,transform,box-shadow] text-xs flex flex-col items-center gap-1 cursor-pointer"
                         >
                           <XCircle size={16} />
                           <span>Tolak</span>
                         </button>
                       </div>
+                    ) : (
+                      <p className="text-[11px] text-text-muted pt-1">
+                        Review desain hanya aktif saat status <span className="font-mono font-bold">DESIGN_REVIEW</span>. Gunakan Meja Sablon DTF atau detail order untuk langkah berikutnya.
+                      </p>
                     )}
 
                     {/* Tautan ke Workshop Sablon & Gang Sheet */}
@@ -1513,7 +1533,7 @@ export function AdminOrdersManager({
                 <button
                   type="button"
                   onClick={() => setLabelModalOrder(selectedOrder)}
-                  className="px-3.5 py-2 rounded-xl bg-brand-accent text-canvas font-bold text-xs flex items-center gap-1.5 shadow-md hover:brightness-110 active:scale-95 transition-all cursor-pointer"
+                  className="px-3.5 py-2 rounded-xl bg-brand-accent text-canvas font-bold text-xs flex items-center gap-1.5 shadow-md hover:brightness-110 active:scale-95 transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer"
                   title="Cetak Resi & Surat Jalan (Thermal 80mm Bluetooth / 100×150)"
                 >
                   <Printer size={14} />
@@ -1535,7 +1555,7 @@ export function AdminOrdersManager({
                   setActionType(null);
                   setStatusFeedback(null);
                 }}
-                className="px-4 py-2 rounded-xl bg-surface border border-border-subtle text-text-primary font-bold hover:border-brand-accent transition-all text-xs cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-surface border border-border-subtle text-text-primary font-bold hover:border-brand-accent transition-[color,background-color,border-color,opacity,transform,box-shadow] text-xs cursor-pointer"
               >
                 Tutup
               </button>

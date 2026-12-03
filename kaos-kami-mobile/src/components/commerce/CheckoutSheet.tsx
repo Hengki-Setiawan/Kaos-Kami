@@ -23,6 +23,7 @@ export interface CheckoutSheetProps {
   // JANGAN campur (audit: invoice dibuka sebagai "lanjut bayar").
   onOrderSuccess: (orderId: string, urls: { paymentUrl?: string; invoiceUrl?: string }) => void;
   onNotify?: (msg: string) => void;
+  onRequestLogin?: () => void;
 }
 
 const DELIVERY_TO_SERVER: Record<string, 'PICKUP' | 'FREE_MAKASSAR' | 'EXPEDITION_MANUAL'> = {
@@ -66,7 +67,7 @@ export function isValidMobilePhone(normalizedDigits: string): boolean {
   );
 }
 
-export function CheckoutSheet({ open, onOpenChange, onOrderSuccess, onNotify }: CheckoutSheetProps) {
+export function CheckoutSheet({ open, onOpenChange, onOrderSuccess, onNotify, onRequestLogin }: CheckoutSheetProps) {
   const { items, getSubtotal, clearCart } = useMobileCartStore(
     useShallow((s) => ({ items: s.items, getSubtotal: s.getSubtotal, clearCart: s.clearCart }))
   );
@@ -172,21 +173,26 @@ export function CheckoutSheet({ open, onOpenChange, onOrderSuccess, onNotify }: 
   useEffect(() => {
     if (!open) return;
     setLoginChecked(false);
-    try {
-      const id = localStorage.getItem('kaoskami_user_id');
-      setStoredUserId(id && id.trim() ? id : null);
-      // N3: sheet dibuka + user sudah login → pastikan binding token push
-      // memakai userId ini (mis. login Google di sesi sebelumnya).
-      if (id && id.trim()) {
-        import('@/lib/bridge/push')
-          .then((m) => void m.refreshPushTokenBinding(id.trim()))
-          .catch(() => {});
+    const syncId = () => {
+      try {
+        const id = localStorage.getItem('kaoskami_user_id');
+        setStoredUserId(id && id.trim() ? id : null);
+        if (id && id.trim()) {
+          import('@/lib/bridge/push')
+            .then((m) => void m.refreshPushTokenBinding(id.trim()))
+            .catch(() => {});
+        }
+      } catch {
+        setStoredUserId(null);
+      } finally {
+        setLoginChecked(true);
       }
-    } catch {
-      setStoredUserId(null);
-    } finally {
-      setLoginChecked(true);
-    }
+    };
+    syncId();
+    try { window.addEventListener('kaoskami:auth-updated', syncId); } catch {}
+    return () => {
+      try { window.removeEventListener('kaoskami:auth-updated', syncId); } catch {}
+    };
   }, [open ]);
   const isLoggedIn = !!storedUserId;
 
@@ -446,11 +452,7 @@ export function CheckoutSheet({ open, onOpenChange, onOrderSuccess, onNotify }: 
       let r2Failed = false;
       let lastDraftError: string | null = null;
       const totalUploads = items.reduce(
-        (n, it) =>
-          n +
-          partitionDecalsForServer(sourceDecalsFor(it)).accepted.filter((d) =>
-            d.url.startsWith('data:image')
-          ).length,
+        (n, it) => n + sourceDecalsFor(it).slice(0, 10).filter((d) => d.url.startsWith('data:image')).length,
         0
       );
       let uploadDone = 0;
@@ -458,7 +460,7 @@ export function CheckoutSheet({ open, onOpenChange, onOrderSuccess, onNotify }: 
       for (let idx = 0; idx < items.length; idx++) {
         const it = items[idx];
         const source = sourceDecalsFor(it);
-        const { accepted } = partitionDecalsForServer(source);
+        const accepted = source.slice(0, 10);
         const base64Count = accepted.filter((d) => d.url.startsWith('data:image')).length;
         if (base64Count === 0) {
           resolvedDecalsByItem.push(source);
@@ -642,15 +644,15 @@ export function CheckoutSheet({ open, onOpenChange, onOrderSuccess, onNotify }: 
           localStorage.setItem('kaoskami_order_history', JSON.stringify(updated));
         } catch {}
       }
-      // A7: cart DIPERTAHANKAN saat PENDING (ditandai dipakai order ini) —
-      // dikosongkan HANYA setelah server konfirmasi lunas.
-      try {
-        localStorage.setItem('kaoskami_cart_pending_order', res.orderId!);
-      } catch {}
       haptic.success();
       onOpenChange(false);
-      clearCart();
-      try { localStorage.removeItem('kaoskami_cart_pending_order'); } catch {}
+      // Kosongkan cart hanya bila order langsung lunas/review tanpa QRIS pending lokal;
+      // jika menunggu QRIS in-app, cart dibersihkan setelah QRIS selesai atau dibatalkan.
+      const hasPendingQris = Boolean((res as any)?.qrImage || (res as any)?.qrString);
+      if (!hasPendingQris) {
+        clearCart();
+        try { localStorage.removeItem('kaoskami_cart_pending_order'); } catch {}
+      }
       onOrderSuccess(
         res.orderId!,
         {
@@ -706,12 +708,16 @@ export function CheckoutSheet({ open, onOpenChange, onOrderSuccess, onNotify }: 
             <button
               type="button"
               onClick={() => {
-                onNotify?.('Login dulu untuk memesan (tamu tidak bisa order).');
                 onOpenChange(false);
+                if (onRequestLogin) {
+                  onRequestLogin();
+                } else {
+                  onNotify?.('Login dulu untuk memesan (tamu tidak bisa order).');
+                }
               }}
               className="w-full py-3 rounded-xl bg-[#FF6B35] text-white text-xs font-bold min-h-[44px]"
             >
-              Tutup &amp; Login Dulu
+              {onRequestLogin ? 'Masuk / Daftar Sekarang' : 'Tutup & Login Dulu'}
             </button>
             {formError && (
               <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-[11px] text-rose-300">

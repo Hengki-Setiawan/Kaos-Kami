@@ -142,7 +142,7 @@ export const KalkulatorSablonClient: React.FC = () => {
                       setLebar(p.w);
                       setTinggi(p.h);
                     }}
-                    className={`px-3.5 py-1.5 rounded-full text-xs font-mono font-medium whitespace-nowrap transition-all border shrink-0 cursor-pointer backdrop-blur-md ${
+                    className={`px-3.5 py-1.5 rounded-full text-xs font-mono font-medium whitespace-nowrap transition-[color,background-color,border-color,opacity,transform,box-shadow] border shrink-0 cursor-pointer backdrop-blur-md ${
                       active
                         ? "bg-brand-accent text-canvas border-brand-accent shadow-[0_2px_12px_rgba(37,99,235,0.4)] font-bold"
                         : "bg-surface/80 dark:bg-black/30 border-border-subtle/80 dark:border-white/10 text-text-muted hover:text-text-primary hover:border-brand-accent/40"
@@ -272,7 +272,7 @@ export const KalkulatorSablonClient: React.FC = () => {
                 type="button"
                 onClick={() => setSelFabric(i)}
                 aria-pressed={aktif}
-                className={`p-3 rounded-xl border text-left transition-all ${
+                className={`p-3 rounded-xl border text-left transition-[color,background-color,border-color,opacity,transform,box-shadow] ${
                   aktif
                     ? "bg-brand-accent/10 border-brand-accent shadow-sm"
                     : "bg-surface border-border-subtle hover:border-brand-accent/50"
@@ -518,13 +518,13 @@ export const KalkulatorSablonClient: React.FC = () => {
       <div className="flex flex-col sm:flex-row gap-3">
         <Link
           href="/studio"
-          className="flex-1 text-center py-3.5 rounded-full bg-brand-accent text-canvas font-sans font-bold text-xs uppercase tracking-wider hover:brightness-110 active:scale-[0.98] transition-all shadow-md"
+          className="flex-1 text-center py-3.5 rounded-full bg-brand-accent text-canvas font-sans font-bold text-xs uppercase tracking-wider hover:brightness-110 active:scale-[0.98] transition-[color,background-color,border-color,opacity,transform,box-shadow] shadow-md"
         >
           Coba di Studio 3D
         </Link>
         <Link
           href="/catalog"
-          className="flex-1 text-center py-3.5 rounded-full bg-surface/80 dark:bg-white/5 border border-border-subtle/80 dark:border-white/10 font-sans font-bold text-xs uppercase tracking-wider hover:border-brand-accent active:scale-[0.98] transition-all"
+          className="flex-1 text-center py-3.5 rounded-full bg-surface/80 dark:bg-white/5 border border-border-subtle/80 dark:border-white/10 font-sans font-bold text-xs uppercase tracking-wider hover:border-brand-accent active:scale-[0.98] transition-[color,background-color,border-color,opacity,transform,box-shadow]"
         >
           Lihat Katalog
         </Link>

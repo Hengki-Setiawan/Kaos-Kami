@@ -73,7 +73,7 @@ export const StudioTour: React.FC = () => {
           {
             element: "#studio-btn-labkain",
             popover: {
-              title: "Bahan & Karakter Kain",
+              title: "Simulasi 3D",
               description:
                 "Buka menu Bahan Kain untuk melihat kelenturan sablon terhadap tarikan kain, simulasi hembusan angin dinamis, serta pratinjau efek tinta khusus (Glow-in-the-dark & 3M Reflective).",
               side: "bottom",
@@ -181,7 +181,7 @@ export const StudioTour: React.FC = () => {
 
       .driver-modern-studio-theme .driver-popover-progress-text {
         font-size: 11px !important;
-        font-family: ui-monospace, monospace !important;
+        font-family: var(--font-sans, system-ui, sans-serif) !important;
         font-weight: 600 !important;
         color: #94a3b8 !important;
       }

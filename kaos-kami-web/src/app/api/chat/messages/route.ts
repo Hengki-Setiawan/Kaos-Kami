@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { ChatMessage, UserPresence } from "@/lib/drizzle-schema";
 import { eq, or, and, asc, desc, inArray } from "drizzle-orm";
 import { checkRateLimitAsync, getClientIp, rateLimitHeaders } from "@/lib/security/rateLimiter";
+import { resolveFreshRole } from "@/lib/security/authGuard";
 import { safeJsonArray } from "@/lib/json";
 
 export const dynamic = "force-dynamic";
@@ -52,28 +53,33 @@ export async function GET(req: NextRequest) {
     const rawGuestId = (url.searchParams.get("guestId") || "").trim().toLowerCase();
     const guestId = GUEST_ID_RE.test(rawGuestId) ? rawGuestId : null;
     const targetUserId = url.searchParams.get("userId");
+    const shouldMarkRead = url.searchParams.get("markRead") === "1";
 
     if (!user?.id && !guestId) {
       return NextResponse.json({ error: "Silakan sertakan identitas akun atau guestId." }, { status: 401 });
     }
 
-    const role = (user as any)?.role || "CUSTOMER";
+    const role = user?.id
+      ? await resolveFreshRole(user.id, (user as any)?.role)
+      : "CUSTOMER";
     const isAdmin = user?.id ? ["ADMIN", "SUPER_ADMIN", "PRODUCTION_STAFF"].includes(role) : false;
 
     let messages = [];
 
     if (isAdmin && targetUserId) {
-      // Admin membaca percakapan dengan pelanggan / tamu tertentu
-      messages = await db.query.ChatMessage.findMany({
-        where: (t, { or, eq }: any) =>
-          or(
-            and(eq(t.senderId, targetUserId), eq(t.senderRole, "CUSTOMER")),
-            eq(t.receiverId, targetUserId),
-            and(eq(t.senderId, targetUserId), eq(t.senderRole, "BOT"))
-          ),
-        orderBy: (t, { asc }: any) => asc(t.createdAt),
-        limit: 150,
-      });
+      // Admin membaca percakapan dengan pelanggan / tamu tertentu (ambil 150 TERBARU lalu balik urutan kronologis)
+      messages = (
+        await db.query.ChatMessage.findMany({
+          where: (t, { or, eq }: any) =>
+            or(
+              and(eq(t.senderId, targetUserId), eq(t.senderRole, "CUSTOMER")),
+              eq(t.receiverId, targetUserId),
+              and(eq(t.senderId, targetUserId), eq(t.senderRole, "BOT"))
+            ),
+          orderBy: (t, { desc }: any) => desc(t.createdAt),
+          limit: 150,
+        })
+      ).reverse();
 
       // Tandai pesan dari customer sebagai sudah dibaca
       const unreadIds = messages
@@ -87,28 +93,32 @@ export async function GET(req: NextRequest) {
           .where(inArray(ChatMessage.id, unreadIds));
       }
     } else {
-      // Pelanggan atau Tamu membaca percakapan pribadinya
+      // Pelanggan atau Tamu membaca percakapan pribadinya (ambil 150 TERBARU lalu urut kronologis)
       const uid = user?.id || (guestId as string);
-      messages = await db.query.ChatMessage.findMany({
-        where: (t, { or, eq }: any) =>
-          or(
-            eq(t.senderId, uid),
-            eq(t.receiverId, uid)
-          ),
-        orderBy: (t, { asc }: any) => asc(t.createdAt),
-        limit: 150,
-      });
+      messages = (
+        await db.query.ChatMessage.findMany({
+          where: (t, { or, eq }: any) =>
+            or(
+              eq(t.senderId, uid),
+              eq(t.receiverId, uid)
+            ),
+          orderBy: (t, { desc }: any) => desc(t.createdAt),
+          limit: 150,
+        })
+      ).reverse();
 
-      // Tandai pesan dari admin/bot sebagai sudah dibaca oleh user/guest
-      const unreadIds = messages
-        .filter((m: any) => m.senderId !== uid && !m.isRead)
-        .map((m: any) => m.id);
+      // Tandai sudah dibaca HANYA jika widget chat benar-benar dibuka user (markRead=1)
+      if (shouldMarkRead) {
+        const unreadIds = messages
+          .filter((m: any) => m.senderId !== uid && !m.isRead)
+          .map((m: any) => m.id);
 
-      if (unreadIds.length > 0) {
-        await db
-          .update(ChatMessage)
-          .set({ isRead: true })
-          .where(inArray(ChatMessage.id, unreadIds));
+        if (unreadIds.length > 0) {
+          await db
+            .update(ChatMessage)
+            .set({ isRead: true })
+            .where(inArray(ChatMessage.id, unreadIds));
+        }
       }
     }
 
@@ -219,7 +229,9 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    const role = user ? ((user as any)?.role || "CUSTOMER") : "CUSTOMER";
+    const role = user?.id
+      ? await resolveFreshRole(user.id, (user as any)?.role)
+      : "CUSTOMER";
     const isAdmin = user ? ["ADMIN", "SUPER_ADMIN", "PRODUCTION_STAFF"].includes(role) : false;
     const now = new Date();
     const msgId = `chat_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;

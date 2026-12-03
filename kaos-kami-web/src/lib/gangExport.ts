@@ -30,7 +30,6 @@
  */
 
 import type { GangPlacement } from "@/lib/gangPacker";
-import JSZip from "jszip";
 
 // ---------------------------------------------------------------------------
 // Kontrak publik (wajib persis — halaman admin mengimpor tipe & fungsi ini)
@@ -188,7 +187,7 @@ function inferBinNumber(placements: GangPlacement[], gangId: string | undefined)
  * - Gagal load (termasuk ditolak CORS) → reject dengan pesan jelas, pemanggil
  *   WAJIB mencatatnya ke `warnings` (jangan diam).
  */
-export function loadImageCORS(url: string, timeoutMs = 30_000): Promise<HTMLImageElement> {
+function loadImageSingle(url: string, timeoutMs = 30_000): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();
     // Atribut decoding async: decode tak memblokir render (best-effort).
@@ -224,6 +223,19 @@ export function loadImageCORS(url: string, timeoutMs = 30_000): Promise<HTMLImag
     };
     img.src = url;
   });
+}
+
+export async function loadImageCORS(url: string, timeoutMs = 30_000): Promise<HTMLImageElement> {
+  try {
+    return await loadImageSingle(url, timeoutMs);
+  } catch (firstErr) {
+    // Jika gagal CORS pada URL eksternal HTTPS, fallback otomatis lewat proxy internal
+    if (/^https?:\/\//i.test(url) && !url.includes("/api/proxy-image")) {
+      const proxyUrl = `/api/proxy-image?url=${encodeURIComponent(url)}`;
+      return loadImageSingle(proxyUrl, timeoutMs);
+    }
+    throw firstErr;
+  }
 }
 
 /** Serahkan kendali sebentar ke event loop agar UI tak freeze antar item. */
@@ -638,6 +650,7 @@ export async function exportAllGangSheetsZip(params: {
     throw new Error("exportAllGangSheetsZip hanya bisa berjalan di browser (halaman admin).");
   }
 
+  const { default: JSZip } = await import("jszip");
   const zip = new JSZip();
   const allWarnings: string[] = [];
   const recapSections: string[] = [];

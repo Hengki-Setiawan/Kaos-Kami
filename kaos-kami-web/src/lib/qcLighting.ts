@@ -43,6 +43,9 @@ export function grazingToOffset(
   return new THREE.Vector3(horiz * Math.cos(a), horiz * Math.sin(a), Math.sin(gr) * d);
 }
 
+/** Intensitas standar lampu inspeksi QC booth (candela). */
+export const QC_LAMP_CD = 7.2;
+
 /**
  * Estimasi iluminansi (lux) dari intensitas lampu titik (candela):
  * E ≈ I / d², dikalibrasi ke booth QC workshop — intensitas 7.2 pada
@@ -54,8 +57,8 @@ export function grazingToOffset(
 export function estimateLux(intensityCd: number, distM: number = 1.6): number {
   const I = Number.isFinite(intensityCd) ? Math.max(0, intensityCd) : 0;
   const d = Number.isFinite(distM) && distM > 0 ? distM : 1.6;
-  // Faktor kalibrasi booth: 1500 / (7.2 / 1.6²) ≈ 533.33.
-  const BOOTH_K = 1500 / (7.2 / (1.6 * 1.6));
+  // Faktor kalibrasi booth: 1500 / (QC_LAMP_CD / 1.6²) ≈ 533.33.
+  const BOOTH_K = 1500 / (QC_LAMP_CD / (1.6 * 1.6));
   return Math.round(BOOTH_K * (I / (d * d)));
 }
 

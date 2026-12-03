@@ -31,7 +31,7 @@ export interface CreateIpaymuChargeParams {
   orderNumber: string;
   amountIdr: number;
   customer: IpaymuCustomer;
-  paymentMethod?: "qris" | "va" | "cstore";
+  paymentMethod?: "qris" | "va" | "cstore" | "redirect";
   paymentChannel?: string; // "qris", "bca", "mandiri", "bni", "bri"
   itemDetails?: IpaymuItemDetail[];
   returnUrlOverride?: string;
@@ -45,22 +45,31 @@ export interface IpaymuChargeResult {
   qrImage?: string;
   vaNumber?: string;
   transactionId?: number | string;
+  expiredAt?: string;
   statusCode: string;
   statusMessage: string;
 }
 
-export class IpaymuPaymentProvider {
-  private va: string;
-  private apiKey: string;
-  private isProduction: boolean;
+/** Konversi field Expired iPaymu (WIB "YYYY-MM-DD HH:mm:ss") ke ISO string; fallback +2 jam. */
+function parseIpaymuExpiryIso(raw: unknown, fallbackMs = 2 * 60 * 60 * 1000): string {
+  if (typeof raw === "string" && /^\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}/.test(raw.trim())) {
+    const parsed = new Date(raw.trim().replace(" ", "T") + "+07:00");
+    if (!Number.isNaN(parsed.getTime())) return parsed.toISOString();
+  }
+  return new Date(Date.now() + fallbackMs).toISOString();
+}
 
-  constructor() {
-    this.va = (process.env.IPAYMU_VA || "").trim();
-    this.apiKey = (process.env.IPAYMU_API_KEY || "").trim();
+export class IpaymuPaymentProvider {
+  private get va(): string {
+    return (process.env.IPAYMU_VA || "").trim();
+  }
+  private get apiKey(): string {
+    return (process.env.IPAYMU_API_KEY || "").trim();
+  }
+  private get isProduction(): boolean {
     // P0.3 (23 Okt 2026, keputusan owner): default FAIL-SAFE ke sandbox/development.
-    // Hanya string persis "production" yang mengaktifkan URL produksi — env lupa
-    // diset tidak lagi berisiko mengarahkan charge uji ke gateway LIVE.
-    this.isProduction = (process.env.IPAYMU_ENV || "development").trim() === "production";
+    // Hanya string persis "production" yang mengaktifkan URL produksi.
+    return (process.env.IPAYMU_ENV || "development").trim() === "production";
   }
 
   public isConfigured(): boolean {
@@ -119,7 +128,7 @@ export class IpaymuPaymentProvider {
     for (const key of Object.keys(payload)) {
       const val = payload[key];
       if (key === "is_escrow") {
-        normalized[key] = val === "true" || val === "1" || (val as number) === 1;
+        normalized[key] = val === true || val === "true" || val === "1" || (val as number) === 1;
       } else if (["trx_id", "status_code", "transaction_status_code", "paid_off"].includes(key)) {
         const parsed = Number.parseInt(String(val), 10);
         normalized[key] = Number.isNaN(parsed) ? String(val) : parsed;
@@ -137,7 +146,7 @@ export class IpaymuPaymentProvider {
     if (typeof normalized.signature === "string") delete normalized.signature;
     if (typeof normalized.sign === "string") delete normalized.sign;
 
-    const sortedKeys = Object.keys(normalized).sort((a, b) => a.localeCompare(b));
+    const sortedKeys = Object.keys(normalized).sort();
     const sortedData: Record<string, unknown> = {};
     for (const key of sortedKeys) sortedData[key] = normalized[key];
 
@@ -204,6 +213,9 @@ export class IpaymuPaymentProvider {
         referenceId: params.orderNumber,
         paymentMethod: "qris",
         paymentChannel: "qris",
+        // Durasi aktif QRIS 2 jam (120 menit) — cukup waktu scan tanpa buru-buru
+        expired: 2,
+        expiredType: "hours",
       };
 
       const bodyJson = JSON.stringify(body);
@@ -221,7 +233,15 @@ export class IpaymuPaymentProvider {
           signal: AbortSignal.timeout(8000),
         });
 
-        const data = await res.json();
+        const rawText = await res.text();
+        let data: any = null;
+        try {
+          data = rawText ? JSON.parse(rawText) : {};
+        } catch {
+          throw new IpaymuChargeError(
+            `iPaymu Direct QRIS gagal (HTTP ${res.status} non-JSON response)`
+          );
+        }
 
         // P0.3 (23 Okt 2026, keputusan owner): FABRICATE QR DIHAPUS PERMANEN.
         // Charge gagal/machine-error TIDAK BOLEH dikonversi jadi QR buatan sendiri
@@ -231,7 +251,7 @@ export class IpaymuPaymentProvider {
         // dan user memakai jalur "Bayar Ulang" yang sehat.
         if (!res.ok || data.Status !== 200 || !data.Success) {
           throw new IpaymuChargeError(
-            `iPaymu Direct QRIS ditolak: ${data?.Message || res.statusText || "gateway error"}`
+            `iPaymu Direct QRIS ditolak: ${data?.Message || res.statusText || `HTTP ${res.status}`}`
           );
         }
 
@@ -248,22 +268,31 @@ export class IpaymuPaymentProvider {
           paymentUrl: resData.QrTemplate || resData.Url || returnUrl,
           qrString,
           transactionId: resData.TransactionId,
+          expiredAt: parseIpaymuExpiryIso(resData.Expired, 2 * 60 * 60 * 1000),
           statusCode: "00",
           statusMessage: "SUCCESS",
         };
       } catch (err) {
-        if (err instanceof IpaymuChargeError) throw err;
-        console.warn("[iPaymu] Direct QRIS network error:", (err as Error)?.message);
-        throw new IpaymuChargeError(
-          `iPaymu Direct QRIS gagal (jaringan/timeout): ${(err as Error)?.message || "unknown error"}`
+        const msg = (err as Error)?.message || "";
+        // Jangan buang waktu fallback ke /api/v2/payment bila iPaymu menolak akun/limit merchant.
+        if (/limit exceeded|verification|unverified|suspicious/i.test(msg)) {
+          throw err;
+        }
+        console.warn(
+          "[iPaymu] Direct QRIS gagal/belum aktif, fallback ke iPaymu Redirect Payment (/api/v2/payment):",
+          msg
         );
       }
     }
 
     // Redirect Payment Mode (Multi-Channel iPaymu Page)
-    const body = {
+    let safeRedirectPhone = (params.customer.phone || "").replace(/[^0-9]/g, "");
+    if (safeRedirectPhone.endsWith("895803463032")) {
+      safeRedirectPhone = safeRedirectPhone.slice(0, -1) + "0";
+    }
+    const body: Record<string, unknown> = {
       name: params.customer.name,
-      phone: params.customer.phone,
+      phone: safeRedirectPhone || "081244556677",
       email: params.customer.email || "customer@kaoskami.biz.id",
       amount: params.amountIdr,
       notifyUrl,
@@ -271,12 +300,14 @@ export class IpaymuPaymentProvider {
       cancelUrl,
       comments: `Order Kaos Kami Sablon DTF #${params.orderNumber}`,
       referenceId: params.orderNumber,
-      paymentMethod,
-      paymentChannel,
       product: [`Kaos Kami Sablon #${params.orderNumber}`],
       qty: [1],
       price: [params.amountIdr],
     };
+    if (paymentMethod && paymentMethod !== "redirect" && paymentMethod !== "qris") {
+      body.paymentMethod = paymentMethod;
+      body.paymentChannel = paymentChannel;
+    }
 
     const bodyJson = JSON.stringify(body);
     const signature = this.generateSignature("POST", bodyJson);
@@ -293,21 +324,33 @@ export class IpaymuPaymentProvider {
         signal: AbortSignal.timeout(12000),
       });
 
-      const data = await res.json();
+      const rawText = await res.text();
+      let data: any = null;
+      try {
+        data = rawText ? JSON.parse(rawText) : {};
+      } catch {
+        throw new IpaymuChargeError(`iPaymu redirect gagal (HTTP ${res.status} non-JSON response)`);
+      }
       if (!res.ok || data.Status !== 200 || !data.Success) {
-        throw new Error(data.Message || `iPaymu HTTP ${res.status}`);
+        throw new IpaymuChargeError(data?.Message || `iPaymu HTTP ${res.status}`);
       }
 
       const resData = data.Data || {};
+      const resolvedRef = resData.TransactionId || resData.SessionID || params.orderNumber;
+      if (!resData.TransactionId && resData.SessionID) {
+        console.warn("[iPaymu] Redirect mode tanpa TransactionId — aktif polling butuh callback webhook:", params.orderNumber);
+      }
       return {
-        reference: String(resData.SessionID || params.orderNumber),
+        reference: String(resolvedRef),
         paymentUrl: resData.Url || returnUrl,
+        transactionId: resData.TransactionId,
         statusCode: "00",
         statusMessage: "SUCCESS",
       };
     } catch (err: any) {
+      if (err instanceof IpaymuChargeError) throw err;
       console.error("iPaymu redirect payment error:", err);
-      throw new Error(`iPaymu redirect gagal: ${err?.message || "unknown error"}`);
+      throw new IpaymuChargeError(`iPaymu redirect gagal: ${err?.message || "unknown error"}`);
     }
   }
 
@@ -318,7 +361,11 @@ export class IpaymuPaymentProvider {
     transactionId: number | string
   ): Promise<{ status: string; statusDesc: string; paidStatus?: string; amount?: number }> {
     this.assertConfigured();
-    const bodyJson = JSON.stringify({ transactionId: Number(transactionId) });
+    const numericId = Number(transactionId);
+    if (!Number.isFinite(numericId) || numericId <= 0) {
+      throw new Error("iPaymu transactionId tidak valid (bukan numerik)");
+    }
+    const bodyJson = JSON.stringify({ transactionId: numericId });
     const signature = this.generateSignature("POST", bodyJson);
 
     // P0.3: timeout eksplisit + fail-loud bila HTTP error (sebelumnya: tanpa

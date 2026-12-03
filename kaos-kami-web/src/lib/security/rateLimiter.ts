@@ -65,28 +65,32 @@ interface KVLike {
 export function checkRateLimit(
   key: string,
   limit: number,
-  windowSeconds: number
+  windowSeconds: number,
+  weight: number = 1
 ): RateLimitResult {
   const now = Date.now();
   const windowMs = windowSeconds * 1000;
+  const cost = Math.max(1, Math.floor(weight));
 
   const record = rateLimitStore.get(key) || { timestamps: [], windowMs: 0 };
 
   // Filter out timestamps older than the window
   const validTimestamps = record.timestamps.filter((ts) => now - ts < windowMs);
 
-  if (validTimestamps.length >= limit) {
+  if (validTimestamps.length + cost > limit) {
     const oldestTimestamp = validTimestamps[0] ?? now;
     const resetSeconds = Math.max(1, Math.ceil((oldestTimestamp + windowMs - now) / 1000));
 
     return {
       isLimited: true,
-      remaining: 0,
+      remaining: Math.max(0, limit - validTimestamps.length),
       resetSeconds,
     };
   }
 
-  validTimestamps.push(now);
+  for (let i = 0; i < cost; i++) {
+    validTimestamps.push(now);
+  }
   rateLimitStore.set(key, { timestamps: validTimestamps, windowMs });
 
   return {
@@ -200,10 +204,23 @@ function getRateLimitKV(): KVLike | null {
 export async function checkRateLimitAsync(
   key: string,
   limit: number,
-  windowSeconds: number
+  windowSeconds: number,
+  weight: number = 1
 ): Promise<RateLimitResult> {
-  const mem = checkRateLimit(key, limit, windowSeconds);
+  const cost = Math.max(1, Math.floor(weight));
+  const mem = checkRateLimit(key, limit, windowSeconds, cost);
   if (mem.isLimited) return { ...mem, source: "memory" };
+
+  // Hemat kuota KV Workers Free (1.000 write/hari):
+  // Sinkron ke KV HANYA untuk bucket proteksi biaya/OTP lintas-isolate atau
+  // ketika hit di memori sudah mendekati batas (<= 1 tersisa) pada rute sensitif.
+  // Rute terautentikasi admin / webhook HMAC / chat high-volume cukup L1 memory.
+  const isStrictKvBucket = /^(otp:|otp-check:|reset-otp:|email-otp:|track:phone:|verify)/i.test(key);
+  const isAuthOrCheckoutNearing =
+    /^(auth|checkout|m-checkout|repay|upload:user)/i.test(key) && mem.remaining <= 1;
+  if (!isStrictKvBucket && !isAuthOrCheckoutNearing) {
+    return { ...mem, source: "memory" };
+  }
 
   const kv = getRateLimitKV();
   if (!kv) return { ...mem, source: "memory" };
@@ -214,14 +231,14 @@ export async function checkRateLimitAsync(
     const kvKey = `rl:${hashed}:${windowId}`;
     const raw = await kv.get(kvKey, "text");
     const count = raw ? parseInt(raw, 10) || 0 : 0;
-    if (count >= limit) {
+    if (count + cost > limit) {
       const resetSeconds = Math.max(
         1,
         windowId * windowSeconds + windowSeconds - Math.floor(Date.now() / 1000)
       );
-      return { isLimited: true, remaining: 0, resetSeconds, source: "memory+kv" };
+      return { isLimited: true, remaining: Math.max(0, limit - count), resetSeconds, source: "memory+kv" };
     }
-    await kv.put(kvKey, String(count + 1), {
+    await kv.put(kvKey, String(count + cost), {
       expirationTtl: Math.max(60, windowSeconds + 5),
     });
     return { ...mem, source: "memory+kv" };

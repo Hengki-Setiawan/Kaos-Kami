@@ -3,6 +3,7 @@
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { CustomerRoleSelect } from "@/components/admin/CustomerRoleSelect";
+import { UserAvatar } from "@/lib/avatarPresets";
 import {
   Search,
   Download,
@@ -15,6 +16,8 @@ import {
   Shield,
   ShoppingBag,
   Filter,
+  CheckCircle2,
+  FileCheck2,
 } from "lucide-react";
 
 interface CustomerItem {
@@ -22,6 +25,9 @@ interface CustomerItem {
   name: string | null;
   email: string | null;
   phoneNumber: string | null;
+  phoneVerified?: boolean | null;
+  image?: string | null;
+  agreementAcceptedAt?: string | null;
   role: string | null;
   emailVerified: boolean | null;
   createdAt: string | Date | null;
@@ -67,7 +73,7 @@ export function CustomerTableClient({
   totalPages,
   searchQuery,
 }: Props) {
-  const [filterSegment, setFilterSegment] = useState<"ALL" | "CUSTOMER" | "VIP" | "BUYER" | "STAFF">("ALL");
+  const [filterSegment, setFilterSegment] = useState<"ALL" | "CUSTOMER" | "WA_VERIFIED" | "AGREED" | "UNVERIFIED" | "VIP" | "BUYER" | "STAFF">("ALL");
   const [hideBot, setHideBot] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
@@ -80,6 +86,9 @@ export function CustomerTableClient({
 
       const roleStr = String(u.role || "").toUpperCase();
       if (filterSegment === "CUSTOMER" && roleStr !== "CUSTOMER") return false;
+      if (filterSegment === "WA_VERIFIED" && !u.phoneVerified) return false;
+      if (filterSegment === "AGREED" && !u.agreementAcceptedAt) return false;
+      if (filterSegment === "UNVERIFIED" && u.phoneVerified) return false;
       if (filterSegment === "STAFF" && roleStr === "CUSTOMER") return false;
       if (filterSegment === "VIP" && u.totalSpentIdr < 200000) return false;
       if (filterSegment === "BUYER" && u._count.orders === 0) return false;
@@ -245,6 +254,9 @@ export function CustomerTableClient({
           {[
             { id: "ALL", label: "Semua Akun" },
             { id: "CUSTOMER", label: "Pelanggan" },
+            { id: "WA_VERIFIED", label: "WA Terverifikasi" },
+            { id: "AGREED", label: "Sudah Setuju" },
+            { id: "UNVERIFIED", label: "Belum Verifikasi" },
             { id: "BUYER", label: "Pernah Order" },
             { id: "VIP", label: "VIP (> Rp 200rb)" },
             { id: "STAFF", label: "Staf / Admin" },
@@ -309,16 +321,40 @@ export function CustomerTableClient({
                     key={u.id}
                     className="hover:bg-surface-elevated/30 transition group"
                   >
-                    {/* Pelanggan (Avatar + Nama + Kontak) */}
+                    {/* Pelanggan (Avatar + Nama + Kontak + Status Verifikasi) */}
                     <td className="p-3.5">
                       <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 rounded-full bg-brand-accent/10 border border-brand-accent/20 text-brand-accent font-bold text-[11px] flex items-center justify-center shrink-0">
-                          {getInitials(u.name)}
-                        </div>
+                        <UserAvatar
+                          image={u.image}
+                          seed={u.id}
+                          name={u.name}
+                          size={34}
+                          className="border border-border-subtle shrink-0"
+                        />
                         <div className="min-w-0">
-                          <span className="font-bold text-text-primary block truncate max-w-[200px]">
-                            {u.name || "Tanpa Nama"}
-                          </span>
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="font-bold text-text-primary truncate max-w-[180px]">
+                              {u.name || "Tanpa Nama"}
+                            </span>
+                            {u.phoneVerified && (
+                              <span
+                                title="Nomor WhatsApp sudah terverifikasi OTP"
+                                className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-emerald-500/10 border border-emerald-500/25 text-emerald-500 text-[10px] font-semibold"
+                              >
+                                <CheckCircle2 size={10} />
+                                <span>WA</span>
+                              </span>
+                            )}
+                            {u.agreementAcceptedAt && (
+                              <span
+                                title={`Menyetujui ketentuan pesanan pada ${formatDate(u.agreementAcceptedAt)}`}
+                                className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-sky-500/10 border border-sky-500/25 text-sky-500 text-[10px] font-semibold"
+                              >
+                                <FileCheck2 size={10} />
+                                <span>Setuju</span>
+                              </span>
+                            )}
+                          </div>
                           <div className="flex items-center gap-1.5 text-[11px] font-mono text-text-muted">
                             <span className="truncate max-w-[130px]">{u.phoneNumber || u.email || "—"}</span>
                             {u.phoneNumber && (

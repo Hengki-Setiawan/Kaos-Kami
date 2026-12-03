@@ -6,6 +6,7 @@ import { Footer } from "@/components/ui/Footer";
 export const metadata: Metadata = {
   title: "Kredit Aset 3D · Kaos Kami Makassar",
   description: "Atribusi model 3D dan tekstur yang dipakai di studio Kaos Kami.",
+  alternates: { canonical: "/kredit" },
 };
 
 // Halaman Kredit (syarat lisensi CC-BY 4.0): nama + author + sumber + lisensi.
@@ -66,13 +67,13 @@ const CREDITS: Array<{ title: string; author: string; authorUrl: string; source:
     note: "Dipakai sebagai mesh lengan panjang (longsleeve.glb, ex-sweater, 20 Sep 2026). Diubah: skala cm, strip tekstur.",
   },
   {
-    title: "Hoodie",
+    title: "Zip Open Hoodie Jacket",
     author: "Pieter Ferreira (@Badboy17Aiden)",
     authorUrl: "https://sketchfab.com/Badboy17Aiden",
     source: "https://sketchfab.com/3d-models/hoodie-6dca9cd855a8441881f0b324236cf325",
     license: "CC BY 4.0",
     licenseUrl: "http://creativecommons.org/licenses/by/4.0/",
-    note: "Dipakai sebagai mesh jaket/slot shirt (jacket.glb, pullover tanpa resleting, 20 Sep 2026). Diubah: skala cm 1:1, strip tekstur.",
+    note: "Dipakai sebagai mesh jaket/slot shirt (jacket.glb — open-front zip hoodie). Diubah: solidified dua sisi, lengan A-pose konsentris & tinggi 1.8473.",
   },
   {
     title: "Fleece Jacket",
@@ -81,16 +82,34 @@ const CREDITS: Array<{ title: string; author: string; authorUrl: string; source:
     source: "https://sketchfab.com/3d-models/fleece-jacket-26e7c5710ca5471d9f5f977dd1499ea0",
     license: "CC BY 4.0",
     licenseUrl: "http://creativecommons.org/licenses/by/4.0/",
-    note: "Arsip cadangan (backups/models-archive/jacket-fleece-20260920.glb, diganti 20 Sep 2026).",
+    note: "Arsip cadangan (dikembalikan ke Zip Open Hoodie Pieter Ferreira sesuai standar siluet jaket).",
   },
   {
     title: "Baseball Cap",
-    author: "Scott VanArsdale (@vanart)",
-    authorUrl: "https://sketchfab.com/vanart",
-    source: "https://sketchfab.com/3d-models/baseball-cap-1c1d34d73fd94e6b9e8f82b1eb7194a0",
+    author: "jomalon (@estebancandiani)",
+    authorUrl: "https://sketchfab.com/estebancandiani",
+    source: "https://sketchfab.com/3d-models/baseball-cap-75d11d363e1c4884a714a776049ea4a0",
     license: "CC BY 4.0",
     licenseUrl: "http://creativecommons.org/licenses/by/4.0/",
-    note: "Dipakai sebagai mesh topi (cap.glb).",
+    note: "Dipakai sebagai mesh topi (cap.glb). Diubah: skala cm & orientasi panggung web.",
+  },
+  {
+    title: "Male Cargo pants",
+    author: "Alexander Kurmanin",
+    authorUrl: "https://sketchfab.com/kurmanin",
+    source: "https://sketchfab.com/3d-models/male-cargo-pants-3b54687837684dfea0552291c0ab88bc",
+    license: "CC BY 4.0",
+    licenseUrl: "http://creativecommons.org/licenses/by/4.0/",
+    note: "Dipakai sebagai mockup pratinjau celana panjang (pants.glb, non-orderable).",
+  },
+  {
+    title: "Female denim short",
+    author: "zulfiqarhussain555",
+    authorUrl: "https://sketchfab.com/zulfiqarhussain555",
+    source: "https://sketchfab.com/3d-models/female-denim-short-aa7c28a908124da1aaaa4934d0f65349",
+    license: "CC BY 4.0",
+    licenseUrl: "http://creativecommons.org/licenses/by/4.0/",
+    note: "Dipakai sebagai mockup pratinjau celana pendek (shorts.glb, non-orderable).",
   },
   {
     title: "Animated Base Character (manekin)",

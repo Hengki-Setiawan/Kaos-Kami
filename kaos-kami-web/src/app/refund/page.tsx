@@ -13,6 +13,7 @@ export const metadata = {
   title: "Komplain & Retur Pesanan · Kaos Kami Makassar",
   description:
     "Kebijakan penanganan komplain cacat produksi dan pengembalian barang pesanan sablon DTF Kaos Kami Kota Makassar.",
+  alternates: { canonical: "/refund" },
 };
 
 const UPDATED = new Date().toLocaleDateString("id-ID", {

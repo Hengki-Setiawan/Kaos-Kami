@@ -4,20 +4,20 @@ import { eq, desc, asc } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { db } from "@/lib/db";
 import { CatalogProduct } from "@/lib/drizzle-schema";
-import { headers } from "next/headers";
+import { extractCatalogSizeStocks, loadAllCatalogStockMap, setCatalogSizeStock } from "@/lib/catalogStock";
+import { getAuthenticatedUser } from "@/lib/security/authGuard";
 import { checkRateLimitAsync, getClientIp, rateLimitHeaders } from "@/lib/security/rateLimiter";
 
 async function assertAdminSession() {
-  const { auth } = await import("@/lib/auth");
-  const hdrs = await headers();
-  const session = await auth.api.getSession({ headers: hdrs as any });
-  const role = (session?.user as any)?.role;
-  if (!session?.user) throw new Error("Unauthorized");
-  if (!["ADMIN", "SUPER_ADMIN"].includes(role)) {
+  const user = await getAuthenticatedUser();
+  if (!user) throw new Error("Unauthorized");
+  if (!["ADMIN", "SUPER_ADMIN"].includes(user.role)) {
     throw new Error("Forbidden: khusus admin");
   }
-  return session.user;
+  return user;
 }
+
+const SizeStocksSchema = z.record(z.number().int().min(0).max(100_000)).optional();
 
 const CreateCatalogProductSchema = z.object({
   name: z.string().min(2, "Nama produk minimal 2 karakter").max(150),
@@ -32,6 +32,7 @@ const CreateCatalogProductSchema = z.object({
   isFeatured: z.boolean().default(false),
   isActive: z.boolean().default(true),
   sortOrder: z.number().int().default(0),
+  sizeStocks: SizeStocksSchema,
 });
 
 const PatchCatalogProductSchema = z.object({
@@ -48,18 +49,27 @@ const PatchCatalogProductSchema = z.object({
   isFeatured: z.boolean().optional(),
   isActive: z.boolean().optional(),
   sortOrder: z.number().int().optional(),
+  sizeStocks: SizeStocksSchema,
 });
 
 /** GET /api/admin/distro-catalog — Ambil semua produk jadi e-commerce (admin) */
 export async function GET(req: NextRequest) {
   try {
     await assertAdminSession();
-    const products = await db
-      .select()
-      .from(CatalogProduct)
-      .orderBy(asc(CatalogProduct.sortOrder), desc(CatalogProduct.createdAt));
+    const [products, stockMap] = await Promise.all([
+      db
+        .select()
+        .from(CatalogProduct)
+        .orderBy(asc(CatalogProduct.sortOrder), desc(CatalogProduct.createdAt)),
+      loadAllCatalogStockMap(),
+    ]);
 
-    return NextResponse.json({ success: true, products });
+    const enriched = products.map((p) => ({
+      ...p,
+      sizeStocks: extractCatalogSizeStocks(p.id, p.sizes, stockMap),
+    }));
+
+    return NextResponse.json({ success: true, products: enriched });
   } catch (e: any) {
     const status = e.message.includes("Forbidden") ? 403 : e.message.includes("Unauthorized") ? 401 : 500;
     return NextResponse.json({ error: e.message }, { status });
@@ -84,7 +94,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: parsed.error.errors[0]?.message || "Input tidak valid" }, { status: 400 });
   }
 
-  const { name, tagline, description, apparelSlug, basePriceIdr, images, sizes, tags, isFeatured, isActive, sortOrder } = parsed.data;
+  const { name, tagline, description, apparelSlug, basePriceIdr, images, sizes, tags, isFeatured, isActive, sortOrder, sizeStocks } = parsed.data;
 
   // Generate slug unik bila tidak diberikan
   let slug = parsed.data.slug?.trim() || "";
@@ -121,7 +131,24 @@ export async function POST(req: NextRequest) {
     })
     .returning();
 
-  return NextResponse.json({ success: true, product: created });
+  if (!created) {
+    return NextResponse.json({ error: "Gagal menyimpan produk distro" }, { status: 500 });
+  }
+
+  if (sizeStocks) {
+    await Promise.all(
+      Object.entries(sizeStocks).map(([sz, qty]) => setCatalogSizeStock(newId, sz, qty))
+    );
+  }
+  const stockMap = await loadAllCatalogStockMap();
+
+  return NextResponse.json({
+    success: true,
+    product: {
+      ...created,
+      sizeStocks: extractCatalogSizeStocks(newId, created.sizes, stockMap),
+    },
+  });
 }
 
 /** PATCH /api/admin/distro-catalog — Update produk jadi distro (admin) */
@@ -142,7 +169,7 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ error: parsed.error.errors[0]?.message || "Input tidak valid" }, { status: 400 });
   }
 
-  const { id, name, slug, tagline, description, apparelSlug, basePriceIdr, images, sizes, tags, isFeatured, isActive, sortOrder } = parsed.data;
+  const { id, name, slug, tagline, description, apparelSlug, basePriceIdr, images, sizes, tags, isFeatured, isActive, sortOrder, sizeStocks } = parsed.data;
 
   const existing = await db.query.CatalogProduct.findFirst({ where: (t, { eq: eqq }) => eqq(t.id, id) });
   if (!existing) return NextResponse.json({ error: "Produk distro tidak ditemukan" }, { status: 404 });
@@ -161,11 +188,18 @@ export async function PATCH(req: NextRequest) {
   if (isActive !== undefined) set.isActive = isActive;
   if (sortOrder !== undefined) set.sortOrder = sortOrder;
 
-  if (Object.keys(set).length === 0) {
+  if (Object.keys(set).length === 0 && !sizeStocks) {
     return NextResponse.json({ error: "Tidak ada data yang diubah" }, { status: 400 });
   }
 
-  await db.update(CatalogProduct).set(set).where(eq(CatalogProduct.id, id));
+  if (Object.keys(set).length > 0) {
+    await db.update(CatalogProduct).set(set).where(eq(CatalogProduct.id, id));
+  }
+  if (sizeStocks) {
+    await Promise.all(
+      Object.entries(sizeStocks).map(([sz, qty]) => setCatalogSizeStock(id, sz, qty))
+    );
+  }
   return NextResponse.json({ success: true, message: "Produk berhasil diperbarui" });
 }
 

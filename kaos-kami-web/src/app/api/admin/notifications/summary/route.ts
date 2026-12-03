@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { headers } from "next/headers";
+import { getAuthenticatedUser } from "@/lib/security/authGuard";
 import { and, count, eq, gte, like, lt, notInArray } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { Order, OrderStatusEvent, ChatMessage, OrderComplaint } from "@/lib/drizzle-schema";
@@ -45,12 +45,8 @@ const ACTIVE_NOT_DONE = ["COMPLETED", "CANCELLED", "REFUNDED"];
 
 async function requireWorkshop() {
   try {
-    const { auth } = await import("@/lib/auth");
-    const session = await auth.api.getSession({
-      headers: (await headers()) as any,
-    });
-    const role = (session?.user as any)?.role;
-    if (!session?.user) {
+    const user = await getAuthenticatedUser();
+    if (!user) {
       return {
         error: NextResponse.json(
           { success: false, error: "Unauthorized: silakan login dulu" },
@@ -58,7 +54,7 @@ async function requireWorkshop() {
         ),
       };
     }
-    if (!["ADMIN", "SUPER_ADMIN", "PRODUCTION_STAFF"].includes(role)) {
+    if (!["ADMIN", "SUPER_ADMIN", "PRODUCTION_STAFF"].includes(user.role)) {
       return {
         error: NextResponse.json(
           { success: false, error: "Forbidden: khusus workshop" },
@@ -66,7 +62,7 @@ async function requireWorkshop() {
         ),
       };
     }
-    return { role: role as string };
+    return { role: user.role };
   } catch {
     // Fail-closed: error auth = tolak, jangan lolos.
     return {

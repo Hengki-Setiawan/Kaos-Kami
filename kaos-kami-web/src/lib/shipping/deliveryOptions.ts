@@ -133,9 +133,19 @@ export function isMakassarAddress(input?: {
   }
 
   // 2. Cek apakah kecamatan termasuk dalam 14 kecamatan resmi Kota Makassar
-  const isDistrictMakassar = MAKASSAR_SUBDISTRICTS.some(
-    (sub) => sub.toLowerCase() === district || (fullAddress.length > 0 && fullAddress.includes(sub.toLowerCase()))
-  );
+  // Hindari false-positive "Kab. Wajo" / "Kabupaten Wajo" terhadap Kecamatan Wajo Makassar.
+  const isKabWajo = /\b(kab\.?|kabupaten)\s+wajo\b/i.test(fullAddress) || /\bwajo\b/i.test(city);
+  const isDistrictMakassar =
+    !isKabWajo &&
+    MAKASSAR_SUBDISTRICTS.some((sub) => {
+      const s = sub.toLowerCase();
+      if (district === s) return true;
+      if (fullAddress.length === 0) return false;
+      if (s === "wajo") {
+        return /\b(kec\.?|kecamatan)\s+wajo\b/i.test(fullAddress);
+      }
+      return new RegExp(`\\b${s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(fullAddress);
+    });
   if (isDistrictMakassar && (city === "" || city.includes("makassar") || city.includes("sulawesi selatan"))) {
     return true;
   }

@@ -5,6 +5,9 @@ import { checkRateLimitAsync, getClientIp, rateLimitHeaders } from "@/lib/securi
 import { isIpaymuSuccessStatus } from "@/lib/payments/webhookState";
 
 const OrderIdParam = z.string().min(5).max(64);
+// Throttle active iPaymu upstream check per orderId (15 detik) agar ratusan modal QRIS tidak membombardir iPaymu.
+const lastUpstreamCheckByOrder = new Map<string, number>();
+const UPSTREAM_CHECK_COOLDOWN_MS = 15_000;
 
 /**
  * GET /api/orders/:id
@@ -58,13 +61,19 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
     let finalStatus = order.status;
     let finalPayment = order.payment;
 
-    // Active Reconciliation: jika status masih PENDING_PAYMENT, cek langsung ke iPaymu API
+    // Active Reconciliation: jika status masih PENDING_PAYMENT, cek ke iPaymu API maksimal setiap 15 detik/order
+    const nowMs = Date.now();
+    const lastCheckMs = lastUpstreamCheckByOrder.get(order.id) ?? 0;
+    const canPollUpstream = nowMs - lastCheckMs >= UPSTREAM_CHECK_COOLDOWN_MS;
     if (
+      canPollUpstream &&
       order.status === "PENDING_PAYMENT" &&
       order.payment?.provider === "IPAYMU" &&
       order.payment?.providerRef &&
       /^\d+$/.test(order.payment.providerRef)
     ) {
+      lastUpstreamCheckByOrder.set(order.id, nowMs);
+      if (lastUpstreamCheckByOrder.size > 2000) lastUpstreamCheckByOrder.clear();
       try {
         const { ipaymuProvider } = await import("@/lib/payments/ipaymu");
         if (ipaymuProvider.isConfigured()) {

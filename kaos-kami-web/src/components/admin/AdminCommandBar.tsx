@@ -239,7 +239,7 @@ export function AdminCommandBar({ role, compact }: { role?: string | null; compa
           onClick={() => setOpen(true)}
           aria-label="Cari menu / no. order (Ctrl+K)"
           aria-haspopup="dialog"
-          className="p-2 rounded-xl border border-border-subtle bg-surface text-text-muted hover:text-text-primary hover:border-brand-accent/50 transition-all flex items-center justify-center cursor-pointer shadow-xs shrink-0"
+          className="p-2 rounded-xl border border-border-subtle bg-surface text-text-muted hover:text-text-primary hover:border-brand-accent/50 transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center justify-center cursor-pointer shadow-xs shrink-0"
         >
           <Search size={15} />
         </button>
@@ -250,7 +250,7 @@ export function AdminCommandBar({ role, compact }: { role?: string | null; compa
           onClick={() => setOpen(true)}
           aria-label="Buka palet perintah (Ctrl+K)"
           aria-haspopup="dialog"
-          className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg border border-border-subtle bg-black/[0.03] dark:bg-white/[0.03] text-text-muted hover:text-text-primary hover:border-brand-accent/50 transition-all text-xs"
+          className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg border border-border-subtle bg-black/[0.03] dark:bg-white/[0.03] text-text-muted hover:text-text-primary hover:border-brand-accent/50 transition-[color,background-color,border-color,opacity,transform,box-shadow] text-xs"
         >
           <Search size={14} className="shrink-0" />
           <span className="flex-1 text-left truncate">Cari menu / no. order…</span>
@@ -293,7 +293,7 @@ export function AdminCommandBar({ role, compact }: { role?: string | null; compa
                   aria-controls="admin-command-list"
                   role="combobox"
                   autoComplete="off"
-                  className="flex-1 py-3 bg-transparent text-sm text-text-primary placeholder:text-text-muted focus:outline-none"
+                  className="flex-1 py-3 bg-transparent text-sm text-text-primary placeholder:text-text-muted focus-visible:outline-none"
                 />
                 {searching ? (
                   <Loader2 size={15} className="animate-spin text-text-muted shrink-0" />

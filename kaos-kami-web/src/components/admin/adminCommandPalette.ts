@@ -19,23 +19,24 @@ export interface PaletteAction {
 
 /** 5 menu utama — cermin LINKS di AdminNav.tsx (satu-satunya isi sidebar). */
 export const ADMIN_MENU_ACTIONS: PaletteAction[] = [
-  { id: "menu-admin", label: "Pesanan & Analitik", hint: "/admin", href: "/admin", keywords: "dashboard pesanan analitik ikhtisar omzet", pillar: "admin" },
-  { id: "menu-production", label: "Workshop Sablon DTF", hint: "/admin/production", href: "/admin/production", keywords: "produksi workshop sablon dtf kanban heat press", pillar: "production" },
-  { id: "menu-deliveries", label: "Hub Pengiriman & Kurir", hint: "/admin/deliveries", href: "/admin/deliveries", keywords: "kurir kirim antar resi ekspedisi makassar", pillar: "delivery" },
-  { id: "menu-chat", label: "Chat & Pesan (Kamito)", hint: "/admin/chat", href: "/admin/chat", keywords: "chat cs kamito pelanggan pesan komplain bug laporan", pillar: "admin" },
-  { id: "menu-settings", label: "Pengaturan Toko & CMS", hint: "/admin/settings", href: "/admin/settings", keywords: "pengaturan setting toko cms konfigurasi", pillar: "admin" },
+  { id: "menu-admin", label: "Ringkasan Toko", hint: "/admin", href: "/admin", keywords: "ringkasan dashboard ikhtisar omzet home", pillar: "admin" },
+  { id: "menu-orders", label: "Pesanan", hint: "/admin/orders", href: "/admin/orders", keywords: "order pesanan daftar invoice pembayaran", pillar: "admin" },
+  { id: "menu-production", label: "Produksi & Sablon", hint: "/admin/production", href: "/admin/production", keywords: "produksi workshop sablon dtf kanban heat press", pillar: "production" },
+  { id: "menu-deliveries", label: "Pengiriman & Kurir", hint: "/admin/deliveries", href: "/admin/deliveries", keywords: "kurir kirim antar resi ekspedisi makassar", pillar: "delivery" },
+  { id: "menu-settings", label: "Pengaturan & Kontrol Fitur", hint: "/admin/settings", href: "/admin/settings", keywords: "pengaturan setting toko kontrol fitur maintenance", pillar: "admin" },
 ];
 
-/** 8 sub-modul — cermin MODULE_CARDS di /admin/settings (akses via hub, bukan sidebar). */
+/** Sub-modul Operasional, Produk & Pelanggan — cermin 4 grup sidebar. */
 export const ADMIN_SUBMODULE_ACTIONS: PaletteAction[] = [
-  { id: "sub-orders", label: "Daftar Semua Pesanan", hint: "/admin/orders", href: "/admin/orders", keywords: "order pesanan daftar semua", pillar: "admin" },
-  { id: "sub-gang-sheet", label: "Gang Sheet DTF 100x58", hint: "/admin/gang-sheet", href: "/admin/gang-sheet", keywords: "gang sheet dtf cetak film layout", pillar: "admin" },
-  { id: "sub-catalog", label: "Katalog & Stok Bahan", hint: "/admin/catalog", href: "/admin/catalog", keywords: "katalog stok bahan kaos hoodie inventaris", pillar: "admin" },
-  { id: "sub-coupons", label: "Kupon & Promo Diskon", hint: "/admin/coupons", href: "/admin/coupons", keywords: "kupon promo diskon voucher pemasaran", pillar: "admin" },
-  { id: "sub-shipping", label: "Tarif & Zona Ongkir", hint: "/admin/shipping", href: "/admin/shipping", keywords: "tarif zona ongkir ekspedisi logistik master 514 kota", pillar: "admin" },
+  { id: "sub-gang-sheet", label: "Gang Sheet Roll 100x58", hint: "/admin/gang-sheet", href: "/admin/gang-sheet", keywords: "gang sheet dtf cetak film layout", pillar: "admin" },
+  { id: "sub-distro-catalog", label: "Produk Toko", hint: "/admin/distro-catalog", href: "/admin/distro-catalog", keywords: "produk toko etalase distro kaos", pillar: "admin" },
+  { id: "sub-inventory", label: "Stok & Harga 3D", hint: "/admin/inventory", href: "/admin/inventory", keywords: "katalog stok harga 3d bahan kaos hoodie inventaris", pillar: "admin" },
+  { id: "sub-designs", label: "Laporan Desain User 3D", hint: "/admin/laporan?tab=designs", href: "/admin/laporan?tab=designs", keywords: "desain user studio 3d custom export excel", pillar: "admin" },
+  { id: "sub-customers", label: "Pelanggan", hint: "/admin/customers", href: "/admin/customers", keywords: "pelanggan customer akun database", pillar: "admin" },
+  { id: "sub-coupons", label: "Kupon Promo", hint: "/admin/coupons", href: "/admin/coupons", keywords: "kupon promo diskon voucher pemasaran", pillar: "admin" },
+  { id: "sub-laporan", label: "Laporan & Ekspor Excel", hint: "/admin/laporan", href: "/admin/laporan", keywords: "laporan finansial omzet defect qc analitik excel xlsx", pillar: "admin" },
   { id: "sub-cms", label: "Konten Website (CMS)", hint: "/admin/cms", href: "/admin/cms", keywords: "cms konten banner lookbook tampilan", pillar: "admin" },
-  { id: "sub-customers", label: "Database Pelanggan", hint: "/admin/customers", href: "/admin/customers", keywords: "pelanggan customer akun database", pillar: "admin" },
-  { id: "sub-laporan", label: "Laporan Finansial & Defect QC", hint: "/admin/laporan", href: "/admin/laporan", keywords: "laporan finansial omzet defect qc analitik", pillar: "admin" },
+  { id: "sub-shipping", label: "Tarif & Zona Ongkir", hint: "/admin/shipping", href: "/admin/shipping", keywords: "tarif zona ongkir ekspedisi logistik master 514 kota", pillar: "admin" },
 ];
 
 /**

@@ -84,11 +84,11 @@ export function ReorderButton({ userId, items }: { userId: string; items: Reorde
   if (state === "done") {
     return (
       <span className="inline-flex items-center gap-2 text-[11px]">
-        <span className="text-emerald-400 font-bold">✔ {detail}</span>
+        <span className="text-emerald-600 dark:text-emerald-400 font-bold">✔ {detail}</span>
         <button
           type="button"
           onClick={openCart}
-          className="px-3 py-1.5 rounded-xl bg-brand-accent text-canvas font-bold hover:brightness-110"
+          className="px-3 py-1.5 rounded-xl bg-brand-accent text-white font-bold hover:brightness-110 cursor-pointer"
         >
           BUKA KERANJANG
         </button>
@@ -101,11 +101,11 @@ export function ReorderButton({ userId, items }: { userId: string; items: Reorde
       <button
         onClick={reorder}
         disabled={state === "busy"}
-        className="px-3.5 py-1.5 rounded-xl bg-surface border border-white/10 hover:border-brand-accent text-white font-bold hover:text-brand-accent transition-all text-[11px] disabled:opacity-60"
+        className="px-3.5 py-1.5 rounded-xl bg-surface border border-border-subtle hover:border-brand-accent text-text-primary font-bold hover:text-brand-accent transition-[color,background-color,border-color,opacity,transform,box-shadow] text-[11px] disabled:opacity-60 cursor-pointer"
       >
         {state === "busy" ? "MENAMBAH…" : "PESAN LAGI"}
       </button>
-      {state === "error" && <span className="text-rose-300 text-[11px]">{detail || "Gagal, coba lagi"}</span>}
+      {state === "error" && <span className="text-rose-600 dark:text-rose-400 text-[11px]">{detail || "Gagal, coba lagi"}</span>}
     </span>
   );
 }

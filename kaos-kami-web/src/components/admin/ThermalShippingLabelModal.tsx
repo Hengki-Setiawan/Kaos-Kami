@@ -253,7 +253,7 @@ export function ThermalShippingLabelModal({ order, onClose }: ThermalShippingLab
               <button
                 type="button"
                 onClick={() => setPrintSize("thermal-80")}
-                className={`px-3 py-1 rounded-lg font-bold transition-all cursor-pointer ${
+                className={`px-3 py-1 rounded-lg font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer ${
                   printSize === "thermal-80" ? "bg-[#FF6B35] text-white shadow-sm" : "text-text-muted hover:text-text-primary"
                 }`}
               >
@@ -262,7 +262,7 @@ export function ThermalShippingLabelModal({ order, onClose }: ThermalShippingLab
               <button
                 type="button"
                 onClick={() => setPrintSize("thermal")}
-                className={`px-3 py-1 rounded-lg font-bold transition-all cursor-pointer ${
+                className={`px-3 py-1 rounded-lg font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer ${
                   printSize === "thermal" ? "bg-[#FF6B35] text-white shadow-sm" : "text-text-muted hover:text-text-primary"
                 }`}
               >
@@ -271,7 +271,7 @@ export function ThermalShippingLabelModal({ order, onClose }: ThermalShippingLab
               <button
                 type="button"
                 onClick={() => setPrintSize("a4")}
-                className={`px-3 py-1 rounded-lg font-bold transition-all cursor-pointer ${
+                className={`px-3 py-1 rounded-lg font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer ${
                   printSize === "a4" ? "bg-[#FF6B35] text-white shadow-sm" : "text-text-muted hover:text-text-primary"
                 }`}
               >
@@ -302,7 +302,7 @@ export function ThermalShippingLabelModal({ order, onClose }: ThermalShippingLab
                 type="button"
                 disabled={bluetoothLoading}
                 onClick={handlePrintBluetooth}
-                className="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs flex items-center gap-1.5 shadow-md transition-all cursor-pointer disabled:opacity-50"
+                className="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs flex items-center gap-1.5 shadow-md transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer disabled:opacity-50"
                 title="Cetak langsung ke printer thermal Bluetooth via ESC/POS"
               >
                 {bluetoothLoading ? <Loader2 size={13} className="animate-spin" /> : <Bluetooth size={13} />}
@@ -312,7 +312,7 @@ export function ThermalShippingLabelModal({ order, onClose }: ThermalShippingLab
               <button
                 type="button"
                 onClick={handlePrint}
-                className="px-3.5 py-1.5 rounded-xl bg-[#FF6B35] text-white font-bold text-xs flex items-center gap-1.5 hover:brightness-110 shadow-md transition-all cursor-pointer"
+                className="px-3.5 py-1.5 rounded-xl bg-[#FF6B35] text-white font-bold text-xs flex items-center gap-1.5 hover:brightness-110 shadow-md transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer"
               >
                 <Printer size={13} />
                 <span>Cetak Browser (Ctrl+P)</span>
@@ -612,7 +612,7 @@ export function ThermalShippingLabelModal({ order, onClose }: ThermalShippingLab
         {/* Modal Footer (Hidden saat Print) */}
         <div className="p-4 bg-surface-elevated border-t border-border-subtle flex flex-col sm:flex-row sm:items-center justify-between gap-3 print:hidden">
           <div className="text-xs text-text-muted flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+            <span className="w-2 h-2 rounded-full bg-emerald-500" />
             <span>Format siap cetak printer thermal stiker 80mm/100×150 atau kertas A4.</span>
           </div>
 
@@ -627,7 +627,7 @@ export function ThermalShippingLabelModal({ order, onClose }: ThermalShippingLab
             <button
               type="button"
               onClick={handlePrint}
-              className="px-5 py-2 rounded-xl bg-[#FF6B35] text-white font-bold text-xs flex items-center gap-1.5 hover:brightness-110 shadow-md transition-all cursor-pointer"
+              className="px-5 py-2 rounded-xl bg-[#FF6B35] text-white font-bold text-xs flex items-center gap-1.5 hover:brightness-110 shadow-md transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer"
             >
               <Printer size={14} />
               <span>Cetak Sekarang</span>

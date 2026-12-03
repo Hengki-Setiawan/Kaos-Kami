@@ -3,6 +3,7 @@ import {
   getApparelSizing,
   getSizeDimensions,
   formatQuickDimensions,
+  getApparelSizeScaleFactors,
   APPAREL_SIZING_DATA,
 } from "./apparelSizing";
 
@@ -60,5 +61,25 @@ describe("Apparel Sizing System (SSOT)", () => {
 
     const unknownDim = getSizeDimensions("tee", "UNKNOWN_SIZE");
     expect(unknownDim).toBeDefined();
+  });
+
+  it("keeps physical decal world size invariant across S-XXL while decreasing relative coverage on larger shirts", () => {
+    const fS = getApparelSizeScaleFactors("tshirt", "S");
+    const fL = getApparelSizeScaleFactors("tshirt", "L");
+    const fXXL = getApparelSizeScaleFactors("tshirt", "XXL");
+
+    expect(fS.scaleX).toBeLessThan(fL.scaleX);
+    expect(fL.scaleX).toBe(1.0);
+    expect(fXXL.scaleX).toBeGreaterThan(fL.scaleX);
+
+    const a4PhysicalScale = 0.24;
+    const renderOnS = a4PhysicalScale / fS.scaleX;
+    const renderOnXXL = a4PhysicalScale / fXXL.scaleX;
+
+    // World size after parent group scaling remains identical (21cm stays 21cm)
+    expect(renderOnS * fS.scaleX).toBeCloseTo(a4PhysicalScale, 6);
+    expect(renderOnXXL * fXXL.scaleX).toBeCloseTo(a4PhysicalScale, 6);
+    // Relative to garment width, print covers less of XXL chest than S chest
+    expect(renderOnXXL).toBeLessThan(renderOnS);
   });
 });

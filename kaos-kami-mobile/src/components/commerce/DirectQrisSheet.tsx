@@ -5,8 +5,8 @@ import QRCode from 'qrcode';
 import { Download, Camera, CheckCircle2, Clock, Sparkles, ShieldCheck, Copy, Check, Loader2, FileText, RefreshCw } from 'lucide-react';
 import { BottomSheet, HapticButton, Badge } from '@/components/ui';
 import { haptic } from '@/lib/bridge/haptics';
-import { saveQrisImageToDevice } from '@/lib/payments/ipaymuMobile';
-import { mobileApiClient } from '@/lib/api/mobileApiClient';
+import { saveQrisImageToDevice, openPaymentBrowser } from '@/lib/payments/ipaymuMobile';
+import { mobileApiClient, API_BASE_URL } from '@/lib/api/mobileApiClient';
 
 export interface DirectQrisSheetProps {
   open: boolean;
@@ -41,14 +41,23 @@ export const DirectQrisSheet: React.FC<DirectQrisSheetProps> = ({
   const [timeLeftSeconds, setTimeLeftSeconds] = useState(300);
   const [toast, setToast] = useState<string | null>(null);
 
-  // Regenerasi state QR setiap sheet dibuka
+  // Regenerasi state QR setiap sheet dibuka / ganti orderId
   useEffect(() => {
     if (!open) {
       setLocalQrDataUrl(null);
       setQrRenderFailed(false);
+      setIsPaid(false);
       setTimeLeftSeconds(300);
     }
-  }, [open]);
+  }, [open, orderId]);
+
+  const openInvoiceExternal = () => {
+    if (!invoiceUrl) return;
+    const fullUrl = invoiceUrl.startsWith('http')
+      ? invoiceUrl
+      : `${API_BASE_URL}${invoiceUrl.startsWith('/') ? '' : '/'}${invoiceUrl}`;
+    void openPaymentBrowser(fullUrl);
+  };
 
   // Render QR lokal dari qrString (lib qrcode) — tanpa pihak ketiga
   useEffect(() => {
@@ -208,13 +217,14 @@ export const DirectQrisSheet: React.FC<DirectQrisSheetProps> = ({
                   Buka invoice lalu tekan <strong>Bayar Ulang</strong> untuk QR baru.
                 </p>
                 {invoiceUrl && (
-                  <a
-                    href={invoiceUrl}
+                  <button
+                    type="button"
+                    onClick={openInvoiceExternal}
                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-zinc-900 text-white font-bold text-[10px]"
                   >
                     <RefreshCw size={10} />
                     <span>Buka Invoice</span>
-                  </a>
+                  </button>
                 )}
               </div>
             ) : localQrDataUrl || qrImage ? (
@@ -325,15 +335,14 @@ export const DirectQrisSheet: React.FC<DirectQrisSheetProps> = ({
             Menunggu verifikasi pembayaran...
           </span>
           {invoiceUrl && (
-            <a
-              href={invoiceUrl}
-              target="_blank"
-              rel="noopener noreferrer"
+            <button
+              type="button"
+              onClick={openInvoiceExternal}
               className="text-[#FF6B35] hover:underline flex items-center gap-1"
             >
               <FileText size={11} />
               <span>Invoice</span>
-            </a>
+            </button>
           )}
         </div>
       </div>

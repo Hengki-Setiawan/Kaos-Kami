@@ -181,7 +181,7 @@ export function hydrateFromServer() {
           const newOnes = serverDesigns.filter((s: any) => !existingIds.has(s.id));
           if (newOnes.length > 0) {
             const merged = [...newOnes, ...store.savedDesigns];
-            (store as any).savedDesigns = merged;
+            useConfiguratorStore.setState({ savedDesigns: merged });
             writeLocalDesigns(merged.map(stripBlobUrls));
           }
           // DB menang atas localStorage saat login: terapkan tema desain

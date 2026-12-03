@@ -42,7 +42,7 @@ export function getCachedSession(): CachedSessionPayload | null {
       }
       return parsed;
     }
-  } catch {}
+  } catch { }
   return null;
 }
 
@@ -70,7 +70,7 @@ export function setCachedSession(sessionData: any): void {
       localStorage.setItem(CACHE_KEY, JSON.stringify(payload));
       localStorage.setItem("kaoskami_user_id", user.id);
     }
-  } catch {}
+  } catch { }
 }
 
 /**
@@ -81,7 +81,7 @@ export function clearCachedSession(): void {
   try {
     localStorage.removeItem(CACHE_KEY);
     localStorage.removeItem("kaoskami_user_id");
-  } catch {}
+  } catch { }
 }
 
 /**
@@ -100,7 +100,7 @@ export function useSession() {
       setIsOnline(true);
       try {
         sessionResult.refetch?.();
-      } catch {}
+      } catch { }
     };
     const handleOffline = () => {
       setIsOnline(false);
@@ -118,8 +118,11 @@ export function useSession() {
     if (sessionResult.data?.user?.id) {
       setCachedSession(sessionResult.data);
       setCachedData(sessionResult.data as CachedSessionPayload);
+    } else if (isOnline && !sessionResult.isPending && sessionResult.data === null && cachedData) {
+      clearCachedSession();
+      setCachedData(null);
     }
-  }, [sessionResult.data]);
+  }, [sessionResult.data, sessionResult.isPending, isOnline, cachedData]);
 
   const activeData = (sessionResult.data as CachedSessionPayload | null) || cachedData;
 

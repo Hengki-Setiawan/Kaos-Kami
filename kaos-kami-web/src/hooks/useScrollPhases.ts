@@ -1,9 +1,8 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import * as THREE from "three";
-// P0 bundle: gsap/ScrollTrigger TIDAK diimpor statis — di-dynamic-import di
-// dalam effect hanya saat story mode aktif (bukan studio / hide-UI).
+// P0 bundle: gsap/ScrollTrigger dan three TIDAK diimpor statis di root `/`
+// agar pengunjung awal tidak mengunduh engine 3D sebelum Canvas siap.
 import { useConfiguratorStore } from "@/store/useConfiguratorStore";
 import { useShallow } from "zustand/shallow";
 
@@ -28,8 +27,8 @@ export const useScrollPhases = () => {
       isHideWebsiteUI: s.isHideWebsiteUI,
     }))
   );
-  const camPosRef = useRef(new THREE.Vector3(0.12, -0.05, 2.22));
-  const lookAtRef = useRef(new THREE.Vector3(0.16, -0.07, 0));
+  const camPosRef = useRef({ x: 0.12, y: -0.05, z: 2.22 });
+  const lookAtRef = useRef({ x: 0.16, y: -0.07, z: 0 });
 
   useEffect(() => {
     // Only run scroll-driven camera choreography when in story mode
@@ -91,10 +90,10 @@ export const useScrollPhases = () => {
             0.32
           );
 
-          // Phase 2 -> Phase 3: Kaos berada di kiri (-0.82), kamera tetap proporsional memberi ruang luas teks A3+ di kanan
+          // Phase 2 -> Phase 3: Kaos di kiri (-0.68), kamera lebih dekat (z=1.86) agar model tampil tegas seimbang dengan kartu CTA
           masterTimeline.to(
             camPosRef.current,
-            { x: -0.06, y: 0.01, z: 2.18, ease },
+            { x: -0.05, y: 0.01, z: 1.86, ease },
             0.68
           );
           masterTimeline.to(

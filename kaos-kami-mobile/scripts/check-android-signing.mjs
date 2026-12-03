@@ -20,10 +20,22 @@ import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const keyProps = join(here, '..', 'android', 'key.properties');
+const keystoreFile = join(here, '..', 'android', 'app', 'kaoskami-release.keystore');
 
 const hasEnv =
   !!process.env.KAOSKAMI_STORE_PASSWORD && !!process.env.KAOSKAMI_KEY_PASSWORD;
 const hasPropsFile = existsSync(keyProps);
+const hasKeystore = existsSync(keystoreFile);
+
+if (!hasKeystore) {
+  console.error(
+    [
+      '[signing-guard] File keystore android/app/kaoskami-release.keystore TIDAK DITEMUKAN.',
+      'Letakkan file keystore rilis di kaos-kami-mobile/android/app/kaoskami-release.keystore terlebih dahulu.',
+    ].join('\n')
+  );
+  process.exit(1);
+}
 
 if (!hasEnv && !hasPropsFile) {
   console.error(

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { and, eq, inArray, isNull, or, sql, type SQLWrapper } from "drizzle-orm";
+import { and, eq, inArray, isNull, ne, or, sql, type SQLWrapper } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { db } from "@/lib/db";
 import { siteUrl } from "@/lib/siteUrl";
@@ -16,6 +16,53 @@ import { isDevOrTest } from "@/lib/envMode";
 // Kebijakan Fonnte owner 20 Sep 2026: HANYA OTP — route ini tak kirim WA.
 import { headers } from "next/headers";
 import { checkRateLimitAsync, getClientIp, rateLimitHeaders } from "@/lib/security/rateLimiter";
+import { resolveFreshRole } from "@/lib/security/authGuard";
+
+const PRODUCTION_ORDER_CHAIN = [
+  "PAYMENT_CONFIRMED",
+  "IN_PRODUCTION_QUEUE",
+  "PRINTING",
+  "QUALITY_CHECK",
+  "READY_TO_SHIP",
+] as const;
+
+async function advanceOrderThroughChain(
+  orderId: string,
+  currentStatus: string,
+  desiredStatus: string,
+  actorRole: Role
+): Promise<string> {
+  let curStatus = currentStatus;
+  const curIdx = PRODUCTION_ORDER_CHAIN.indexOf(curStatus as any);
+  const targetIdx = PRODUCTION_ORDER_CHAIN.indexOf(desiredStatus as any);
+  if (curIdx !== -1 && targetIdx > curIdx) {
+    for (let i = curIdx + 1; i <= targetIdx; i++) {
+      const hop = PRODUCTION_ORDER_CHAIN[i]!;
+      assertTransition(actorRole, curStatus, hop);
+      const race = await db
+        .update(Order)
+        .set({ status: hop })
+        .where(and(eq(Order.id, orderId), eq(Order.status, curStatus)));
+      if ((race.rowsAffected ?? 0) === 0) {
+        throw new Error("CONFLICT");
+      }
+      curStatus = hop;
+    }
+    return curStatus;
+  }
+  assertTransition(actorRole, curStatus, desiredStatus);
+  if (curStatus !== desiredStatus) {
+    const race = await db
+      .update(Order)
+      .set({ status: desiredStatus })
+      .where(and(eq(Order.id, orderId), eq(Order.status, curStatus)));
+    if ((race.rowsAffected ?? 0) === 0) {
+      throw new Error("CONFLICT");
+    }
+    curStatus = desiredStatus;
+  }
+  return curStatus;
+}
 
 // Escape karakter khusus LIKE (% _ \) — tanpa ini input user menjadi wildcard.
 function escapeLike(s: string): string {
@@ -95,12 +142,17 @@ export async function GET(req: NextRequest) {
       const { auth } = await import("@/lib/auth");
       const hdrs = await headers();
       const session = await auth.api.getSession({ headers: hdrs as any });
-      let role = (session?.user as any)?.role;
+      let role = session?.user?.id
+        ? await resolveFreshRole(session.user.id, (session.user as any)?.role)
+        : undefined;
+      let devId: string | undefined;
 
-      // Dev override: di localhost selalu berikan akses SUPER_ADMIN utama
-      if (isDevOrTest()) {
-        role = "SUPER_ADMIN";
-        staffUserId = "dev-admin-id";
+      if (!role && isDevOrTest()) {
+        const devRole = req.cookies.get("kaos_dev_role")?.value;
+        if (devRole && ["ADMIN", "SUPER_ADMIN", "PRODUCTION_STAFF"].includes(devRole)) {
+          role = devRole;
+          devId = req.cookies.get("kaos_dev_user_id")?.value || "dev-admin-id";
+        }
       }
 
       if (!role) {
@@ -109,15 +161,10 @@ export async function GET(req: NextRequest) {
       if (!["ADMIN", "SUPER_ADMIN", "PRODUCTION_STAFF"].includes(role)) {
         return NextResponse.json({ error: "Forbidden: khusus tim workshop" }, { status: 403 });
       }
-      staffUserId = staffUserId || (session?.user as any)?.id || "dev-admin-id";
+      staffUserId = (session?.user as any)?.id || devId || "dev-admin-id";
       isStaff = role === "PRODUCTION_STAFF";
     } catch {
-      if (isDevOrTest()) {
-        staffUserId = "dev-admin-id";
-        isStaff = false;
-      } else {
-        return NextResponse.json({ error: "Unauthorized: silakan login" }, { status: 401 });
-      }
+      return NextResponse.json({ error: "Unauthorized: silakan login" }, { status: 401 });
     }
 
     // ?q= cari nomor order (LIKE case-insensitive, wildcard di-escape).
@@ -135,7 +182,13 @@ export async function GET(req: NextRequest) {
       orderIdFilter = ids;
     }
 
+    const includeDone = sp.get("includeDone") === "1" || Boolean(q);
+    const limitParam = Math.min(500, Math.max(1, Number(sp.get("limit")) || 200));
+    const offsetParam = Math.max(0, Number(sp.get("offset")) || 0);
     const conds: SQLWrapper[] = [];
+    if (!includeDone) {
+      conds.push(ne(ProductionTask.stage, "DONE"));
+    }
     if (isStaff) {
       const staffCond = or(
         isNull(ProductionTask.assignedToUserId),
@@ -146,11 +199,11 @@ export async function GET(req: NextRequest) {
     if (orderIdFilter) conds.push(inArray(ProductionTask.orderId, orderIdFilter));
     const where = conds.length > 0 ? and(...conds) : undefined;
 
-    const tasks = await db.query.ProductionTask.findMany({
+    const rawTasks = await db.query.ProductionTask.findMany({
       where,
       orderBy: (t, { desc, asc }) => [desc(t.priority), asc(t.createdAt)],
-      // Ramping: tanpa full user row + batas 200 (audit: PII penuh + tanpa limit).
-      limit: 200,
+      limit: limitParam + 1,
+      offset: offsetParam,
       with: {
         order: {
           // Allowlist kolom order (courierNotes untuk triase workshop + resi
@@ -176,6 +229,8 @@ export async function GET(req: NextRequest) {
         },
       },
     });
+    const hasMore = rawTasks.length > limitParam;
+    const tasks = hasMore ? rawTasks.slice(0, limitParam) : rawTasks;
 
     // Nama assignee (relasi tak ada di skema → lookup manual, allowlist nama saja).
     const assigneeIds = Array.from(
@@ -196,7 +251,12 @@ export async function GET(req: NextRequest) {
         : null,
     }));
 
-    return NextResponse.json({ success: true, tasks: tasksOut });
+    return NextResponse.json({
+      success: true,
+      tasks: tasksOut,
+      hasMore,
+      nextOffset: hasMore ? offsetParam + tasks.length : null,
+    });
   } catch (error: any) {
     // JANGAN kembalikan data demo — menyesatkan operator. Gagal = 500 jujur.
     console.error("Admin production-tasks GET error:", error?.message);
@@ -219,13 +279,17 @@ export async function PATCH(req: NextRequest) {
       const { auth } = await import("@/lib/auth");
       const hdrs = await headers();
       const session = await auth.api.getSession({ headers: hdrs as any });
-      let role = (session?.user as any)?.role;
+      let role = session?.user?.id
+        ? await resolveFreshRole(session.user.id, (session.user as any)?.role)
+        : undefined;
+      let devId: string | undefined;
 
-      // Dev override: di localhost selalu berikan akses SUPER_ADMIN utama
-      if (isDevOrTest()) {
-        role = "SUPER_ADMIN";
-        actorUserId = "dev-admin-id";
-        isAdmin = true;
+      if (!role && isDevOrTest()) {
+        const devRole = req.cookies.get("kaos_dev_role")?.value;
+        if (devRole && ["ADMIN", "SUPER_ADMIN", "PRODUCTION_STAFF"].includes(devRole)) {
+          role = devRole;
+          devId = req.cookies.get("kaos_dev_user_id")?.value || "dev-admin-id";
+        }
       }
 
       if (!role) {
@@ -234,17 +298,11 @@ export async function PATCH(req: NextRequest) {
       if (!["ADMIN", "SUPER_ADMIN", "PRODUCTION_STAFF"].includes(role)) {
         return NextResponse.json({ error: "Forbidden: insufficient role" }, { status: 403 });
       }
-      actorUserId = actorUserId || (session?.user as any)?.id || "dev-admin-id";
+      actorUserId = (session?.user as any)?.id || devId || "dev-admin-id";
       isAdmin = role === "ADMIN" || role === "SUPER_ADMIN";
-      actorRole = (role as Role) ?? "SUPER_ADMIN";
+      actorRole = role as Role;
     } catch {
-      if (isDevOrTest()) {
-        actorUserId = "dev-admin-id";
-        isAdmin = true;
-        actorRole = "SUPER_ADMIN";
-      } else {
-        return NextResponse.json({ error: "Unauthorized: silakan login" }, { status: 401 });
-      }
+      return NextResponse.json({ error: "Unauthorized: silakan login" }, { status: 401 });
     }
     const body = await req.json();
     const parsed = z.object({
@@ -353,46 +411,55 @@ export async function PATCH(req: NextRequest) {
         finalIds.push(tid);
       }
 
-      for (const tid of finalIds) {
-        const cur = byId.get(tid);
-        if (!cur) continue;
-        const nextNotes = resolveTaskNotes(cur.notes, notes, appendNotes, actorUserId);
-        await db
-          .update(ProductionTask)
-          .set({
-            stage,
-            ...(nextNotes !== undefined ? { notes: nextNotes } : {}),
-            ...(stage === "DONE" ? { completedAt: new Date() } : {}),
-          })
-          .where(eq(ProductionTask.id, tid));
+      const updateStatements = finalIds
+        .map((tid) => {
+          const cur = byId.get(tid);
+          if (!cur) return null;
+          const nextNotes = resolveTaskNotes(cur.notes, notes, appendNotes, actorUserId);
+          return db
+            .update(ProductionTask)
+            .set({
+              stage,
+              ...(nextNotes !== undefined ? { notes: nextNotes } : {}),
+              ...(stage === "DONE" ? { completedAt: new Date() } : {}),
+            })
+            .where(and(eq(ProductionTask.id, tid), eq(ProductionTask.stage, cur.stage)));
+        })
+        .filter((s): s is NonNullable<typeof s> => s !== null);
+      if (updateStatements.length > 0) {
+        await db.batch(updateStatements as [typeof updateStatements[0], ...typeof updateStatements]);
       }
 
-      // Otomatis sinkronkan status order yang terpengaruh (best-effort per
-      // order via mesin transisi + update optimistis; gagal = skip order itu).
+      // Otomatis sinkronkan status order secara bertahap sesuai mesin transisi.
       const syncedOrderIds = Array.from(
         new Set(finalIds.map((id) => byId.get(id)?.orderId).filter((v): v is string => Boolean(v))),
       );
-      if (stage === "PRINTING") {
+      if (stage === "SCREEN_PRINT_SETUP" || stage === "PRINTING" || stage === "PRESSING" || stage === "QUALITY_CHECK") {
+        const desired =
+          stage === "SCREEN_PRINT_SETUP"
+            ? "IN_PRODUCTION_QUEUE"
+            : stage === "QUALITY_CHECK"
+            ? "QUALITY_CHECK"
+            : "PRINTING";
         for (const oId of syncedOrderIds) {
           const ord = batchOrderById.get(oId);
           if (!ord) continue;
+          let reached: string;
           try {
-            assertTransition(actorRole, ord.status, "PRINTING");
+            reached = await advanceOrderThroughChain(oId, ord.status, desired, actorRole);
           } catch {
             continue;
-          }
-          if (ord.status !== "PRINTING") {
-            const race = await db
-              .update(Order)
-              .set({ status: "PRINTING" })
-              .where(and(eq(Order.id, oId), eq(Order.status, ord.status)));
-            if ((race.rowsAffected ?? 0) === 0) continue;
           }
           await db.insert(OrderStatusEvent).values({
             id: nanoid(),
             orderId: oId,
-            status: "PRINTING",
-            note: "Pesanan masuk antrean cetak mesin sablon DTF (batch gang-sheet).",
+            status: reached,
+            note:
+              desired === "IN_PRODUCTION_QUEUE"
+                ? "Pesanan masuk antrean Gang Sheet produksi (batch)."
+                : desired === "PRINTING"
+                ? "Pesanan masuk antrean cetak mesin sablon DTF (batch gang-sheet)."
+                : "Pesanan masuk pemeriksaan kualitas QC (batch).",
             actorUserId,
           });
         }
@@ -407,8 +474,6 @@ export async function PATCH(req: NextRequest) {
           const allCompleted =
             siblingTasks.length > 0 && siblingTasks.every((t) => t.stage === "PACKAGING" || t.stage === "DONE");
           if (!allCompleted) continue;
-          // PICKUP → READY_TO_SHIP. Non-PICKUP TANPA resi → TAHAN di
-          // READY_TO_SHIP + event "menunggu resi" (JANGAN auto-SHIPPED).
           let nextStatus: string;
           let note: string;
           if (ord.deliveryMethod === "PICKUP") {
@@ -419,24 +484,18 @@ export async function PATCH(req: NextRequest) {
             note = "Produksi sablon selesai dan telah di-packing rapi (siap dikirim).";
           } else {
             nextStatus = "READY_TO_SHIP";
-            note = "Produksi selesai dan di-packing; menunggu nomor resi sebelum dikirim (tahan di READY_TO_SHIP).";
+            note = "Produksi selesai dan di-packing (siap kirim dari workshop).";
           }
+          let reached: string;
           try {
-            assertTransition(actorRole, ord.status, nextStatus);
+            reached = await advanceOrderThroughChain(oId, ord.status, nextStatus, actorRole);
           } catch {
             continue;
-          }
-          if (ord.status !== nextStatus) {
-            const race = await db
-              .update(Order)
-              .set({ status: nextStatus })
-              .where(and(eq(Order.id, oId), eq(Order.status, ord.status)));
-            if ((race.rowsAffected ?? 0) === 0) continue;
           }
           await db.insert(OrderStatusEvent).values({
             id: nanoid(),
             orderId: oId,
-            status: nextStatus,
+            status: reached,
             note,
             actorUserId,
           });
@@ -530,34 +589,35 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: "Task berubah di tengah jalan — muat ulang dulu" }, { status: 409 });
     }
 
-    // Sinkronisasi status order + SELALU tulis OrderStatusEvent (semua stage,
-    // berikut actorUserId). Sinkronisasi best-effort via mesin transisi:
-    // bila transisi tak legal, status order dipertahankan + event jujur.
-    if (stage === "PRINTING" || stage === "QUALITY_CHECK") {
+    // Sinkronkan status Order secara bertahap sesuai mesin transisi (tanpa macet di PAYMENT_CONFIRMED).
+    if (stage === "SCREEN_PRINT_SETUP" || stage === "PRINTING" || stage === "PRESSING" || stage === "QUALITY_CHECK") {
+      const desired =
+        stage === "SCREEN_PRINT_SETUP"
+          ? "IN_PRODUCTION_QUEUE"
+          : stage === "QUALITY_CHECK"
+          ? "QUALITY_CHECK"
+          : "PRINTING";
       let synced = false;
       let syncError: string | undefined;
+      let finalStatus = ord.status;
       try {
-        assertTransition(actorRole, ord.status, stage);
-        if (ord.status !== stage) {
-          const race = await db
-            .update(Order)
-            .set({ status: stage })
-            .where(and(eq(Order.id, ord.id), eq(Order.status, ord.status)));
-          if ((race.rowsAffected ?? 0) === 0) {
-            return NextResponse.json({ error: "Status berubah, muat ulang dulu" }, { status: 409 });
-          }
-        }
+        finalStatus = await advanceOrderThroughChain(ord.id, ord.status, desired, actorRole);
         synced = true;
       } catch (e: any) {
+        if (e?.message === "CONFLICT") {
+          return NextResponse.json({ error: "Status berubah, muat ulang dulu" }, { status: 409 });
+        }
         syncError = e?.message;
       }
       await db.insert(OrderStatusEvent).values({
         id: nanoid(),
         orderId: ord.id,
-        status: synced ? stage : ord.status,
+        status: synced ? finalStatus : ord.status,
         note: synced
-          ? stage === "PRINTING"
-            ? "Pesanan sedang dicetak di mesin sablon DTF."
+          ? desired === "IN_PRODUCTION_QUEUE"
+            ? "Pesanan masuk antrean Gang Sheet produksi."
+            : desired === "PRINTING"
+            ? "Pesanan sedang dicetak / di-press sablon DTF."
             : "Pesanan masuk pemeriksaan kualitas (QC)."
           : `Task ${taskId} → ${stage} (status order ${ord.status} tertahan: ${syncError ?? "transisi tidak diizinkan"}).`,
         actorUserId,
@@ -570,8 +630,6 @@ export async function PATCH(req: NextRequest) {
       const allCompleted =
         siblingTasks.length > 0 && siblingTasks.every((t) => t.stage === "PACKAGING" || t.stage === "DONE");
       if (allCompleted) {
-        // PICKUP → READY_TO_SHIP. Non-PICKUP TANPA resi → TAHAN di
-        // READY_TO_SHIP + event "menunggu resi" (JANGAN auto-SHIPPED).
         let nextStatus: string;
         let note: string;
         if (ord.deliveryMethod === "PICKUP") {
@@ -582,27 +640,21 @@ export async function PATCH(req: NextRequest) {
           note = "Produksi sablon selesai dan telah di-packing rapi (siap dikirim).";
         } else {
           nextStatus = "READY_TO_SHIP";
-          note = "Produksi selesai dan di-packing; menunggu nomor resi sebelum dikirim (tahan di READY_TO_SHIP).";
+          note = "Produksi selesai dan di-packing (siap kirim dari workshop).";
         }
         try {
-          assertTransition(actorRole, ord.status, nextStatus);
-          if (ord.status !== nextStatus) {
-            const race = await db
-              .update(Order)
-              .set({ status: nextStatus })
-              .where(and(eq(Order.id, ord.id), eq(Order.status, ord.status)));
-            if ((race.rowsAffected ?? 0) === 0) {
-              return NextResponse.json({ error: "Status berubah, muat ulang dulu" }, { status: 409 });
-            }
-          }
+          const reached = await advanceOrderThroughChain(ord.id, ord.status, nextStatus, actorRole);
           await db.insert(OrderStatusEvent).values({
             id: nanoid(),
             orderId: ord.id,
-            status: nextStatus,
+            status: reached,
             note,
             actorUserId,
           });
         } catch (e: any) {
+          if (e?.message === "CONFLICT") {
+            return NextResponse.json({ error: "Status berubah, muat ulang dulu" }, { status: 409 });
+          }
           await db.insert(OrderStatusEvent).values({
             id: nanoid(),
             orderId: ord.id,

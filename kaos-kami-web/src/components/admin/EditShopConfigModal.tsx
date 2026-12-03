@@ -85,7 +85,7 @@ export function EditShopConfigModal({ initialConfig }: { initialConfig?: Partial
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="px-3 py-1.5 rounded-xl bg-brand-accent/15 border border-brand-accent/30 text-brand-accent hover:bg-brand-accent hover:text-white font-bold text-xs flex items-center gap-1.5 transition-all cursor-pointer shadow-xs"
+        className="px-3 py-1.5 rounded-xl bg-brand-accent/15 border border-brand-accent/30 text-brand-accent hover:bg-brand-accent hover:text-white font-bold text-xs flex items-center gap-1.5 transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer shadow-xs"
       >
         <Edit3 size={13} />
         <span>Edit di Database</span>
@@ -242,7 +242,7 @@ export function EditShopConfigModal({ initialConfig }: { initialConfig?: Partial
                 <button
                   type="submit"
                   disabled={saving || loading}
-                  className="px-5 py-2 rounded-xl bg-brand-accent text-white font-bold text-xs flex items-center gap-1.5 hover:brightness-110 disabled:opacity-50 transition-all cursor-pointer shadow-md"
+                  className="px-5 py-2 rounded-xl bg-brand-accent text-white font-bold text-xs flex items-center gap-1.5 hover:brightness-110 disabled:opacity-50 transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer shadow-md"
                 >
                   {saving ? <RefreshCw size={14} className="animate-spin" /> : <Save size={14} />}
                   <span>{saving ? "Menyimpan ke Turso..." : "Simpan ke Database"}</span>

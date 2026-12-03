@@ -149,10 +149,13 @@ export function createFabricNormalMap(profile: WeaveFoldProfile = "tshirt"): THR
 let activeNormalProfile: WeaveFoldProfile | null = null;
 let activeNormalTex: THREE.CanvasTexture | null = null;
 export function getFabricNormalMapForArchetype(archetype: string): THREE.CanvasTexture {
-  // longsleeve = jersey tipis seperti kaos; shirt = jaket kanvas (cermin
-  // pemetaan apparelToArchetype mobile + switch archetype clothPhysicalMaterial).
+  // longsleeve = jersey tipis seperti kaos; crewneck memakai profil hoodie agar slot normalMap tidak thrashing; shirt = jaket kanvas.
   const profile: WeaveFoldProfile =
-    archetype === "hoodie" ? "hoodie" : archetype === "jacket" || archetype === "shirt" ? "jacket" : "tshirt";
+    archetype === "hoodie" || archetype === "crewneck"
+      ? "hoodie"
+      : archetype === "jacket" || archetype === "shirt"
+        ? "jacket"
+        : "tshirt";
   if (activeNormalTex && activeNormalProfile === profile) return activeNormalTex;
   if (typeof window === "undefined") return createFabricNormalMap(profile);
   if (activeNormalTex && activeNormalProfile !== null && activeNormalProfile !== profile) {

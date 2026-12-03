@@ -1,5 +1,6 @@
 import { betterAuth } from "better-auth";
 import { APIError } from "better-auth/api";
+import { oneTimeToken } from "better-auth/plugins";
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { and, eq } from "drizzle-orm";
 import { db } from "./db";
@@ -66,13 +67,20 @@ export const auth = betterAuth({
   // P1 (13 Sep 2026): dev dapat http://localhost:3000; prod HANYA kanonis +
   // TRUSTED_ORIGINS (koma-separated, mis. staging). workers.dev selalu dibuang.
   trustedOrigins: (() => {
-    const canonical = ["https://kaoskami.biz.id", "https://www.kaoskami.biz.id"];
+    const canonical = [
+      "https://kaoskami.biz.id",
+      "https://www.kaoskami.biz.id",
+      "https://app.kaoskami.local",
+      "capacitor://localhost",
+      "capacitor://app.kaoskami.local",
+      "http://localhost",
+    ];
     const extra = (process.env.TRUSTED_ORIGINS || "")
       .split(",")
       .map((s) => s.trim())
       .filter((s) => s.length > 0 && !s.includes("workers.dev"));
     const origins = [...canonical, ...extra];
-    if (isDevOrTest()) origins.push("http://localhost:3000");
+    if (isDevOrTest()) origins.push("http://localhost:3000", "http://localhost:3001");
     return [...new Set(origins)];
   })(),
   // Rate limit bawaan Better Auth = 100/10 dtk (terlalu longgar untuk login).
@@ -162,6 +170,11 @@ export const auth = betterAuth({
       clientSecret: process.env.GOOGLE_CLIENT_SECRET || "",
     },
   },
+  plugins: [
+    // Dipakai oleh mobile Capacitor OAuth bridge (POST /api/auth/one-time-token/verify)
+    // untuk menukar token sekali-pakai 3 menit menjadi cookie sesi HttpOnly di CookieJar native.
+    oneTimeToken({ storeToken: "hashed", expiresIn: 3 }),
+  ],
   session: {
     expiresIn: 60 * 60 * 24 * 30, // 30 hari
     updateAge: 60 * 60 * 24, // Update setiap 1 hari

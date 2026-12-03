@@ -10,6 +10,7 @@ import { formatStockMarker } from "@/lib/orders/stockMarker";
 import { computePhysicalPrintDimensions } from "@/lib/scaleCalibration";
 import { isPaidOrFulfilledStatus } from "@/lib/payments/webhookState";
 import { withBusyRetry } from "@/lib/dbRetry";
+import { decrementCatalogStock, formatCatalogStockOkMarker, parseCatalogStockMarkers } from "@/lib/catalogStock";
 // Kebijakan Fonnte owner 20 Sep 2026: HANYA OTP — import WA dihapus (oversell via kanban).
 
 export type ConfirmResult = "confirmed" | "already" | "processing" | "not-pending";
@@ -292,12 +293,40 @@ export async function confirmOrderPaid(
     }
   });
 
-  // Marker [STOCK_OK] = bukti varian BENAR-BENAR terpotong → satu-satunya
+  // Potong stok CatalogProduct (disimpan di ShopConfig catstock:<cpId>:<size>)
+  const catDecremented: Array<{ cpId: string; size: string; qty: number }> = [];
+  for (const catEntry of parseCatalogStockMarkers(order.courierNotes)) {
+    try {
+      const ok = await decrementCatalogStock(catEntry.cpId, catEntry.size, catEntry.qty);
+      if (ok) {
+        catDecremented.push(catEntry);
+      } else {
+        oversells.push({
+          variantId: `${catEntry.cpId}_${catEntry.size}`,
+          qty: catEntry.qty,
+          name: `${catEntry.cpId} (${catEntry.size})`,
+        });
+      }
+    } catch (e: any) {
+      console.warn("[confirmOrderPaid] Gagal potong stok katalog:", e?.message);
+      oversells.push({
+        variantId: `${catEntry.cpId}_${catEntry.size}`,
+        qty: catEntry.qty,
+        name: `${catEntry.cpId} (${catEntry.size})`,
+      });
+    }
+  }
+
+  // Marker [STOCK_OK] & [CATSTOCK_OK] = bukti stok BENAR-BENAR terpotong → satu-satunya
   // dasar auto-restore stok saat REFUNDED (admin/orders/[id]/route.ts).
   let nextNotes = order.courierNotes || "";
   if (decremented.length > 0 && !nextNotes.includes("[STOCK_OK")) {
     const marker = formatStockMarker(decremented);
     if (marker) nextNotes = `${nextNotes} ${marker}`.trim();
+  }
+  if (catDecremented.length > 0 && !nextNotes.includes("[CATSTOCK_OK")) {
+    const catOkMarker = formatCatalogStockOkMarker(catDecremented);
+    if (catOkMarker) nextNotes = `${nextNotes} ${catOkMarker}`.trim();
   }
   if (oversells.length > 0 && !nextNotes.includes("[REVIEW:OVERSELL")) {
     nextNotes = `${nextNotes} [REVIEW:OVERSELL ${oversells.map((o) => o.variantId).join(",")}]`.trim();
@@ -323,11 +352,37 @@ export async function confirmOrderPaid(
   }
   if (followUps.length > 0) {
     try {
-      await db.batch(followUps as [any, ...any[]]);
+      await withBusyRetry(() => db.batch(followUps as [any, ...any[]]));
     } catch (e: any) {
-      console.warn("Gagal tulis penanda oversell/stok:", e?.message);
+      console.error("Gagal tulis penanda oversell/stok:", e?.message);
     }
   }
+
+  // Notifikasi GRATIS pasca-lunas (FCM Push + Email Resend/Brevo, tanpa biaya Fonnte).
+  try {
+    const [{ sendUserPushNotification }, { sendOrderStatusEmail }, { siteUrl }] = await Promise.all([
+      import("@/lib/notifications/fcm"),
+      import("@/lib/notifications/email"),
+      import("@/lib/siteUrl"),
+    ]);
+    const title = "Pembayaran Dikonfirmasi";
+    const msg = `Pembayaran pesanan ${order.orderNumber} (Rp ${order.totalIdr.toLocaleString("id-ID")}) lunas dan masuk antrean workshop.`;
+    await Promise.allSettled([
+      sendUserPushNotification({
+        userId: order.userId,
+        title,
+        body: msg,
+        data: { orderId: order.id, status: "PAYMENT_CONFIRMED" },
+      }),
+      sendOrderStatusEmail((order as any).user?.email, {
+        orderNumber: order.orderNumber,
+        recipientName: (order as any).user?.name,
+        heading: title,
+        message: msg,
+        orderUrl: `${siteUrl()}/orders/${order.id}`,
+      }),
+    ]);
+  } catch {}
   // KEBIJAKAN FONNTE (owner 20 Sep 2026): Fonnte HANYA untuk OTP.
   // Alert oversell via WA DINONAKTIFKAN — flag [REVIEW:OVERSELL] di
   // courierNotes + OrderStatusEvent tetap jadi sinyal triase di kanban.

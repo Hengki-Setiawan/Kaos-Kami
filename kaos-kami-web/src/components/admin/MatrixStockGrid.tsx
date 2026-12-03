@@ -51,7 +51,7 @@ interface MatrixStockGridProps {
 export function MatrixStockGrid({ categories, initialVariants }: MatrixStockGridProps) {
   const [selectedCatId, setSelectedCatId] = useState<string>(categories[0]?.id || "");
   const [variants, setVariants] = useState<VariantItem[]>(initialVariants);
-  const [filterMode, setFilterMode] = useState<"all" | "low" | "out">("all");
+  const [filterMode, setFilterMode] = useState<"ready" | "all" | "low" | "out">("ready");
   const [searchQuery, setSearchQuery] = useState("");
   const [statusMessage, setStatusMessage] = useState<{ text: string; type: "success" | "error" } | null>(null);
 
@@ -119,10 +119,11 @@ export function MatrixStockGrid({ categories, initialVariants }: MatrixStockGrid
 
   // Overall KPIs for active category
   const catTotalStock = catVariants.reduce((sum, v) => sum + (v.stockQty || 0), 0);
+  const catReadyCount = catVariants.filter((v) => (v.stockQty || 0) > 0).length;
   const catOutCount = catVariants.filter((v) => (v.stockQty || 0) <= 0).length;
   const catLowCount = catVariants.filter((v) => (v.stockQty || 0) > 0 && (v.stockQty || 0) <= 5).length;
 
-  // Filter color groups by search & low/out filter
+  // Filter color groups by search & ready/low/out filter
   const filteredGroups = colorGroups.filter((group) => {
     // Search query match
     if (searchQuery.trim()) {
@@ -133,6 +134,9 @@ export function MatrixStockGrid({ categories, initialVariants }: MatrixStockGrid
     }
 
     // Filter mode
+    if (filterMode === "ready") {
+      return Array.from(group.sizeMap.values()).some((v) => (v.stockQty || 0) > 0);
+    }
     if (filterMode === "out") {
       return Array.from(group.sizeMap.values()).some((v) => (v.stockQty || 0) <= 0);
     }
@@ -172,10 +176,28 @@ export function MatrixStockGrid({ categories, initialVariants }: MatrixStockGrid
     }
   };
 
-  // 2. Quick Delta (+1 / -1)
+  // 2. Quick Delta (+1 / -1) — pakai jalur atomik `delta` di server agar bebas lost-update race
   const handleDelta = async (variantId: string, delta: number) => {
-    const current = variants.find((v) => v.id === variantId)?.stockQty ?? 0;
-    await handleUpdateStock(variantId, current + delta);
+    setVariants((prev) =>
+      prev.map((v) => (v.id === variantId ? { ...v, stockQty: Math.max(0, v.stockQty + delta) } : v))
+    );
+    try {
+      const res = await fetch("/api/admin/catalog", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ variantId, delta }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Gagal menyimpan stok");
+      if (typeof data.variant?.stockQty === "number") {
+        setVariants((prev) =>
+          prev.map((v) => (v.id === variantId ? { ...v, stockQty: data.variant.stockQty } : v))
+        );
+      }
+      showToast("Stok berhasil diperbarui", "success");
+    } catch (e: any) {
+      showToast(`Gagal: ${e.message}`, "error");
+    }
   };
 
   // 3. Update single price handler (Inline price edit)
@@ -363,8 +385,13 @@ export function MatrixStockGrid({ categories, initialVariants }: MatrixStockGrid
       // Rules Harga
       if (catBatchPriceMode === "FIXED") {
         let finalP = priceInputVal;
-        if (v.size.toUpperCase() === "XXL" || v.size.toUpperCase() === "3XL") {
+        const szUp = v.size.toUpperCase();
+        if (szUp === "XXL") {
           finalP += markupVal;
+        } else if (szUp === "XXXL" || szUp === "3XL") {
+          finalP += markupVal * 2;
+        } else if (szUp === "XXXXL" || szUp === "4XL") {
+          finalP += markupVal * 3;
         }
         updateObj.priceIdr = Math.max(1000, finalP);
       } else if (catBatchPriceMode === "OFFSET") {
@@ -430,7 +457,7 @@ export function MatrixStockGrid({ categories, initialVariants }: MatrixStockGrid
         {/* Global Toast Indicator */}
         {statusMessage && (
           <div
-            className={`px-4 py-2 rounded-xl text-xs font-bold border transition-all animate-fade-in flex items-center gap-2 ${
+            className={`px-4 py-2 rounded-xl text-xs font-bold border transition-[color,background-color,border-color,opacity,transform,box-shadow] animate-fadeIn flex items-center gap-2 ${
               statusMessage.type === "success"
                 ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-400"
                 : "bg-rose-500/15 border-rose-500/30 text-rose-400"
@@ -443,7 +470,7 @@ export function MatrixStockGrid({ categories, initialVariants }: MatrixStockGrid
       </div>
 
       {/* APPAREL SELECTOR PILLS */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
+      <div className="flex flex-wrap items-center gap-2 pb-1">
         {categories.map((cat) => {
           const isActive = cat.id === selectedCatId;
           const count = variants.filter((v) => v.categoryId === cat.id).length;
@@ -465,9 +492,9 @@ export function MatrixStockGrid({ categories, initialVariants }: MatrixStockGrid
             <button
               key={cat.id}
               onClick={() => setSelectedCatId(cat.id)}
-              className={`flex items-center gap-2.5 px-4 py-2.5 rounded-2xl font-bold uppercase tracking-wider text-xs whitespace-nowrap transition-all border shrink-0 ${
+              className={`flex items-center gap-2 px-3 py-2 rounded-xl font-bold uppercase tracking-wider text-xs whitespace-nowrap transition-[color,background-color,border-color,opacity,transform,box-shadow] border ${
                 isActive
-                  ? "bg-brand-accent text-canvas border-brand-accent shadow-[0_4px_16px_rgba(37,99,235,0.35)] scale-[1.02]"
+                  ? "bg-brand-accent text-canvas border-brand-accent shadow-[0_4px_12px_rgba(37,99,235,0.25)]"
                   : "bg-surface border-border-subtle text-text-secondary hover:text-text-primary hover:border-brand-accent/40 hover:bg-surface-elevated"
               }`}
             >
@@ -483,34 +510,6 @@ export function MatrixStockGrid({ categories, initialVariants }: MatrixStockGrid
             </button>
           );
         })}
-      </div>
-
-      {/* ACTIVE CATEGORY KPI CARDS */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-        <div className="p-3.5 rounded-2xl bg-surface border border-border-subtle flex flex-col justify-between">
-          <span className="text-text-muted uppercase text-[10px] font-bold">TOTAL STOK FISIK</span>
-          <span className="font-mono text-2xl font-bold tabular-nums text-text-primary mt-1">
-            {catTotalStock.toLocaleString("id-ID")} <span className="text-xs font-mono font-normal text-text-muted">pcs</span>
-          </span>
-        </div>
-        <div className="p-3.5 rounded-2xl bg-surface border border-border-subtle flex flex-col justify-between">
-          <span className="text-text-muted uppercase text-[10px] font-bold">JUMLAH SKU VARIAN</span>
-          <span className="font-mono text-2xl font-bold tabular-nums text-brand-accent mt-1">
-            {catVariants.length} <span className="text-xs font-mono font-normal text-text-muted">SKU</span>
-          </span>
-        </div>
-        <div className="p-3.5 rounded-2xl bg-surface border border-border-subtle flex flex-col justify-between">
-          <span className="text-text-muted uppercase text-[10px] font-bold">STOK MENIPIS (1-5 PCS)</span>
-          <span className={`font-mono text-2xl font-bold tabular-nums mt-1 ${catLowCount > 0 ? "text-amber-400" : "text-text-muted"}`}>
-            {catLowCount} <span className="text-xs font-mono font-normal text-text-muted">varian</span>
-          </span>
-        </div>
-        <div className="p-3.5 rounded-2xl bg-surface border border-border-subtle flex flex-col justify-between">
-          <span className="text-text-muted uppercase text-[10px] font-bold">STOK HABIS (0 PCS)</span>
-          <span className={`font-mono text-2xl font-bold tabular-nums mt-1 ${catOutCount > 0 ? "text-rose-400" : "text-emerald-400"}`}>
-            {catOutCount} <span className="text-xs font-mono font-normal text-text-muted">varian</span>
-          </span>
-        </div>
       </div>
 
       {/* CONTROLS: SEARCH, FILTER & BATCH ACTION BUTTON */}
@@ -531,8 +530,16 @@ export function MatrixStockGrid({ categories, initialVariants }: MatrixStockGrid
           {/* Filter Buttons */}
           <div className="flex items-center gap-1.5 p-1 bg-surface border border-border-subtle rounded-xl text-[11px] overflow-x-auto max-w-full">
             <button
+              onClick={() => setFilterMode("ready")}
+              className={`px-3 py-1.5 rounded-lg font-bold uppercase transition-[color,background-color,border-color,opacity,transform,box-shadow] whitespace-nowrap ${
+                filterMode === "ready" ? "bg-emerald-500/20 text-emerald-500 border border-emerald-500/30" : "text-text-muted hover:text-emerald-400"
+              }`}
+            >
+              Ready ({catReadyCount})
+            </button>
+            <button
               onClick={() => setFilterMode("all")}
-              className={`px-3 py-1.5 rounded-lg font-bold uppercase transition-all whitespace-nowrap ${
+              className={`px-3 py-1.5 rounded-lg font-bold uppercase transition-[color,background-color,border-color,opacity,transform,box-shadow] whitespace-nowrap ${
                 filterMode === "all" ? "bg-surface-elevated text-text-primary shadow-sm" : "text-text-muted hover:text-text-primary"
               }`}
             >
@@ -540,7 +547,7 @@ export function MatrixStockGrid({ categories, initialVariants }: MatrixStockGrid
             </button>
             <button
               onClick={() => setFilterMode("low")}
-              className={`px-3 py-1.5 rounded-lg font-bold uppercase transition-all flex items-center gap-1 whitespace-nowrap ${
+              className={`px-3 py-1.5 rounded-lg font-bold uppercase transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center gap-1 whitespace-nowrap ${
                 filterMode === "low" ? "bg-amber-500/20 text-amber-300 border border-amber-500/30" : "text-text-muted hover:text-amber-400"
               }`}
             >
@@ -548,7 +555,7 @@ export function MatrixStockGrid({ categories, initialVariants }: MatrixStockGrid
             </button>
             <button
               onClick={() => setFilterMode("out")}
-              className={`px-3 py-1.5 rounded-lg font-bold uppercase transition-all flex items-center gap-1 whitespace-nowrap ${
+              className={`px-3 py-1.5 rounded-lg font-bold uppercase transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center gap-1 whitespace-nowrap ${
                 filterMode === "out" ? "bg-rose-500/20 text-rose-300 border border-rose-500/30" : "text-text-muted hover:text-rose-400"
               }`}
             >
@@ -567,7 +574,7 @@ export function MatrixStockGrid({ categories, initialVariants }: MatrixStockGrid
               setCatBatchStockMode("NONE");
               setIsCategoryBatchOpen(true);
             }}
-            className="flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-brand-accent text-canvas font-bold text-xs transition-all shadow-md hover:opacity-90 w-full sm:w-auto"
+            className="flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-brand-accent text-canvas font-bold text-xs transition-[color,background-color,border-color,opacity,transform,box-shadow] shadow-md hover:opacity-90 w-full sm:w-auto"
           >
             <Zap className="w-3.5 h-3.5" />
             <span>⚡ Aksi Massal Cerdas (Kategori)</span>
@@ -582,7 +589,7 @@ export function MatrixStockGrid({ categories, initialVariants }: MatrixStockGrid
           <button
             type="button"
             onClick={() => setMobileViewMode("card")}
-            className={`px-2.5 py-1 rounded-md font-bold text-[10px] uppercase transition-all ${
+            className={`px-2.5 py-1 rounded-md font-bold text-[10px] uppercase transition-[color,background-color,border-color,opacity,transform,box-shadow] ${
               mobileViewMode === "card"
                 ? "bg-brand-accent text-canvas shadow-xs"
                 : "text-text-muted hover:text-text-primary"
@@ -593,7 +600,7 @@ export function MatrixStockGrid({ categories, initialVariants }: MatrixStockGrid
           <button
             type="button"
             onClick={() => setMobileViewMode("table")}
-            className={`px-2.5 py-1 rounded-md font-bold text-[10px] uppercase transition-all ${
+            className={`px-2.5 py-1 rounded-md font-bold text-[10px] uppercase transition-[color,background-color,border-color,opacity,transform,box-shadow] ${
               mobileViewMode === "table"
                 ? "bg-brand-accent text-canvas shadow-xs"
                 : "text-text-muted hover:text-text-primary"
@@ -618,7 +625,7 @@ export function MatrixStockGrid({ categories, initialVariants }: MatrixStockGrid
             return (
               <div
                 key={rowKey}
-                className="rounded-2xl border border-border-subtle bg-surface overflow-hidden shadow-xs transition-all"
+                className="rounded-2xl border border-border-subtle bg-surface overflow-hidden shadow-xs transition-[color,background-color,border-color,opacity,transform,box-shadow]"
               >
                 {/* Header Kartu Warna */}
                 <button
@@ -797,11 +804,11 @@ export function MatrixStockGrid({ categories, initialVariants }: MatrixStockGrid
         <table className="w-full text-left border-collapse text-xs">
           <thead>
             <tr className="bg-surface-elevated/70 border-b border-border-subtle text-text-muted uppercase text-[10px] font-bold tracking-wider">
-              <th className="p-3.5 pl-4 min-w-[200px]">WARNA & KODE</th>
+              <th className="p-2.5 pl-3 min-w-[145px]">WARNA & KODE</th>
               {activeSizes.map((sz) => (
-                <th key={sz} className="p-3.5 text-center min-w-[150px]">
-                  <div className="flex items-center justify-center gap-1.5">
-                    <span>UKURAN {sz}</span>
+                <th key={sz} className="p-2.5 text-center min-w-[105px]">
+                  <div className="flex items-center justify-center gap-1">
+                    <span>{sz}</span>
                     <button
                       onClick={() => setColumnBatchModal({ size: sz })}
                       className="p-1 rounded hover:bg-surface text-brand-accent hover:text-brand-accent/80 transition-colors"
@@ -812,7 +819,7 @@ export function MatrixStockGrid({ categories, initialVariants }: MatrixStockGrid
                   </div>
                 </th>
               ))}
-              <th className="p-3.5 pr-4 text-center min-w-[220px]">AKSI CEPAT WARNA (BATCH)</th>
+              <th className="p-2.5 pr-3 text-center min-w-[145px]">AKSI CEPAT</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border-subtle/60">
@@ -861,7 +868,7 @@ export function MatrixStockGrid({ categories, initialVariants }: MatrixStockGrid
                     return (
                       <td key={sz} className="p-2.5 text-center">
                         <div
-                          className={`p-2 rounded-xl border transition-all flex flex-col items-center gap-1.5 ${
+                          className={`p-2 rounded-xl border transition-[color,background-color,border-color,opacity,transform,box-shadow] flex flex-col items-center gap-1.5 ${
                             isOut
                               ? "bg-rose-500/5 border-rose-500/25"
                               : isLow
@@ -886,7 +893,7 @@ export function MatrixStockGrid({ categories, initialVariants }: MatrixStockGrid
                                     if (e.key === "Enter") handleSavePrice(variant.id);
                                     if (e.key === "Escape") setEditingPriceVariantId(null);
                                   }}
-                                  className="w-14 text-center font-mono font-bold text-[10px] text-text-primary bg-transparent focus:outline-none"
+                                  className="w-14 text-center font-mono font-bold text-[10px] text-text-primary bg-transparent focus-visible:outline-none focus:ring-1 focus:ring-brand-accent/40 rounded"
                                 />
                                 <button
                                   onClick={() => handleSavePrice(variant.id)}
@@ -990,7 +997,7 @@ export function MatrixStockGrid({ categories, initialVariants }: MatrixStockGrid
                         <button
                           onClick={() => handleBatchRow(group, rowKey, "stock")}
                           disabled={!rowInputs.stock}
-                          className="flex-1 py-1 px-2 rounded-lg bg-brand-accent/15 border border-brand-accent/40 text-brand-accent hover:bg-brand-accent hover:text-canvas font-bold text-[10px] uppercase transition-all disabled:opacity-30 disabled:cursor-not-allowed whitespace-nowrap"
+                          className="flex-1 py-1 px-2 rounded-lg bg-brand-accent/15 border border-brand-accent/40 text-brand-accent hover:bg-brand-accent hover:text-canvas font-bold text-[10px] uppercase transition-[color,background-color,border-color,opacity,transform,box-shadow] disabled:opacity-30 disabled:cursor-not-allowed whitespace-nowrap"
                         >
                           Set Stok
                         </button>
@@ -1013,7 +1020,7 @@ export function MatrixStockGrid({ categories, initialVariants }: MatrixStockGrid
                         <button
                           onClick={() => handleBatchRow(group, rowKey, "price")}
                           disabled={!rowInputs.price}
-                          className="flex-1 py-1 px-2 rounded-lg bg-surface-elevated border border-border-subtle text-text-primary hover:border-brand-accent font-bold text-[10px] uppercase transition-all disabled:opacity-30 disabled:cursor-not-allowed whitespace-nowrap"
+                          className="flex-1 py-1 px-2 rounded-lg bg-surface-elevated border border-border-subtle text-text-primary hover:border-brand-accent font-bold text-[10px] uppercase transition-[color,background-color,border-color,opacity,transform,box-shadow] disabled:opacity-30 disabled:cursor-not-allowed whitespace-nowrap"
                         >
                           Set Harga
                         </button>
@@ -1036,7 +1043,7 @@ export function MatrixStockGrid({ categories, initialVariants }: MatrixStockGrid
 
       {/* MODAL BATCH KOLOM (PER UKURAN) */}
       {columnBatchModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-canvas/80 backdrop-blur-sm animate-fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-canvas/80 backdrop-blur-sm animate-fadeIn">
           <div className="w-full max-w-sm bg-surface border border-border-subtle rounded-3xl p-6 shadow-2xl space-y-4">
             <div className="flex items-center justify-between pb-2 border-b border-border-subtle">
               <div className="flex items-center gap-2">
@@ -1093,7 +1100,7 @@ export function MatrixStockGrid({ categories, initialVariants }: MatrixStockGrid
               <button
                 type="button"
                 onClick={handleApplyColumnBatch}
-                className="px-4 py-1.5 rounded-xl bg-brand-accent text-canvas font-bold text-xs uppercase tracking-wider hover:opacity-90 transition-all shadow-md"
+                className="px-4 py-1.5 rounded-xl bg-brand-accent text-canvas font-bold text-xs uppercase tracking-wider hover:opacity-90 transition-[color,background-color,border-color,opacity,transform,box-shadow] shadow-md"
               >
                 Terapkan
               </button>
@@ -1104,7 +1111,7 @@ export function MatrixStockGrid({ categories, initialVariants }: MatrixStockGrid
 
       {/* SMART CATEGORIZED BULK RULE EDITOR MODAL */}
       {isCategoryBatchOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-canvas/80 backdrop-blur-sm animate-fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-canvas/80 backdrop-blur-sm animate-fadeIn">
           <div className="w-full max-w-xl bg-surface border border-border-subtle rounded-3xl p-6 shadow-2xl space-y-5 max-h-[90vh] overflow-y-auto">
             {/* Modal Header */}
             <div className="flex items-center justify-between pb-3 border-b border-border-subtle">
@@ -1151,7 +1158,7 @@ export function MatrixStockGrid({ categories, initialVariants }: MatrixStockGrid
                   <button
                     type="button"
                     onClick={() => setCatBatchTargetSizes([])}
-                    className={`px-2.5 py-1 rounded-lg font-bold text-xs border transition-all ${
+                    className={`px-2.5 py-1 rounded-lg font-bold text-xs border transition-[color,background-color,border-color,opacity,transform,box-shadow] ${
                       catBatchTargetSizes.length === 0
                         ? "bg-brand-accent text-canvas border-brand-accent"
                         : "bg-surface border-border-subtle text-text-muted hover:text-text-primary"
@@ -1172,7 +1179,7 @@ export function MatrixStockGrid({ categories, initialVariants }: MatrixStockGrid
                             setCatBatchTargetSizes([...catBatchTargetSizes, sz.toUpperCase()]);
                           }
                         }}
-                        className={`px-2.5 py-1 rounded-lg font-mono font-bold text-xs border transition-all ${
+                        className={`px-2.5 py-1 rounded-lg font-mono font-bold text-xs border transition-[color,background-color,border-color,opacity,transform,box-shadow] ${
                           isSelected
                             ? "bg-brand-accent text-canvas border-brand-accent"
                             : "bg-surface border-border-subtle text-text-muted hover:text-text-primary"
@@ -1192,7 +1199,7 @@ export function MatrixStockGrid({ categories, initialVariants }: MatrixStockGrid
                   <button
                     type="button"
                     onClick={() => setCatBatchTargetColors([])}
-                    className={`px-2.5 py-1 rounded-lg font-bold text-xs border transition-all ${
+                    className={`px-2.5 py-1 rounded-lg font-bold text-xs border transition-[color,background-color,border-color,opacity,transform,box-shadow] ${
                       catBatchTargetColors.length === 0
                         ? "bg-brand-accent text-canvas border-brand-accent"
                         : "bg-surface border-border-subtle text-text-muted hover:text-text-primary"
@@ -1213,7 +1220,7 @@ export function MatrixStockGrid({ categories, initialVariants }: MatrixStockGrid
                             setCatBatchTargetColors([...catBatchTargetColors, cName]);
                           }
                         }}
-                        className={`px-2.5 py-1 rounded-lg text-xs border transition-all ${
+                        className={`px-2.5 py-1 rounded-lg text-xs border transition-[color,background-color,border-color,opacity,transform,box-shadow] ${
                           isSelected
                             ? "bg-brand-accent text-canvas border-brand-accent font-bold"
                             : "bg-surface border-border-subtle text-text-muted hover:text-text-primary"
@@ -1239,7 +1246,7 @@ export function MatrixStockGrid({ categories, initialVariants }: MatrixStockGrid
                       type="button"
                       key={cond.id}
                       onClick={() => setCatBatchCondition(cond.id as any)}
-                      className={`px-2.5 py-1 rounded-lg text-xs border transition-all ${
+                      className={`px-2.5 py-1 rounded-lg text-xs border transition-[color,background-color,border-color,opacity,transform,box-shadow] ${
                         catBatchCondition === cond.id
                           ? "bg-surface-elevated text-text-primary font-bold border-brand-accent"
                           : "bg-surface border-border-subtle text-text-muted hover:text-text-primary"
@@ -1386,7 +1393,7 @@ export function MatrixStockGrid({ categories, initialVariants }: MatrixStockGrid
                 type="button"
                 onClick={handleApplySmartBatch}
                 disabled={matchedBatchVariants.length === 0}
-                className="px-5 py-2 rounded-xl bg-brand-accent text-canvas font-bold text-xs uppercase tracking-wider hover:opacity-90 transition-all shadow-md disabled:opacity-40"
+                className="px-5 py-2 rounded-xl bg-brand-accent text-canvas font-bold text-xs uppercase tracking-wider hover:opacity-90 transition-[color,background-color,border-color,opacity,transform,box-shadow] shadow-md disabled:opacity-40"
               >
                 Terapkan ke {matchedBatchVariants.length} Varian
               </button>

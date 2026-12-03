@@ -4,19 +4,16 @@ import { eq } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { db } from "@/lib/db";
 import { ApparelCategory, SablonMethod, MaterialFinish, ColorOption } from "@/lib/drizzle-schema";
-import { headers } from "next/headers";
+import { getAuthenticatedUser } from "@/lib/security/authGuard";
 import { checkRateLimitAsync, getClientIp, rateLimitHeaders } from "@/lib/security/rateLimiter";
 
 async function assertAdminSession() {
-  const { auth } = await import("@/lib/auth");
-  const hdrs = await headers();
-  const session = await auth.api.getSession({ headers: hdrs as any });
-  const role = (session?.user as any)?.role;
-  if (!session?.user) throw new Error("Unauthorized");
-  if (!["ADMIN", "SUPER_ADMIN"].includes(role)) {
+  const user = await getAuthenticatedUser();
+  if (!user) throw new Error("Unauthorized");
+  if (!["ADMIN", "SUPER_ADMIN"].includes(user.role)) {
     throw new Error("Forbidden: khusus admin");
   }
-  return session.user;
+  return user;
 }
 
 const CreateMasterDataSchema = z.discriminatedUnion("type", [
@@ -206,7 +203,9 @@ export async function PATCH(req: NextRequest) {
           set.tagline = "Mockup 3D — pemesanan SEGERA hadir";
         } else if (data.statusType === "ACTIVE") {
           set.isActive = true;
-          set.name = (data.name || "").replace(/\s*\((SEGERA Hadir|Mockup Saja)\)/gi, "").trim();
+          if (data.name !== undefined && data.name.trim()) {
+            set.name = data.name.replace(/\s*\((SEGERA Hadir|Mockup Saja)\)/gi, "").trim();
+          }
         } else if (data.statusType === "INACTIVE") {
           set.isActive = false;
         }

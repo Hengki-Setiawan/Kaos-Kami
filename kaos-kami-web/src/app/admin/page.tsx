@@ -2,328 +2,253 @@ import React from "react";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { and, count, desc, or, eq, inArray, gte, lt, like, sql, type SQLWrapper } from "drizzle-orm";
+import { count, desc, inArray, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { auth } from "@/lib/auth";
-import { Order, OrderItem, User, Address } from "@/lib/drizzle-schema";
-import { Package, Search, Download, ShoppingBag, Layers, RefreshCw, X } from "lucide-react";
-import { AdminOrdersManager, type OrderChannel } from "@/components/admin/AdminOrdersManager";
+import { Design, Order, ProductionTask, ProductVariant, User } from "@/lib/drizzle-schema";
+import {
+  AlertTriangle,
+  ArrowRight,
+  Layers,
+  Palette,
+  Printer,
+  ShoppingBag,
+  Sparkles,
+  Tag,
+  TrendingUp,
+  Users,
+} from "lucide-react";
 
 export const revalidate = 0;
 export const dynamic = "force-dynamic";
 
-const PER_PAGE = 25;
+const ORDER_STATUS_LABEL: Record<string, string> = {
+  PENDING_PAYMENT: "Menunggu Bayar",
+  DESIGN_REVIEW: "Perlu Review",
+  PAYMENT_CONFIRMED: "Lunas",
+  IN_PRODUCTION: "Produksi",
+  READY_TO_SHIP: "Siap Kirim",
+  SHIPPED: "Di Jalan",
+  COMPLETED: "Selesai",
+  CANCELLED: "Dibatalkan",
+  REFUNDED: "Refund",
+};
 
-// Escape karakter khusus LIKE (% _ \) — tanpa ini input pencarian menjadi wildcard.
-function escapeLike(s: string): string {
-  return s.replace(/[\\%_]/g, (c) => `\\${c}`);
-}
-
-// LIKE case-insensitive + ESCAPE eksplisit.
-function ciLike(column: SQLWrapper, raw: string) {
-  return sql`lower(${column}) like lower(${"%" + escapeLike(raw) + "%"}) escape '\\'`;
-}
-
-const STATUSES = [
-  "DESIGN_REVIEW",
-  "PENDING_PAYMENT",
-  "PAYMENT_CONFIRMED",
-  "IN_PRODUCTION_QUEUE",
-  "PRINTING",
-  "QUALITY_CHECK",
-  "READY_TO_SHIP",
-  "SHIPPED",
-  "DELIVERED",
-  "COMPLETED",
-  "CANCELLED",
-  "REFUNDED",
-  "REJECTED",
-] as const;
-
-export default async function AdminDashboardPage({
-  searchParams,
-}: {
-  searchParams: Promise<{
-    page?: string;
-    q?: string;
-    status?: string;
-    channel?: string;
-    filter?: string;
-    overdue?: string;
-  }>;
-}) {
-  // Guard role: PRODUCTION_STAFF -> /admin/production, COURIER -> /admin/deliveries
+export default async function AdminHomeOverviewPage() {
   try {
     const session = await auth.api.getSession({ headers: (await headers()) as any });
     const userRole = ((session?.user as any)?.role || "ADMIN").toUpperCase();
-    if (userRole === "PRODUCTION_STAFF") {
-      redirect("/admin/production");
-    }
-    if (userRole === "COURIER") {
-      redirect("/admin/deliveries");
-    }
+    if (userRole === "PRODUCTION_STAFF") redirect("/admin/production");
+    if (userRole === "COURIER") redirect("/admin/deliveries");
   } catch (err: any) {
     if (err?.digest?.startsWith?.("NEXT_REDIRECT") || err?.message === "NEXT_REDIRECT") throw err;
   }
 
-  const sp = await searchParams;
-  const page = Math.max(1, Number(sp.page) || 1);
-  const q = (sp.q || "").trim().slice(0, 40);
-  const status = (sp.status || "").trim();
-  const rawChannel = (sp.channel || "all").toLowerCase();
-  const channel: OrderChannel =
-    rawChannel === "studio" || rawChannel === "ecommerce" ? rawChannel : "all";
-  const filter = (sp.filter || "").trim();
-  const overdue = (sp.overdue || "").trim();
-
-  const conds: any[] = [];
-
-  // Filter Jalur (Studio vs E-Commerce)
-  if (channel === "studio") {
-    conds.push(
-      sql`"Order"."id" IN (SELECT oi."orderId" FROM "OrderItem" oi WHERE oi."designId" IS NOT NULL)`
-    );
-  } else if (channel === "ecommerce") {
-    conds.push(
-      sql`"Order"."id" NOT IN (SELECT oi."orderId" FROM "OrderItem" oi WHERE oi."designId" IS NOT NULL)`
-    );
-  }
-
-  // Filter Pencarian Teks
-  if (q) {
-    const [matchingUsers, matchingAddresses] = await Promise.all([
-      db
-        .select({ id: User.id })
-        .from(User)
-        .where(
-          or(
-            ciLike(User.name, q),
-            ciLike(User.phoneNumber, q),
-            ciLike(User.email, q)
-          )
-        )
-        .limit(50),
-      db
-        .select({ id: Address.id })
-        .from(Address)
-        .where(
-          or(
-            ciLike(Address.recipientName, q),
-            ciLike(Address.phoneNumber, q),
-            ciLike(Address.fullAddress, q)
-          )
-        )
-        .limit(50),
-    ]);
-
-    const userIds = matchingUsers.map((u) => u.id);
-    const addressIds = matchingAddresses.map((a) => a.id);
-
-    const orClauses: any[] = [
-      ciLike(Order.orderNumber, q),
-      ciLike(Order.trackingNumber, q),
-    ];
-    if (userIds.length > 0) orClauses.push(inArray(Order.userId, userIds));
-    if (addressIds.length > 0) orClauses.push(inArray(Order.shippingAddressId, addressIds));
-
-    conds.push(or(...orClauses));
-  }
-
-  if (status && (STATUSES as readonly string[]).includes(status)) {
-    conds.push(eq(Order.status, status as any));
-  }
-  if (filter === "recent") {
-    conds.push(gte(Order.createdAt, new Date(Date.now() - 3600 * 1000)));
-  }
-  if (filter === "express") {
-    conds.push(like(Order.courierNotes, "%EXPRESS%"));
-  }
-  if (overdue === "true") {
-    conds.push(lt(Order.createdAt, new Date(Date.now() - 24 * 3600 * 1000)));
-  }
-
-  const where = conds.length > 0 ? and(...conds) : undefined;
-
-  // Query Data & Perhitungan Jumlah
   const [
-    [{ n = 0 } = { n: 0 }],
-    studioCountRow,
-    ecommerceCountRow,
+    orderAggRows,
+    productionAggRows,
+    designAggRows,
+    userAggRows,
+    recentOrders,
+    lowStockVariants,
   ] = await Promise.all([
-    db.select({ n: count() }).from(Order).where(where as any),
+    db
+      .select({
+        totalOrders: count(),
+        paidRevenue: sql<number>`COALESCE(SUM(CASE WHEN ${Order.status} NOT IN ('PENDING_PAYMENT','CANCELLED','REFUNDED','REJECTED') THEN ${Order.totalIdr} ELSE 0 END), 0)`,
+        pendingPayment: sql<number>`COALESCE(SUM(CASE WHEN ${Order.status} = 'PENDING_PAYMENT' THEN 1 ELSE 0 END), 0)`,
+        needsReview: sql<number>`COALESCE(SUM(CASE WHEN ${Order.status} = 'DESIGN_REVIEW' THEN 1 ELSE 0 END), 0)`,
+      })
+      .from(Order),
     db
       .select({ n: count() })
-      .from(Order)
-      .where(
-        sql`"Order"."id" IN (SELECT oi."orderId" FROM "OrderItem" oi WHERE oi."designId" IS NOT NULL)`
-      ),
-    db
-      .select({ n: count() })
-      .from(Order)
-      .where(
-        sql`"Order"."id" NOT IN (SELECT oi."orderId" FROM "OrderItem" oi WHERE oi."designId" IS NOT NULL)`
-      ),
+      .from(ProductionTask)
+      .where(inArray(ProductionTask.stage, ["DESIGN_PREP", "SCREEN_PRINT_SETUP", "PRINTING", "PRESSING", "QUALITY_CHECK"])),
+    db.select({ n: count() }).from(Design),
+    db.select({ n: count() }).from(User),
+    db.query.Order.findMany({
+      orderBy: (t, { desc: d }) => d(t.createdAt),
+      limit: 6,
+      columns: {
+        id: true,
+        orderNumber: true,
+        status: true,
+        totalIdr: true,
+        createdAt: true,
+      },
+      with: {
+        user: { columns: { name: true } },
+        shippingAddress: { columns: { recipientName: true } },
+      },
+    }),
+    db.query.ProductVariant.findMany({
+      where: (t, { lte, and, eq }) => and(lte(t.stockQty, 5), eq(t.isActive, true)),
+      limit: 5,
+      with: { category: { columns: { name: true } } },
+    }),
   ]);
 
-  const totalCount = Number(n);
-  const studioCount = Number(studioCountRow[0]?.n || 0);
-  const ecommerceCount = Number(ecommerceCountRow[0]?.n || 0);
-
-  const totalPages = Math.max(1, Math.ceil(totalCount / PER_PAGE));
-  const safePage = Math.min(page, totalPages);
-
-  const orders = await db.query.Order.findMany({
-    where: where as any,
-    orderBy: (t, { desc: d }) => d(t.createdAt),
-    limit: PER_PAGE,
-    offset: (safePage - 1) * PER_PAGE,
-    with: {
-      items: {
-        with: {
-          design: true,
-        },
-      },
-      // Jangan pernah kirim seluruh baris User ke client component:
-      // passwordHash/account metadata tidak dibutuhkan layar admin.
-      user: {
-        columns: {
-          id: true,
-          name: true,
-          phoneNumber: true,
-          role: true,
-          phoneVerified: true,
-        },
-      },
-      shippingAddress: true,
-      payment: true,
-    },
-  });
-
-  const pageLink = (p: number) => {
-    const s = new URLSearchParams();
-    if (channel && channel !== "all") s.set("channel", channel);
-    if (q) s.set("q", q);
-    if (status) s.set("status", status);
-    if (filter) s.set("filter", filter);
-    if (overdue) s.set("overdue", overdue);
-    s.set("page", String(p));
-    return `/admin?${s.toString()}`;
-  };
+  const orderAgg = orderAggRows[0] ?? { totalOrders: 0, paidRevenue: 0, pendingPayment: 0, needsReview: 0 };
+  const activePrintCount = Number(productionAggRows[0]?.n || 0);
+  const totalDesigns = Number(designAggRows[0]?.n || 0);
+  const totalUsers = Number(userAggRows[0]?.n || 0);
 
   return (
-    <div className="p-3 sm:p-5 lg:p-6 space-y-5 max-w-7xl mx-auto font-sans text-xs">
-      {/* Header Halaman */}
-      <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-4 pb-4 border-b border-border-subtle">
+    <div className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-7xl mx-auto font-sans text-xs">
+      {/* Header Tenang */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-border-subtle">
         <div>
-          <div className="flex items-center gap-2 text-brand-accent text-xs font-bold uppercase tracking-wider mb-1">
-            <ShoppingBag size={15} />
-            <span>Pusat Manajemen Pesanan Masuk</span>
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-text-primary uppercase">
-            Pusat Pesanan Toko
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-text-primary">
+            Ringkasan Toko
           </h1>
-          <p className="text-text-muted text-xs mt-1">
-            Kelola pesanan kustom sablon 3D Studio & pesanan produk jadi katalog e-commerce Kota Makassar secara terpadu.
+          <p className="text-text-muted text-xs mt-0.5">
+            Pantau penjualan, antrean sablon, stok kaos, dan desain pengguna dalam satu layar.
           </p>
         </div>
-
         <div className="flex items-center gap-2">
-          <a
-            href={`/api/admin/orders/export?${(() => {
-              const s = new URLSearchParams();
-              if (status) s.set("status", status);
-              if (q) s.set("q", q);
-              return s.toString();
-            })()}`}
-            download
-            className="py-2.5 px-4 rounded-xl bg-emerald-500/15 border border-emerald-500/30 hover:bg-emerald-500 hover:text-white text-emerald-600 dark:text-emerald-400 font-bold transition-all flex items-center gap-1.5 shadow-xs"
+          <Link
+            href="/admin/orders"
+            className="px-3.5 py-2 rounded-xl bg-brand-accent text-white font-semibold text-xs flex items-center gap-1.5 hover:opacity-95 transition-opacity"
           >
-            <Download size={14} />
-            <span>EKSPOR CSV</span>
-          </a>
+            <span>Lihat Pesanan</span>
+            <ArrowRight size={13} />
+          </Link>
         </div>
       </div>
 
-      {/* Form Pencarian Cepat */}
-      <form method="get" className="flex flex-col sm:flex-row gap-2">
-        <div className="relative flex-1">
-          <Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-text-muted" />
-          <input
-            name="q"
-            defaultValue={q}
-            placeholder="Cari nomor order (KK-2026...), nama pemesan, no. WhatsApp asli, nomor resi..."
-            maxLength={40}
-            className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-surface border border-border-subtle text-text-primary placeholder:text-text-muted focus:outline-none focus:border-brand-accent text-xs"
-          />
-        </div>
-        {status && <input type="hidden" name="status" value={status} />}
-        {channel !== "all" && <input type="hidden" name="channel" value={channel} />}
-        <div className="flex items-center gap-2 shrink-0">
-          <button
-            type="submit"
-            className="flex-1 sm:flex-none px-6 py-2.5 rounded-xl bg-brand-accent text-canvas font-bold text-xs hover:opacity-90 transition-opacity cursor-pointer shadow-xs"
-          >
-            CARI
-          </button>
-          {q && (
-            <Link
-              href={(() => {
-                const s = new URLSearchParams();
-                if (channel && channel !== "all") s.set("channel", channel);
-                if (status) s.set("status", status);
-                return `/admin?${s.toString()}`;
-              })()}
-              className="flex-1 sm:flex-none px-4 py-2.5 rounded-xl bg-surface border border-border-subtle hover:border-brand-accent text-text-muted hover:text-text-primary font-bold text-xs transition-colors flex items-center justify-center gap-1.5"
-            >
-              <X size={13} />
-              <span>RESET</span>
-            </Link>
-          )}
-        </div>
-      </form>
+      {/* 4 Kartu KPI Utama (Calm UI) */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <Link
+          href="/admin/laporan"
+          className="p-4 rounded-2xl bg-surface border border-border-subtle hover:border-border-strong transition-colors space-y-2"
+        >
+          <div className="flex items-center justify-between text-text-muted">
+            <span className="font-medium">Omzet Terkonfirmasi</span>
+            <TrendingUp size={15} className="text-emerald-500" />
+          </div>
+          <p className="text-xl font-bold text-text-primary tabular-nums">
+            Rp {Number(orderAgg.paidRevenue || 0).toLocaleString("id-ID")}
+          </p>
+          <p className="text-[11px] text-text-muted">Dari {Number(orderAgg.totalOrders || 0)} total pesanan</p>
+        </Link>
 
-      {/* Interactive Orders Manager (Top Channel Switcher + Dynamic Status Sub-Tabs + Table + Modal) */}
-      <AdminOrdersManager
-        orders={orders as any}
-        totalCount={totalCount}
-        studioCount={studioCount}
-        ecommerceCount={ecommerceCount}
-        currentPage={safePage}
-        totalPages={totalPages}
-        currentChannel={channel}
-        currentStatus={status}
-        currentQuery={q}
-        baseUrl="/admin"
-      />
+        <Link
+          href="/admin/orders"
+          className="p-4 rounded-2xl bg-surface border border-border-subtle hover:border-border-strong transition-colors space-y-2"
+        >
+          <div className="flex items-center justify-between text-text-muted">
+            <span className="font-medium">Perlu Tindakan</span>
+            <ShoppingBag size={15} className="text-amber-500" />
+          </div>
+          <p className="text-xl font-bold text-text-primary tabular-nums">
+            {Number(orderAgg.needsReview || 0) + Number(orderAgg.pendingPayment || 0)} Pesanan
+          </p>
+          <p className="text-[11px] text-text-muted">
+            {Number(orderAgg.needsReview || 0)} review desain · {Number(orderAgg.pendingPayment || 0)} belum bayar
+          </p>
+        </Link>
 
-      {/* Paginasi Bawah */}
-      {totalPages > 1 && (
-        <div className="flex items-center justify-between p-4 bg-surface rounded-2xl border border-border-subtle shadow-xs">
-          {safePage > 1 ? (
-            <Link
-              href={pageLink(safePage - 1)}
-              className="px-4 py-2 rounded-xl bg-surface border border-border-subtle hover:border-brand-accent text-text-primary font-bold text-xs transition-colors"
-            >
-              &larr; SEBELUMNYA
+        <Link
+          href="/admin/production"
+          className="p-4 rounded-2xl bg-surface border border-border-subtle hover:border-border-strong transition-colors space-y-2"
+        >
+          <div className="flex items-center justify-between text-text-muted">
+            <span className="font-medium">Antrean Sablon DTF</span>
+            <Layers size={15} className="text-brand-accent" />
+          </div>
+          <p className="text-xl font-bold text-text-primary tabular-nums">
+            {activePrintCount} Tugas
+          </p>
+          <p className="text-[11px] text-text-muted">Siap masuk Gang Sheet & Press</p>
+        </Link>
+
+        <Link
+          href="/admin/designs"
+          className="p-4 rounded-2xl bg-surface border border-border-subtle hover:border-border-strong transition-colors space-y-2"
+        >
+          <div className="flex items-center justify-between text-text-muted">
+            <span className="font-medium">Desain & Pelanggan</span>
+            <Palette size={15} className="text-sky-500" />
+          </div>
+          <p className="text-xl font-bold text-text-primary tabular-nums">
+            {totalDesigns} Desain
+          </p>
+          <p className="text-[11px] text-text-muted">{totalUsers} akun terdaftar</p>
+        </Link>
+      </div>
+
+      {/* Dua Kolom: Pesanan Terbaru & Peringatan Stok */}
+      <div className="grid grid-cols-1 lg:grid-cols-5 gap-5">
+        <div className="lg:col-span-3 rounded-2xl bg-surface border border-border-subtle overflow-hidden">
+          <div className="px-4 py-3 border-b border-border-subtle flex items-center justify-between">
+            <h2 className="font-semibold text-sm text-text-primary">Pesanan Terbaru</h2>
+            <Link href="/admin/orders" className="text-xs font-medium text-brand-accent hover:underline">
+              Lihat Semua →
             </Link>
-          ) : (
-            <span />
-          )}
-          <span className="text-text-muted text-xs font-mono">
-            Halaman {safePage} / {totalPages} ({totalCount} Pesanan)
-          </span>
-          {safePage < totalPages ? (
-            <Link
-              href={pageLink(safePage + 1)}
-              className="px-4 py-2 rounded-xl bg-surface border border-border-subtle hover:border-brand-accent text-text-primary font-bold text-xs transition-colors"
-            >
-              SELANJUTNYA &rarr;
-            </Link>
-          ) : (
-            <span />
-          )}
+          </div>
+          <div className="divide-y divide-border-subtle">
+            {recentOrders.length === 0 ? (
+              <p className="p-6 text-center text-text-muted">Belum ada pesanan masuk.</p>
+            ) : (
+              recentOrders.map((o) => (
+                <Link
+                  key={o.id}
+                  href={`/admin/orders?q=${encodeURIComponent(o.orderNumber)}`}
+                  className="px-4 py-3 flex items-center justify-between gap-3 hover:bg-black/[0.02] dark:hover:bg-white/[0.02] transition-colors"
+                >
+                  <div className="min-w-0">
+                    <p className="font-semibold text-text-primary truncate">
+                      #{o.orderNumber} · {o.user?.name || o.shippingAddress?.recipientName || "Tamu"}
+                    </p>
+                    <p className="text-[11px] text-text-muted">
+                      {new Date(o.createdAt).toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric" })}
+                    </p>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <p className="font-bold text-text-primary tabular-nums">
+                      Rp {o.totalIdr.toLocaleString("id-ID")}
+                    </p>
+                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-surface-elevated border border-border-subtle text-text-muted">
+                      {ORDER_STATUS_LABEL[o.status] || o.status}
+                    </span>
+                  </div>
+                </Link>
+              ))
+            )}
+          </div>
         </div>
-      )}
+
+        <div className="lg:col-span-2 rounded-2xl bg-surface border border-border-subtle overflow-hidden">
+          <div className="px-4 py-3 border-b border-border-subtle flex items-center justify-between">
+            <h2 className="font-semibold text-sm text-text-primary flex items-center gap-1.5">
+              <AlertTriangle size={14} className="text-amber-500" />
+              <span>Stok Menipis (&le; 5)</span>
+            </h2>
+            <Link href="/admin/inventory" className="text-xs font-medium text-brand-accent hover:underline">
+              Kelola →
+            </Link>
+          </div>
+          <div className="divide-y divide-border-subtle">
+            {lowStockVariants.length === 0 ? (
+              <p className="p-6 text-center text-text-muted">Semua stok varian aman.</p>
+            ) : (
+              lowStockVariants.map((v) => (
+                <div key={v.id} className="px-4 py-3 flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="font-medium text-text-primary truncate">{v.name}</p>
+                    <p className="text-[11px] text-text-muted">
+                      {v.category?.name || "Apparel"} · {v.size} · {v.colorName}
+                    </p>
+                  </div>
+                  <span className="px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-700 dark:text-amber-300 font-bold text-xs shrink-0 tabular-nums">
+                    {v.stockQty} pcs
+                  </span>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

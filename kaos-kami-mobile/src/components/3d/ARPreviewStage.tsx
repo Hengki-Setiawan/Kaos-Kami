@@ -9,8 +9,14 @@ import { haptic } from '@/lib/bridge/haptics';
 import { shareCustomDesign } from '@/lib/bridge/share';
 import { enableScreenKeepAwake, disableScreenKeepAwake } from '@/lib/bridge/keepAwake';
 import { computeAverageLuminance } from '@/lib/3d/lightingEstimation';
-import { MediaPipePoseTracker, PoseTransform3D } from '@/lib/3d/mediaPipePoseTracker';
-import { MobileApparelMeshRenderer } from './MobileApparelMeshRenderer';
+import {
+  MediaPipePoseTracker,
+  type PoseTrackerStatus,
+} from '@/lib/3d/mediaPipePoseTracker';
+import {
+  MobileApparelMeshRenderer,
+  type ExternalTransformData,
+} from './MobileApparelMeshRenderer';
 import { useMobileStudioStore } from '@/store/useMobileStudioStore';
 import { useMobileDeviceTier } from '@/hooks/useMobileDeviceTier';
 import { registerARSnapshot, renderARNow } from '@/lib/3d/exportStudio';
@@ -23,16 +29,11 @@ export function ARPreviewStage({ onClose, onNotify }: { onClose: () => void; onN
   const [lightMultiplier, setLightMultiplier] = useState(1.2);
   const [snapshotTaken, setSnapshotTaken] = useState(false);
   // PERF low-end: AI MATI default (hemat GPU/CPU) — user bisa nyalakan manual.
-  // aiTouched = user sudah toggle eksplisit → efek tier tak menimpa pilihan.
-  const [useAITracking, setUseAITracking] = useState(true);
+  const [useAITracking, setUseAITracking] = useState(false);
   const aiTouched = useRef(false);
 
-  const [poseTransform, setPoseTransform] = useState<PoseTransform3D>({
-    detected: false,
-    position: [0, -0.1, 0],
-    rotation: [0, 0, 0],
-    scale: 1.0,
-  });
+  const [poseDetected, setPoseDetected] = useState(false);
+  const [aiStatus, setAiStatus] = useState<PoseTrackerStatus>('idle');
 
   const { apparelType, printWidthCm } = useMobileStudioStore(
     useShallow((s) => ({ apparelType: s.apparelType, printWidthCm: s.printWidthCm }))
@@ -143,36 +144,30 @@ export function ARPreviewStage({ onClose, onNotify }: { onClose: () => void; onN
     };
   }, [facingMode, tier, isResolved]);
 
-  // Lighting & MediaPipe AI Pose Tracking Loop
+  // Lighting & MediaPipe AI Pose Tracking Loop (nol setState per-frame)
   useEffect(() => {
     let animId: number;
     let frameCount = 0;
-    let lastTime = performance.now();
-    // THROTTLE low-end: lighting tiap 90 frame (vs 30) + setState pose hanya
-    // saat inferensi benar-benar jalan / tiap 10 frame (vs tiap frame 60fps).
-    // setPoseTransform tiap frame = re-render React 60x/detik — boros di low.
     const low = tier === 'low' || tier === 'no-webgl';
     const lightCadence = low ? 90 : 30;
 
     const loop = (now: number) => {
       frameCount++;
-      const dt = (now - lastTime) / 1000;
-      lastTime = now;
 
       if (videoRef.current) {
-        // 1. Lighting estimation (throttled per-tier)
         if (frameCount % lightCadence === 0) {
           const lum = computeAverageLuminance(videoRef.current);
           setLightMultiplier(lum);
         }
 
-        // 2. MediaPipe Pose tracking inference (if enabled)
         if (useAITracking) {
-          const ran = poseTracker.processVideoFrame(videoRef.current, now);
-          if (ran || frameCount % 10 === 0) {
-            const smoothed = poseTracker.updateSmooth(dt);
-            setPoseTransform({ ...smoothed });
-          }
+          poseTracker.processVideoFrame(videoRef.current, now, {
+            mirrored: facingMode === 'user',
+          });
+          const nextStatus = poseTracker.getStatus();
+          setAiStatus((prev) => (prev !== nextStatus ? nextStatus : prev));
+          const nextDetected = poseTracker.isDetected();
+          setPoseDetected((prev) => (prev !== nextDetected ? nextDetected : prev));
         }
       }
 
@@ -181,7 +176,20 @@ export function ARPreviewStage({ onClose, onNotify }: { onClose: () => void; onN
 
     animId = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(animId);
-  }, [useAITracking, poseTracker, tier]);
+  }, [useAITracking, poseTracker, tier, facingMode]);
+
+  const resolveARTransform = useMemo(() => {
+    return (delta: number): ExternalTransformData | null => {
+      if (!useAITracking) return null;
+      const t = poseTracker.updateSmooth(delta);
+      if (!t.detected) return null;
+      return {
+        position: t.position,
+        rotation: t.rotation,
+        scale: t.scale,
+      };
+    };
+  }, [useAITracking, poseTracker]);
 
   const handleFlipCamera = () => {
     haptic.selection();
@@ -265,18 +273,24 @@ export function ARPreviewStage({ onClose, onNotify }: { onClose: () => void; onN
       {snapshotTaken && <div className={`absolute inset-0 bg-white ${Z_CLASS_HUD} animate-out fade-out duration-300`} />}
 
       {/* Silhouette Guide (Visible when AI tracking is off or searching) */}
-      {(!useAITracking || !poseTransform.detected) && (
+      {(!useAITracking || !poseDetected) && (
         <div className={`absolute inset-0 pointer-events-none flex flex-col items-center justify-center ${Z_CLASS_CANVAS}`}>
           {/* HP kecil 360px: guide muat (min 72vw / 320px), tak overflow. */}
           <div className="w-[min(72vw,320px)] h-80 border-2 border-dashed border-white/40 rounded-t-[100px] rounded-b-[40px] flex items-center justify-center relative animate-pulse">
-            <span className="absolute top-4 px-3 py-1 rounded-full bg-black/60 backdrop-blur-md text-[10px] font-bold text-white border border-white/20">
-              {useAITracking ? 'Mendeteksi Posisi Bahu (MediaPipe)...' : 'Sejajarkan Bahu Anda di Garis Ini'}
+            <span className="absolute top-4 px-3 py-1 rounded-full bg-black/60 backdrop-blur-md text-[10px] font-bold text-white border border-white/20 text-center">
+              {useAITracking
+                ? aiStatus === 'loading'
+                  ? 'Memuat Model AI Pose...'
+                  : aiStatus === 'fallback'
+                    ? 'AI Offline — Pakai Panduan Siluet Manual'
+                    : 'Arahkan Kamera ke Bahu & Pinggul...'
+                : 'Sejajarkan Bahu Anda di Garis Ini'}
             </span>
           </div>
         </div>
       )}
 
-      {/* 3D Model Transparent Overlay with MediaPipe Transform */}
+      {/* 3D Model Transparent Overlay with MediaPipe Transform (60fps ref-based) */}
       <div id="kk-ar-stage" className="absolute inset-0 z-20 pointer-events-none">
         <Canvas
           camera={{ position: [0, 0, 2.3], fov: 45 }}
@@ -292,17 +306,7 @@ export function ARPreviewStage({ onClose, onNotify }: { onClose: () => void; onN
           <ambientLight intensity={0.55 * lightMultiplier} />
           <directionalLight position={[1, 3, 2]} intensity={1.2 * lightMultiplier} />
           <directionalLight position={[-1, 1, 1]} intensity={0.6 * lightMultiplier} />
-          <MobileApparelMeshRenderer
-            externalTransform={
-              useAITracking && poseTransform.detected
-                ? {
-                    position: poseTransform.position,
-                    rotation: poseTransform.rotation,
-                    scale: poseTransform.scale,
-                  }
-                : undefined
-            }
-          />
+          <MobileApparelMeshRenderer onResolveExternalTransform={resolveARTransform} />
         </Canvas>
       </div>
 
@@ -320,6 +324,9 @@ export function ARPreviewStage({ onClose, onNotify }: { onClose: () => void; onN
           onClick={() => {
             haptic.selection();
             aiTouched.current = true;
+            if (!useAITracking && aiStatus === 'fallback') {
+              poseTracker.retryLoad();
+            }
             setUseAITracking((prev) => !prev);
           }}
           className={`px-3.5 py-1.5 rounded-full backdrop-blur-xl border text-xs font-bold font-sans flex items-center gap-1.5 transition-all ${
@@ -329,7 +336,15 @@ export function ARPreviewStage({ onClose, onNotify }: { onClose: () => void; onN
           }`}
         >
           <Bot className={`w-3.5 h-3.5 ${useAITracking ? 'text-[#FF6B35]' : 'text-zinc-500'}`} />
-          <span>{useAITracking ? 'MediaPipe AI Pose: AKTIF' : 'Siluet Manual'}</span>
+          <span>
+            {useAITracking
+              ? poseDetected
+                ? 'AI Pose: Terkunci'
+                : aiStatus === 'loading'
+                  ? 'AI Pose: Memuat...'
+                  : 'AI Pose: Mencari'
+              : 'Siluet Manual'}
+          </span>
         </button>
 
         <button

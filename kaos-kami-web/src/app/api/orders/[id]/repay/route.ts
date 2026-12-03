@@ -7,7 +7,6 @@ import { Payment, Verification } from "@/lib/drizzle-schema";
 import { hashOtp } from "@/lib/otp";
 import { ipaymuProvider } from "@/lib/payments/ipaymu";
 import { confirmOrderPaid } from "@/lib/payments/confirmOrder";
-import { PRODUCTION_TURNAROUND_OPTIONS } from "@/lib/shipping/deliveryOptions";
 import { checkRateLimitAsync, getClientIp, rateLimitHeaders } from "@/lib/security/rateLimiter";
 
 /**
@@ -31,17 +30,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     if (rl.isLimited) {
       return NextResponse.json({ error: "Terlalu sering. Tunggu sebentar." }, { status: 429, headers: rateLimitHeaders(rl, 3) });
     }
-    const orl = await checkRateLimitAsync(`repay:order:${orderId}`, 3, 3600);
-    if (orl.isLimited) {
-      return NextResponse.json(
-        { error: "Link baru sudah dibuat 3x. Hubungi admin via WA." },
-        { status: 429, headers: rateLimitHeaders(orl, 3) }
-      );
-    }
-
     const order = await db.query.Order.findFirst({
       where: (t, { eq }) => eq(t.id, orderId),
-      with: { items: true, payment: true, user: true },
+      with: { items: true, payment: true, user: true, shippingAddress: true },
     });
     if (!order) return NextResponse.json({ error: "Order tidak ditemukan" }, { status: 404 });
     if (order.status !== "PENDING_PAYMENT") {
@@ -51,11 +42,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       return NextResponse.json({ error: "Order ini sudah lunas" }, { status: 400 });
     }
 
-    // Gerbang bukti kepemilikan via OTP WA — sebelum membuat charge.
-    // Mekanisme sama seperti verify-otp & track/orders (tabel
-    // Verification, hashOtp, kedaluarsa 5 menit, satu-pakai). Body:
-    // { phoneNumber: "0812...", otpCode: "123456" } (alias code/otp/
-    // otpToken/proof diterima untuk nilai kodenya).
+    // Gerbang bukti kepemilikan via OTP WA — sebelum membuat charge & sebelum
+    // menghabiskan kuota rate-limit per order (anti pre-auth DoS).
     const body = await req.json().catch(() => null);
     const proofRaw =
       body?.otpCode ?? body?.code ?? body?.otp ?? body?.otpToken ?? body?.proof;
@@ -80,6 +68,13 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     // I3: kunci + owner-match kanonis (anti gagal lintas format 08/62).
     const { canonicalPhone } = await import("@/lib/phone");
     const cleanProofPhone = canonicalPhone(proofParsed.data.phoneNumber);
+    const phoneRl = await checkRateLimitAsync(`repay:otp:${cleanProofPhone}`, 5, 300);
+    if (phoneRl.isLimited) {
+      return NextResponse.json(
+        { error: "Terlalu banyak percobaan OTP untuk nomor ini. Tunggu 5 menit." },
+        { status: 429, headers: rateLimitHeaders(phoneRl, 5) }
+      );
+    }
     const otpRecord = await db.query.Verification.findFirst({
       where: (t, { and, eq }) =>
         and(eq(t.identifier, `otp:${cleanProofPhone}`), eq(t.value, hashOtp(proofParsed.data.otp))),
@@ -89,16 +84,22 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     if (!otpRecord || new Date() > otpRecord.expiresAt) {
       return NextResponse.json({ error: "Kode OTP salah atau kadaluarsa" }, { status: 401 });
     }
-    // OTP valid HARUS milik nomor pemilik order (anti pakai OTP nomor lain).
-    // Dicek SEBELUM hanguskan OTP — percobaan nomor lain tak boleh
-    // menghanguskan OTP yang sah.
-    const ownerPhone = canonicalPhone(order.user?.phoneNumber || "");
+    // OTP valid HARUS milik nomor pemilik order (fallback shippingAddress.phoneNumber untuk tamu ready-stock).
+    const ownerPhone = canonicalPhone(order.user?.phoneNumber || order.shippingAddress?.phoneNumber || "");
     if (!ownerPhone || ownerPhone !== cleanProofPhone) {
       return NextResponse.json({ error: "OTP bukan milik pemilik order ini" }, { status: 403 });
     }
-    // Satu-pakai: hanguskan seperti verify-otp / track/orders (hanya setelah
-    // owner terbukti cocok).
-    await db.delete(Verification).where(eq(Verification.identifier, `otp:${cleanProofPhone}`)).catch(() => {});
+    // Satu-pakai: hanguskan hanya setelah owner terbukti cocok.
+    await db.delete(Verification).where(eq(Verification.identifier, `otp:${cleanProofPhone}`)).catch(() => { });
+
+    // Baru terapkan limit per-order setelah verifikasi pemilik berhasil.
+    const orl = await checkRateLimitAsync(`repay:order:${orderId}`, 3, 3600);
+    if (orl.isLimited) {
+      return NextResponse.json(
+        { error: "Link baru sudah dibuat 3x. Hubungi admin via WA." },
+        { status: 429, headers: rateLimitHeaders(orl, 3) }
+      );
+    }
 
     // Status-check remote dinonaktifkan — jalur charge aktif selalu iPaymu
     // (createCharge di bawah). Guard lunas tetap: order.payment SETTLEMENT
@@ -106,33 +107,8 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     // sukses/502 di bawah tetap.
 
     // Update-in-place (B1-2): Payment.orderId UNIQUE → timpa ref lama dengan
-    // yang baru; link lama ikut mati saat kedaluwarsa. Akses dijaga gerbang
-    // OTP WA di atas + rate-limit ketat
-    // (tamu pemegang nomor WA pemilik tetap bisa bayar ulang).
-    // Susun ulang rincian agar balance dengan total (syarat provider).
-    const itemLines = order.items.map((it) => ({
-      name: it.snapshotName.slice(0, 60),
-      price: it.unitPriceIdr,
-      quantity: it.quantity,
-    }));
-    if (order.shippingCostIdr > 0) {
-      itemLines.push({ name: "Ongkos kirim", price: order.shippingCostIdr, quantity: 1 });
-    }
-    if (order.discountIdr > 0) {
-      itemLines.push({ name: "Diskon kupon", price: -order.discountIdr, quantity: 1 });
-    }
-    // Paritas checkout (checkout/route.ts:410-411,764-766): order EXPRESS
-    // menyimpan surcharge di totalIdr + marker [TIER:EXPRESS_24H] di
-    // courierNotes (tanpa kolom khusus). Tanpa baris ini Σ(item) < amount
-    // → provider menolak imbalance untuk order express.
-    if (order.courierNotes?.includes("[TIER:EXPRESS_24H]")) {
-      const expressSurcharge =
-        PRODUCTION_TURNAROUND_OPTIONS.find((t) => t.tier === "EXPRESS_24H")?.surchargeIdr ?? 25000;
-      if (expressSurcharge > 0) {
-        itemLines.push({ name: "Surcharge EXPRESS 24H", price: expressSurcharge, quantity: 1 });
-      }
-    }
-
+    // yang baru sambil mencatat ref sebelumnya di event audit agar tetap terlacak.
+    const previousRef = order.payment?.providerRef || null;
     let charge: any;
     try {
       // Bab 55: selalu iPaymu Direct QRIS (pola request-payment).
@@ -185,16 +161,19 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         id: nanoid(),
         orderId: order.id,
         status: order.status,
-        note: `Link bayar baru diminta (kanal ${origMethod}, ref ${charge.reference}, provider ${providerKey}).`,
+        note: `Link bayar baru diminta (kanal ${origMethod}, ref ${charge.reference}${previousRef ? `, ref sebelumnya ${previousRef}` : ""}, provider ${providerKey}).`,
       });
-    } catch {}
+    } catch { }
 
+    const { createOrderCancelToken } = await import("@/lib/orderCancelToken");
     return NextResponse.json({
       success: true,
       paymentUrl: charge.paymentUrl,
       qrString: charge.qrString,
       qrImage: charge.qrImage,
       reference: charge.reference,
+      expiredAt: charge.expiredAt,
+      cancelToken: createOrderCancelToken(order.id),
     });
   } catch (e: any) {
     return NextResponse.json({ error: e?.message || "Internal error" }, { status: 500 });

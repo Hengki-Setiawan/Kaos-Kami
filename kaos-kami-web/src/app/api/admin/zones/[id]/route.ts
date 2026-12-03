@@ -3,7 +3,7 @@ import { z } from "zod";
 import { eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { ExpeditionZone } from "@/lib/drizzle-schema";
-import { headers } from "next/headers";
+import { getAuthenticatedUser } from "@/lib/security/authGuard";
 import { checkRateLimitAsync, getClientIp, rateLimitHeaders } from "@/lib/security/rateLimiter";
 import { DEFAULT_ZONE_ID } from "../_shared";
 
@@ -12,12 +12,9 @@ async function requireAdmin(req: NextRequest) {
   if (rl.isLimited)
     return { error: NextResponse.json({ error: "Rate limited" }, { status: 429, headers: rateLimitHeaders(rl, 30) }) };
   try {
-    const { auth } = await import("@/lib/auth");
-    const hdrs = await headers();
-    const session = await auth.api.getSession({ headers: hdrs as any });
-    const role = (session?.user as any)?.role;
-    if (!session?.user) return { error: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) };
-    if (!["ADMIN", "SUPER_ADMIN"].includes(role)) {
+    const user = await getAuthenticatedUser();
+    if (!user) return { error: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) };
+    if (!["ADMIN", "SUPER_ADMIN"].includes(user.role)) {
       return { error: NextResponse.json({ error: "Forbidden: khusus admin" }, { status: 403 }) };
     }
   } catch (e) {

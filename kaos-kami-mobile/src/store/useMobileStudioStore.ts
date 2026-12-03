@@ -27,6 +27,7 @@ export type TestLabMode = 'none' | 'stretch' | 'flashlight' | 'windtunnel';
 export type SpecialInkEffect = 'standard' | 'reflective3m' | 'glow' | 'goldfoil' | 'holographic';
 export type StretchDirection = 'horizontal' | 'vertical' | 'biaxial';
 export type WindDirection = 'front' | 'side' | 'up';
+export type { MobileDecalSide };
 
 /**
  * Status ketersediaan per apparel mobile — cermin web
@@ -268,7 +269,12 @@ export interface MobileStudioState {
   windDirection: WindDirection;
   stretchIntensity: number;
   stretchDirection: StretchDirection;
+  stretchCenterXY: [number, number];
   flashlightFocus: number;
+  qcGrazingDeg: number;
+  qcSide: MobileDecalSide;
+  qcAzimuth: number;
+  qcLux: number;
   /** True saat drag stretch aktif — orbit mati + gizmo null (hemat baterai). */
   isStretchDragging: boolean;
   /** Q7: overlay panduan batas cetak di CanvasStageMobile (default tampil). */
@@ -306,7 +312,12 @@ export interface MobileStudioState {
   setWindDirection: (dir: WindDirection) => void;
   setStretchIntensity: (intensity: number) => void;
   setStretchDirection: (dir: StretchDirection) => void;
+  setStretchCenterXY: (xy: [number, number]) => void;
   setFlashlightFocus: (focus: number) => void;
+  setQcGrazingDeg: (d: number) => void;
+  setQcSide: (s: MobileDecalSide) => void;
+  setQcAzimuth: (a: number) => void;
+  setQcLux: (v: number) => void;
   setStretchDragging: (v: boolean) => void;
   /** Q7: toggle overlay panduan batas cetak (append kecil, tanpa ubah lain). */
   setShowPrintZone: (v: boolean) => void;
@@ -400,7 +411,12 @@ export const useMobileStudioStore = create<MobileStudioState>((set) => ({
   windDirection: 'front',
   stretchIntensity: 0,
   stretchDirection: 'horizontal',
+  stretchCenterXY: [0, 0],
   flashlightFocus: 0.45,
+  qcGrazingDeg: 30,
+  qcSide: 'front',
+  qcAzimuth: 90,
+  qcLux: 0,
   isStretchDragging: false,
   showPrintZone: true,
 
@@ -643,8 +659,13 @@ export const useMobileStudioStore = create<MobileStudioState>((set) => ({
   setStretchIntensity: (stretchIntensity) =>
     set({ stretchIntensity: Math.max(0, Math.min(1, stretchIntensity)) }),
   setStretchDirection: (stretchDirection) => set({ stretchDirection }),
+  setStretchCenterXY: (stretchCenterXY) => set({ stretchCenterXY }),
   setFlashlightFocus: (flashlightFocus) =>
     set({ flashlightFocus: Math.max(0.15, Math.min(0.85, flashlightFocus)) }),
+  setQcGrazingDeg: (d) => set({ qcGrazingDeg: [15, 30, 45, 90].includes(d) ? d : 30 }),
+  setQcSide: (qcSide) => set({ qcSide }),
+  setQcAzimuth: (a) => set({ qcAzimuth: Number.isFinite(a) ? Math.max(0, Math.min(360, a)) : 90 }),
+  setQcLux: (v) => set({ qcLux: Number.isFinite(v) ? Math.max(0, Math.round(v)) : 0 }),
   setStretchDragging: (isStretchDragging) => set({ isStretchDragging }),
   setShowPrintZone: (showPrintZone) => set({ showPrintZone }),
 

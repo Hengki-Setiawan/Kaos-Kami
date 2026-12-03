@@ -3,19 +3,33 @@ import Link from "next/link";
 import { asc } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { CatalogProduct } from "@/lib/drizzle-schema";
+import { extractCatalogSizeStocks, loadAllCatalogStockMap } from "@/lib/catalogStock";
 import { DistroCatalogManager } from "@/components/admin/DistroCatalogManager";
 import { ShoppingBag, ArrowUpRight, Package, Sparkles } from "lucide-react";
+import { requirePageRoles } from "@/lib/security/authGuard";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 export default async function AdminDistroCatalogPage() {
-  const distroProducts = await db.query.CatalogProduct.findMany({
-    orderBy: (t, { asc: ascc }) => ascc(t.sortOrder),
-  });
+  await requirePageRoles(["ADMIN", "SUPER_ADMIN"]);
+  const [distroProducts, stockMap] = await Promise.all([
+    db.query.CatalogProduct.findMany({
+      orderBy: (t, { asc: ascc }) => ascc(t.sortOrder),
+    }),
+    loadAllCatalogStockMap(),
+  ]);
+  const enrichedProducts = distroProducts.map((p) => ({
+    ...p,
+    sizeStocks: extractCatalogSizeStocks(p.id, p.sizes, stockMap),
+  }));
 
   const activeCount = distroProducts.filter((p) => p.isActive).length;
   const featuredCount = distroProducts.filter((p) => p.isFeatured).length;
+  const totalReadyStock = enrichedProducts.reduce(
+    (sum, p) => sum + Object.values(p.sizeStocks || {}).reduce((s, q) => s + Number(q || 0), 0),
+    0
+  );
 
   return (
     <div className="p-5 sm:p-8 space-y-6 max-w-7xl mx-auto font-sans text-xs">
@@ -37,7 +51,7 @@ export default async function AdminDistroCatalogPage() {
         <div className="flex items-center gap-2.5 shrink-0">
           <Link
             href="/admin/inventory"
-            className="px-3.5 py-2 rounded-xl bg-surface border border-border-subtle hover:border-brand-accent hover:text-brand-accent text-text-muted font-bold text-xs flex items-center gap-1.5 transition-all shadow-xs"
+            className="px-3.5 py-2 rounded-xl bg-surface border border-border-subtle hover:border-brand-accent hover:text-brand-accent text-text-muted font-bold text-xs flex items-center gap-1.5 transition-[color,background-color,border-color,opacity,transform,box-shadow] shadow-xs"
             title="Kelola stok fisik bahan baku kaos polos Studio 3D"
           >
             <Package size={14} />
@@ -47,7 +61,7 @@ export default async function AdminDistroCatalogPage() {
           <Link
             href="/#etalase"
             target="_blank"
-            className="px-3.5 py-2 rounded-xl bg-brand-accent/10 border border-brand-accent/30 text-brand-accent hover:bg-brand-accent hover:text-canvas font-bold text-xs flex items-center gap-1.5 transition-all shadow-xs"
+            className="px-3.5 py-2 rounded-xl bg-brand-accent/10 border border-brand-accent/30 text-brand-accent hover:bg-brand-accent hover:text-canvas font-bold text-xs flex items-center gap-1.5 transition-[color,background-color,border-color,opacity,transform,box-shadow] shadow-xs"
           >
             <span>Lihat Etalase Toko</span>
             <ArrowUpRight size={14} />
@@ -83,18 +97,17 @@ export default async function AdminDistroCatalogPage() {
         </div>
         <div className="p-4 rounded-2xl bg-surface border border-border-subtle/80 flex flex-col justify-between">
           <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted block">
-            Model 3D Terintegrasi
+            Total Stok Produk Jadi
           </span>
-          <span className="text-xl font-bold font-mono text-brand-accent mt-1 flex items-center gap-1">
-            <Sparkles size={14} />
-            <span>100% Siap</span>
+          <span className="text-xl font-bold font-mono text-brand-accent mt-1">
+            {totalReadyStock.toLocaleString("id-ID")} <span className="text-xs font-sans font-normal text-text-muted">pcs</span>
           </span>
         </div>
       </div>
 
       {/* Komponen Pengelola Katalog Distro */}
       <div className="rounded-2xl bg-surface/50 border border-border-subtle p-4 sm:p-6 shadow-sm">
-        <DistroCatalogManager initialProducts={distroProducts as any} />
+        <DistroCatalogManager initialProducts={enrichedProducts as any} />
       </div>
     </div>
   );

@@ -1,21 +1,22 @@
 import { NextResponse } from "next/server";
-import { getRawClient } from "@/lib/db";
+import { inArray } from "drizzle-orm";
+import { db } from "@/lib/db";
+import { ShopConfig } from "@/lib/drizzle-schema";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 60;
 
 export async function GET() {
   try {
-    const raw = getRawClient();
-    const res = await raw
-      .execute(
-        "SELECT key, value FROM ShopConfig WHERE key IN ('announcement_text', 'announcement_active')"
-      )
-      .catch(() => ({ rows: [] }));
+    const rows = await db
+      .select({ key: ShopConfig.key, value: ShopConfig.value })
+      .from(ShopConfig)
+      .where(inArray(ShopConfig.key, ["announcement_text", "announcement_active"]))
+      .catch(() => []);
 
     const map = new Map<string, string>();
-    for (const r of res.rows as any[]) {
-      if (r?.key && r?.value) {
+    for (const r of rows) {
+      if (r?.key !== undefined && r?.value !== undefined) {
         map.set(String(r.key), String(r.value));
       }
     }

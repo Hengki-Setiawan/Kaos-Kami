@@ -38,27 +38,29 @@ export function OrderAdminActions({
 }) {
   const router = useRouter();
   const [tracking, setTracking] = useState(currentTracking || "");
-  const [busyAction, setBusyAction] = useState<"resi" | "batal" | "refund" | "completed" | "ready" | "shipped" | "delivered" | "sync" | null>(null);
+  const [busyAction, setBusyAction] = useState<"resi" | "batal" | "refund" | "completed" | "queue" | "ready" | "shipped" | "delivered" | "sync" | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [asking, setAsking] = useState<"batal" | "refund" | "completed" | null>(null);
   const [reasonInput, setReasonInput] = useState("");
 
   // Kelayakan aksi per status — tombol ilegal disembunyikan (server tetap memvalidasi).
   const isTerminal = TERMINAL.includes(orderStatus || "");
+  const isPickup = deliveryMethod === "PICKUP";
   const canCancel = orderStatus === "PENDING_PAYMENT" || orderStatus === "PAYMENT_CONFIRMED";
   const canSyncPayment = orderStatus === "PENDING_PAYMENT";
   const canRefund =
     REFUNDABLE.includes(orderStatus || "") ||
     (latePaymentRefundPending &&
       ["CANCELLED", "REJECTED", "DESIGN_REVIEW"].includes(orderStatus || ""));
+  const canQueue = orderStatus === "PAYMENT_CONFIRMED";
   const canComplete = COMPLETABLE.includes(orderStatus || "");
-  const canReady = orderStatus === "PRINTING" || orderStatus === "QUALITY_CHECK";
-  const canShip = orderStatus === "READY_TO_SHIP";
-  const canDeliver = orderStatus === "SHIPPED";
+  const canReady = orderStatus === "QUALITY_CHECK";
+  const canShip = orderStatus === "READY_TO_SHIP" && !isPickup;
+  const canDeliver = orderStatus === "SHIPPED" && !isPickup;
   // I4 cermin server: resi hanya bila lunas + bukan PICKUP.
   const showResi =
-    !isTerminal && orderStatus !== "PENDING_PAYMENT" && deliveryMethod !== "PICKUP";
-  const showQuickAdvance = !isTerminal && (canReady || canShip || canDeliver || canComplete);
+    !isTerminal && orderStatus !== "PENDING_PAYMENT" && !isPickup;
+  const showQuickAdvance = !isTerminal && (canQueue || canReady || canShip || canDeliver || canComplete);
 
   const callApi = async (body: object) => {
     const ctrl = new AbortController();
@@ -117,6 +119,7 @@ export function OrderAdminActions({
 
   const BUSY_BY_STATUS: Record<string, typeof busyAction> = {
     COMPLETED: "completed",
+    IN_PRODUCTION_QUEUE: "queue",
     READY_TO_SHIP: "ready",
     SHIPPED: "shipped",
     DELIVERED: "delivered",
@@ -167,7 +170,7 @@ export function OrderAdminActions({
 
   if (isTerminal) {
     return (
-      <div className="p-4 rounded-xl bg-surface/60 border border-white/5 space-y-3 font-sans text-sm">
+      <div className="p-4 rounded-xl bg-surface/60 border border-border-subtle space-y-3 font-sans text-sm">
         <p className="text-[11px] text-text-muted">
           Order {orderStatus} bersifat final — tidak ada aksi workshop yang tersedia.
         </p>
@@ -176,19 +179,31 @@ export function OrderAdminActions({
   }
 
   return (
-    <div className="p-4 rounded-xl bg-surface/60 border border-white/5 space-y-3 font-sans text-sm">
+    <div className="p-4 rounded-xl bg-surface/60 border border-border-subtle space-y-3 font-sans text-sm">
       {/* Quick Status Advance Buttons */}
       {showQuickAdvance && (
-        <div className="flex flex-wrap gap-2 pb-2 border-b border-white/5">
+        <div className="flex flex-wrap gap-2 pb-2 border-b border-border-subtle">
           {canComplete && (
             <button
               onClick={() => setAsking("completed")}
               disabled={busyAction !== null}
               title="Tandai pesanan selesai dan sudah diterima pembeli"
-              className="px-3 py-1.5 rounded-xl bg-emerald-500/20 border border-emerald-500/40 hover:bg-emerald-500 hover:text-canvas text-emerald-300 font-bold uppercase tracking-wider text-[11px] disabled:opacity-50 transition-all flex items-center gap-1.5 cursor-pointer"
+              className="px-3 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-500/40 hover:bg-emerald-600 hover:text-white text-emerald-700 dark:text-emerald-300 font-bold uppercase tracking-wider text-[11px] disabled:opacity-50 transition-colors flex items-center gap-1.5 cursor-pointer"
             >
               <CheckCircle2 size={13} />
               <span>{busyAction === "completed" ? "…" : "Selesai"}</span>
+            </button>
+          )}
+
+          {canQueue && (
+            <button
+              onClick={() => void doSetStatus("IN_PRODUCTION_QUEUE")}
+              disabled={busyAction !== null}
+              title="Masukkan pesanan lunas ke antrean proses/penyiapan barang"
+              className="px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/40 hover:bg-amber-600 hover:text-white text-amber-700 dark:text-amber-300 font-bold uppercase tracking-wider text-[11px] disabled:opacity-50 transition-colors flex items-center gap-1.5 cursor-pointer"
+            >
+              <Package size={13} />
+              <span>{busyAction === "queue" ? "…" : "Proses / Antre"}</span>
             </button>
           )}
 
@@ -196,11 +211,11 @@ export function OrderAdminActions({
             <button
               onClick={() => void doSetStatus("READY_TO_SHIP")}
               disabled={busyAction !== null}
-              title="Tandai pesanan siap kirim atau siap diambil di workshop"
-              className="px-3 py-1.5 rounded-xl bg-blue-500/20 border border-blue-500/40 hover:bg-blue-500 hover:text-white text-blue-300 font-bold uppercase tracking-wider text-[11px] disabled:opacity-50 transition-all flex items-center gap-1.5 cursor-pointer"
+              title={isPickup ? "Tandai pesanan siap diambil pelanggan di workshop" : "Tandai pesanan siap dikirim"}
+              className="px-3 py-1.5 rounded-xl bg-blue-500/15 border border-blue-500/40 hover:bg-blue-600 hover:text-white text-blue-700 dark:text-blue-300 font-bold uppercase tracking-wider text-[11px] disabled:opacity-50 transition-colors flex items-center gap-1.5 cursor-pointer"
             >
               <Package size={13} />
-              <span>{busyAction === "ready" ? "…" : "Siap Kirim"}</span>
+              <span>{busyAction === "ready" ? "…" : isPickup ? "Siap Diambil" : "Siap Kirim"}</span>
             </button>
           )}
 
@@ -209,7 +224,7 @@ export function OrderAdminActions({
               onClick={() => void doSetStatus("SHIPPED")}
               disabled={busyAction !== null}
               title="Tandai pesanan sedang dikirim oleh kurir"
-              className="px-3 py-1.5 rounded-xl bg-sky-500/20 border border-sky-500/40 hover:bg-sky-500 hover:text-white text-sky-300 font-bold uppercase tracking-wider text-[11px] disabled:opacity-50 transition-all flex items-center gap-1.5 cursor-pointer"
+              className="px-3 py-1.5 rounded-xl bg-sky-500/15 border border-sky-500/40 hover:bg-sky-600 hover:text-white text-sky-700 dark:text-sky-300 font-bold uppercase tracking-wider text-[11px] disabled:opacity-50 transition-colors flex items-center gap-1.5 cursor-pointer"
             >
               <Truck size={13} />
               <span>{busyAction === "shipped" ? "…" : "Dikirim"}</span>
@@ -221,7 +236,7 @@ export function OrderAdminActions({
               onClick={() => void doSetStatus("DELIVERED")}
               disabled={busyAction !== null}
               title="Tandai paket telah diterima pelanggan"
-              className="px-3 py-1.5 rounded-xl bg-surface border border-border-subtle hover:border-emerald-500/50 text-text-primary font-bold uppercase tracking-wider text-[11px] disabled:opacity-50 transition-all flex items-center gap-1.5 cursor-pointer"
+              className="px-3 py-1.5 rounded-xl bg-surface border border-border-subtle hover:border-emerald-500/50 text-text-primary font-bold uppercase tracking-wider text-[11px] disabled:opacity-50 transition-colors flex items-center gap-1.5 cursor-pointer"
             >
               <CheckCheck size={13} />
               <span>{busyAction === "delivered" ? "…" : "Diterima"}</span>
@@ -239,12 +254,12 @@ export function OrderAdminActions({
             placeholder="Nomor resi ekspedisi…"
             maxLength={64}
             aria-label="Nomor resi ekspedisi"
-            className="flex-1 px-3 py-2 rounded-xl bg-canvas border border-white/10 text-white placeholder:text-text-muted"
+            className="flex-1 px-3 py-2 rounded-xl bg-canvas border border-border-subtle text-text-primary placeholder:text-text-muted"
           />
           <button
             onClick={saveTracking}
             disabled={busyAction !== null}
-            className="px-4 py-2 rounded-xl bg-brand-accent text-canvas font-bold uppercase tracking-wider text-[11px] hover:brightness-110 disabled:opacity-50 transition-all cursor-pointer"
+            className="px-4 py-2 rounded-xl bg-brand-accent text-white font-bold uppercase tracking-wider text-[11px] hover:brightness-110 disabled:opacity-50 transition-[filter] cursor-pointer"
           >
             {busyAction === "resi" ? "…" : "Simpan Resi"}
           </button>
@@ -258,7 +273,7 @@ export function OrderAdminActions({
             onClick={() => void syncIpaymu()}
             disabled={busyAction !== null}
             title="Sinkronisasi status transaksi langsung dari gateway iPaymu"
-            className="px-3.5 py-1.5 rounded-xl bg-blue-500/15 border border-blue-500/40 text-blue-300 font-bold uppercase tracking-wider text-[11px] hover:bg-blue-500/25 disabled:opacity-50 transition-all flex items-center gap-1.5 cursor-pointer"
+            className="px-3.5 py-1.5 rounded-xl bg-blue-500/15 border border-blue-500/40 text-blue-700 dark:text-blue-300 font-bold uppercase tracking-wider text-[11px] hover:bg-blue-500/25 disabled:opacity-50 transition-colors flex items-center gap-1.5 cursor-pointer"
           >
             <RefreshCw size={12} className={busyAction === "sync" ? "animate-spin" : ""} />
             <span>{busyAction === "sync" ? "Memeriksa…" : "Cek iPaymu"}</span>
@@ -273,7 +288,7 @@ export function OrderAdminActions({
             <button
               onClick={() => setAsking("batal")}
               disabled={busyAction !== null}
-              className="px-3.5 py-1.5 rounded-xl bg-red-500/10 border border-red-500/40 text-red-300 font-bold uppercase tracking-wider text-[11px] hover:bg-red-500/20 disabled:opacity-50 transition-all cursor-pointer"
+              className="px-3.5 py-1.5 rounded-xl bg-red-500/10 border border-red-500/40 text-red-700 dark:text-red-300 font-bold uppercase tracking-wider text-[11px] hover:bg-red-500/20 disabled:opacity-50 transition-colors cursor-pointer"
             >
               {busyAction === "batal" ? "…" : "Batalkan"}
             </button>
@@ -282,7 +297,7 @@ export function OrderAdminActions({
             <button
               onClick={() => setAsking("refund")}
               disabled={busyAction !== null}
-              className="px-3.5 py-1.5 rounded-xl bg-amber-500/10 border border-amber-500/40 text-amber-300 font-bold uppercase tracking-wider text-[11px] hover:bg-amber-500/20 disabled:opacity-50 transition-all cursor-pointer"
+              className="px-3.5 py-1.5 rounded-xl bg-amber-500/10 border border-amber-500/40 text-amber-700 dark:text-amber-300 font-bold uppercase tracking-wider text-[11px] hover:bg-amber-500/20 disabled:opacity-50 transition-colors cursor-pointer"
             >
               {busyAction === "refund" ? "…" : "Refund"}
             </button>
@@ -314,7 +329,7 @@ export function OrderAdminActions({
         }}
       >
         <div className="space-y-1.5 mt-2">
-          <label className="block text-[11px] font-mono text-zinc-400">
+          <label className="block text-[11px] font-mono text-text-muted">
             Alasan Pembatalan (Dilihat Pelanggan):
           </label>
           <textarea
@@ -322,7 +337,7 @@ export function OrderAdminActions({
             onChange={(e) => setReasonInput(e.target.value.slice(0, 300))}
             placeholder="Contoh: Stok warna kain habis di distributor / Permintaan pembeli via WhatsApp"
             rows={2}
-            className="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-white/10 text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-red-500"
+            className="w-full px-3 py-2 rounded-xl bg-surface border border-border-subtle text-xs text-text-primary placeholder:text-text-muted focus-visible:outline-none focus:ring-2 focus:ring-red-500/30 focus:border-red-500"
           />
         </div>
       </ConfirmDialog>
@@ -344,7 +359,7 @@ export function OrderAdminActions({
         }}
       >
         <div className="space-y-1.5 mt-2">
-          <label className="block text-[11px] font-mono text-zinc-400">
+          <label className="block text-[11px] font-mono text-text-muted">
             Keterangan Refund (Dilihat Pelanggan):
           </label>
           <textarea
@@ -352,7 +367,7 @@ export function OrderAdminActions({
             onChange={(e) => setReasonInput(e.target.value.slice(0, 300))}
             placeholder="Contoh: Pengembalian dana Rp 150.000 ke Rek BCA pembeli karena kendala file cetak"
             rows={2}
-            className="w-full px-3 py-2 rounded-xl bg-zinc-900 border border-white/10 text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-amber-500"
+            className="w-full px-3 py-2 rounded-xl bg-surface border border-border-subtle text-xs text-text-primary placeholder:text-text-muted focus-visible:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500"
           />
         </div>
       </ConfirmDialog>

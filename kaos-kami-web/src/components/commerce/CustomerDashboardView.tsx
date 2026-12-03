@@ -8,38 +8,35 @@ import {
   Layers,
   MapPin,
   Sparkles,
-  ExternalLink,
   ChevronRight,
   Clock,
   CheckCircle2,
-  AlertCircle,
   Truck,
   Copy,
   Check,
-  RotateCcw,
   Palette,
   Printer,
   MessageSquare,
   ShoppingBag,
   Tag,
-  Download,
   Eye,
   X,
-  FileText,
   Bell,
   CreditCard,
+  ShieldCheck,
+  AlertCircle,
+  UserCheck,
 } from "lucide-react";
 import { useCartStore } from "@/store/useCartStore";
 import { ReorderButton } from "@/components/commerce/ReorderButton";
 import { DesignCardActions } from "@/components/commerce/DesignCardActions";
 import { AddressBook } from "@/components/commerce/AddressBook";
 import { UserProfileCard } from "@/components/commerce/UserProfileCard";
-import { RepayButton } from "@/components/commerce/RepayButton";
 import { OrderDetailModal } from "@/components/commerce/OrderDetailModal";
-import { CancelOrderButton } from "@/components/commerce/CancelOrderButton";
 import { NotificationList } from "@/components/commerce/NotificationList";
 import { VoucherShelf } from "@/components/commerce/VoucherShelf";
-import { Z_CLASS_MODAL } from "@/lib/zIndex";
+import { UserAvatar, GarmentSilhouette } from "@/lib/avatarPresets";
+import { Z_CLASS_MODAL, Z_CLASS_POPOVER } from "@/lib/zIndex";
 
 interface OrderItemData {
   id: string;
@@ -74,6 +71,7 @@ interface OrderData {
     recipientName?: string;
     fullAddress?: string;
     city?: string;
+    notes?: string | null;
   } | null;
   payment?: {
     method?: string | null;
@@ -108,6 +106,9 @@ interface CustomerDashboardViewProps {
     name?: string | null;
     email?: string | null;
     phoneNumber?: string | null;
+    phoneVerified?: boolean;
+    image?: string | null;
+    agreementAcceptedAt?: string | null;
     role?: string;
   } | null;
   ordersNextCursor?: string | null;
@@ -120,47 +121,85 @@ interface CustomerDashboardViewProps {
   };
   scope?: "mine" | "all";
   canSeeAll?: boolean;
+  maxDesignsQuota?: number;
+  initialNotifications?: any[];
 }
 
-// Tahapan pesanan kanonis untuk visual stepper (termasuk kurasi desain kustom)
-const ORDER_STEPS = [
-  { key: "DESIGN_REVIEW", label: "Review Desain", desc: "Kurasi artwork bengkel" },
-  { key: "PENDING_PAYMENT", label: "Menunggu Bayar", desc: "Desain disetujui, siap bayar QRIS" },
-  { key: "PAYMENT_CONFIRMED", label: "Lunas", desc: "Pembayaran terverifikasi" },
-  { key: "PRINTING", label: "Cetak DTF", desc: "Proses film & oven sablon" },
-  { key: "QUALITY_CHECK", label: "Quality Check", desc: "Inspeksi press & finis" },
-  { key: "READY_TO_SHIP", label: "Siap / Dikirim", desc: "Siap ambil / bersama kurir" },
-  { key: "COMPLETED", label: "Selesai", desc: "Pesanan telah diterima" },
-];
+const STATUS_DISPLAY: Record<string, { label: string; cls: string }> = {
+  DESIGN_REVIEW: {
+    label: "Pengecekan Desain",
+    cls: "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/25",
+  },
+  PENDING_PAYMENT: {
+    label: "Menunggu Bayar",
+    cls: "bg-sky-500/10 text-sky-600 dark:text-sky-400 border-sky-500/25",
+  },
+  PAYMENT_CONFIRMED: {
+    label: "Pembayaran Lunas",
+    cls: "bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/25",
+  },
+  IN_PRODUCTION_QUEUE: {
+    label: "Masuk Antrean Cetak",
+    cls: "bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/25",
+  },
+  PRINTING: {
+    label: "Sedang Dicetak & Disablon",
+    cls: "bg-brand-accent/10 text-brand-accent border-brand-accent/25",
+  },
+  PRESSING: {
+    label: "Sedang Dicetak & Disablon",
+    cls: "bg-brand-accent/10 text-brand-accent border-brand-accent/25",
+  },
+  QUALITY_CHECK: {
+    label: "Pengecekan Kualitas",
+    cls: "bg-violet-500/10 text-violet-600 dark:text-violet-400 border-violet-500/25",
+  },
+  PACKAGING: {
+    label: "Sedang Dikemas",
+    cls: "bg-violet-500/10 text-violet-600 dark:text-violet-400 border-violet-500/25",
+  },
+  READY_TO_SHIP: {
+    label: "Siap Diambil / Dikirim",
+    cls: "bg-teal-500/10 text-teal-600 dark:text-teal-400 border-teal-500/25",
+  },
+  SHIPPED: {
+    label: "Dalam Pengiriman",
+    cls: "bg-teal-500/10 text-teal-600 dark:text-teal-400 border-teal-500/25",
+  },
+  DELIVERED: {
+    label: "Sudah Sampai",
+    cls: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/25",
+  },
+  COMPLETED: {
+    label: "Selesai",
+    cls: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/25",
+  },
+  CANCELLED: {
+    label: "Dibatalkan",
+    cls: "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/25",
+  },
+  REFUNDED: {
+    label: "Dana Dikembalikan",
+    cls: "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/25",
+  },
+};
 
-function getStepIndex(status: string): number {
-  switch (status) {
-    case "DESIGN_REVIEW":
-      return 0;
-    case "PENDING_PAYMENT":
-      return 1;
-    case "PAYMENT_CONFIRMED":
-    case "IN_PRODUCTION_QUEUE":
-      return 2;
-    case "PRINTING":
-    case "PRESSING":
-      return 3;
-    case "QUALITY_CHECK":
-    case "PACKAGING":
-      return 4;
-    case "READY_TO_SHIP":
-    case "SHIPPED":
-    case "DELIVERED":
-      return 5;
-    case "COMPLETED":
-      return 6;
+function getDeliveryLabel(method: string): string {
+  switch (method) {
+    case "PICKUP":
+      return "Ambil di Workshop";
+    case "FREE_MAKASSAR":
+      return "Gratis Antar Makassar";
+    case "EXPEDITION":
+    case "NATIONAL":
+      return "Ekspedisi Luar Kota";
     default:
-      return -1;
+      return method.replace(/_/g, " ");
   }
 }
 
 function formatRupiah(n: number) {
-  return "Rp " + n.toLocaleString("id-ID");
+  return "Rp " + Number(n || 0).toLocaleString("id-ID");
 }
 
 function getPreviewSrc(url: string | null | undefined, updatedAt?: string | Date | null): string {
@@ -170,25 +209,14 @@ function getPreviewSrc(url: string | null | undefined, updatedAt?: string | Date
   return url.includes("?") ? `${url}&v=${v}` : `${url}?v=${v}`;
 }
 
-function getSizeBreakdown(items: OrderItemData[]): string {
-  const counts: Record<string, number> = {};
-  for (const it of items) {
-    const size = it.snapshotSize || "Std";
-    counts[size] = (counts[size] || 0) + it.quantity;
-  }
-  return Object.entries(counts)
-    .map(([size, qty]) => `${size} (${qty})`)
-    .join(", ");
-}
-
 export function isExpressOrder(order: { courierNotes?: string | null }): boolean {
   const n = order.courierNotes || "";
   return n.includes("[TIER:EXPRESS_24H]") || n.includes("EXPRESS");
 }
 
-function getOrderEta(order: OrderData): { badge: string; isExpress: boolean } {
+function getOrderEta(order: OrderData): string {
   if (isExpressOrder(order)) {
-    return { badge: "Express: Siap dalam 24 Jam", isExpress: true };
+    return "Layanan Kilat: estimasi siap ~24 jam";
   }
   const orderDate = new Date(order.createdAt);
   const targetDate = new Date(orderDate);
@@ -199,7 +227,7 @@ function getOrderEta(order: OrderData): { badge: string; isExpress: boolean } {
     day: "numeric",
     month: "short",
   });
-  return { badge: `Estimasi Selesai: ~${dateStr}`, isExpress: false };
+  return `Estimasi selesai ~${dateStr}`;
 }
 
 export function CustomerDashboardView({
@@ -209,9 +237,11 @@ export function CustomerDashboardView({
   user,
   ordersNextCursor,
   designsNextCursor,
+  addressesNextCursor,
   currentCursors,
-  scope = "mine",
   canSeeAll = false,
+  maxDesignsQuota = 30,
+  initialNotifications = [],
 }: CustomerDashboardViewProps) {
   const moreHref = (key: "ordersCursor" | "designsCursor" | "addressesCursor", val: string | null | undefined) => {
     if (!val) return null;
@@ -224,31 +254,52 @@ export function CustomerDashboardView({
   };
 
   const [currentUser, setCurrentUser] = useState(user);
-  const [activeTab, setActiveTab] = useState<"orders" | "designs" | "addresses" | "notifs" | "vouchers">("orders");
+  const [activeTab, setActiveTab] = useState<"orders" | "designs" | "account">("orders");
   const [orderFilter, setOrderFilter] = useState<"ALL" | "ACTIVE" | "SHIPPED" | "COMPLETED" | "CANCELLED">("ALL");
   const [copiedResi, setCopiedResi] = useState<string | null>(null);
+  const [copyError, setCopyError] = useState<string | null>(null);
   const [mounted, setMounted] = useState(false);
 
-  useEffect(() => {
-    setMounted(true);
-  }, []);
+  // Notifikasi drawer/modal ringkas lewat ikon lonceng di header
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [unreadNotifCount, setUnreadNotifCount] = useState(initialNotifications.length);
+  const [prefetchedNotifs, setPrefetchedNotifs] = useState<any[] | null>(initialNotifications);
 
-  // 1-Click Instant Add-to-Cart dari Wardrobe 3D
+  // Pesan langsung dari desain tersimpan
   const addItem = useCartStore((s) => s.addItem);
   const openCart = useCartStore((s) => s.openCart);
   const [orderingDesign, setOrderingDesign] = useState<DesignData | null>(null);
   const [orderDesignSize, setOrderDesignSize] = useState("L");
   const [orderDesignQty, setOrderDesignQty] = useState(1);
 
-  // Mini 3D viewer modal ringan
+  // Pratinjau desain modal
   const [previewDesign, setPreviewDesign] = useState<DesignData | null>(null);
   const [previewSide, setPreviewSide] = useState<"front" | "back" | "artwork">("front");
 
-  // Modal detail order
+  // Modal detail pesanan
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   const selectedOrder = selectedOrderId ? orders.find((o) => o.id === selectedOrderId) || null : null;
 
-  const [copyError, setCopyError] = useState<string | null>(null);
+  useEffect(() => {
+    setMounted(true);
+    try {
+      const seenAt = Number(localStorage.getItem("kaoskami_notif_seen") || 0);
+      const unread = initialNotifications.filter((i: any) => new Date(i.createdAt).getTime() > seenAt).length;
+      setUnreadNotifCount(unread);
+    } catch {}
+  }, [initialNotifications]);
+
+  useEffect(() => {
+    if (!notifOpen && !previewDesign && !orderingDesign) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (notifOpen) setNotifOpen(false);
+      if (previewDesign) setPreviewDesign(null);
+      if (orderingDesign) setOrderingDesign(null);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [notifOpen, previewDesign, orderingDesign]);
 
   const copyResi = async (resi: string) => {
     setCopyError(null);
@@ -270,13 +321,20 @@ export function CustomerDashboardView({
         document.body.removeChild(ta);
         if (!ok) throw new Error("copy-failed");
       } catch {
-        setCopyError("Gagal menyalin otomatis — silakan salin manual.");
+        setCopyError("Gagal menyalin otomatis — silakan salin nomor resi secara manual.");
         return;
       }
     }
     setCopiedResi(resi);
     setTimeout(() => setCopiedResi(null), 2500);
   };
+
+  // Hitungan checklist Siap Pesan Kilat
+  const isWaVerified = Boolean(currentUser?.phoneVerified && currentUser?.phoneNumber);
+  const hasAddress = addresses.length > 0;
+  const hasAgreement = Boolean(currentUser?.agreementAcceptedAt);
+  const readyCount = [isWaVerified, hasAddress, hasAgreement].filter(Boolean).length;
+  const isExpressReady = readyCount === 3;
 
   const orderCounts = useMemo(() => {
     let active = 0;
@@ -319,203 +377,229 @@ export function CustomerDashboardView({
   }, [orders, orderFilter]);
 
   return (
-    <div className="space-y-6 font-sans">
+    <div className="space-y-5 font-sans">
       {/* ============================================================== */}
-      {/* 1. HEADER IDENTITAS AKUN — FRAMELESS LIQUID GLASS              */}
+      {/* 1. HEADER AKUN BERSIH (CALM FLAT SURFACE + AVATAR + LONCENG)   */}
       {/* ============================================================== */}
       <section
         aria-label="Profil Pengguna"
-        className="p-6 sm:p-7 rounded-3xl bg-surface/70 dark:bg-black/40 backdrop-blur-2xl border border-border-subtle/80 dark:border-white/10 shadow-[0_12px_40px_rgba(0,0,0,0.25)] flex flex-col sm:flex-row sm:items-center justify-between gap-5 relative overflow-hidden"
+        className="p-5 sm:p-6 rounded-2xl bg-surface border border-border-subtle flex flex-col sm:flex-row sm:items-center justify-between gap-4"
       >
-        <div className="absolute -left-10 -top-10 w-40 h-40 bg-brand-accent/10 rounded-full blur-3xl pointer-events-none" />
-        <div className="flex items-center space-x-4 relative z-10">
-          {/* Avatar Simpel */}
-          <div className="w-14 h-14 rounded-2xl bg-brand-accent/15 border border-brand-accent/30 text-brand-accent flex items-center justify-center font-bold text-2xl shrink-0 shadow-inner">
-            {(currentUser?.name || "K")[0]?.toUpperCase()}
-          </div>
+        <div className="flex items-center gap-3.5 min-w-0">
+          <button
+            type="button"
+            onClick={() => setActiveTab("account")}
+            title="Ubah avatar & profil"
+            className="rounded-2xl focus:outline-none focus:ring-2 focus:ring-brand-accent/40 cursor-pointer shrink-0 transition-transform hover:scale-[1.03]"
+          >
+            <UserAvatar
+              image={currentUser?.image}
+              seed={currentUser?.id}
+              name={currentUser?.name}
+              size={52}
+              className="border border-border-subtle"
+            />
+          </button>
 
-          {/* Nama & Kontak */}
-          <div className="min-w-0">
-            <h1 className="font-bold text-xl sm:text-2xl uppercase tracking-tight text-text-primary truncate">
-              {currentUser?.name || "Pelanggan Kaos Kami"}
-            </h1>
-            <p className="text-xs text-text-muted mt-1 truncate">
-              {currentUser?.email || "—"} · {currentUser?.phoneNumber || "No. WA Belum Terdaftar"}
+          <div className="min-w-0 space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="font-display font-bold text-lg sm:text-xl tracking-tight text-text-primary truncate">
+                {currentUser?.name || "Pelanggan Kaos Kami"}
+              </h1>
+              {isWaVerified ? (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-600 dark:text-emerald-400 text-[11px] font-semibold">
+                  <ShieldCheck size={12} />
+                  <span>WA Terverifikasi</span>
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("account")}
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/25 text-amber-600 dark:text-amber-400 text-[11px] font-semibold hover:bg-amber-500/20 cursor-pointer transition-colors"
+                >
+                  <AlertCircle size={12} />
+                  <span>Verifikasi WA</span>
+                </button>
+              )}
+            </div>
+            <p className="text-xs text-text-muted truncate">
+              {currentUser?.email || "-"} · {currentUser?.phoneNumber || "Belum ada nomor WA"}
             </p>
           </div>
         </div>
 
-        {/* 1 Tombol Aksi Utama yang Jelas */}
-        <div className="shrink-0 relative z-10">
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => setNotifOpen(true)}
+            aria-label="Buka notifikasi pesanan"
+            className="relative px-3.5 py-2.5 rounded-xl bg-canvas border border-border-subtle hover:border-border-strong text-text-primary text-xs font-semibold flex items-center gap-2 cursor-pointer transition-colors"
+          >
+            <Bell size={15} className="text-text-muted" />
+            <span className="hidden sm:inline">Notifikasi</span>
+            {unreadNotifCount > 0 && (
+              <span className="px-1.5 py-0.2 rounded-full bg-brand-accent text-white text-[10px] font-bold leading-4">
+                {unreadNotifCount}
+              </span>
+            )}
+          </button>
+
           <Link
             href="/studio"
-            className="py-2.5 px-5 rounded-full bg-brand-accent text-canvas font-bold text-xs uppercase tracking-wider hover:brightness-110 active:scale-95 transition-all shadow-md flex items-center gap-2"
+            className="flex-1 sm:flex-none justify-center py-2.5 px-4 sm:px-5 rounded-xl bg-brand-accent text-white font-semibold text-xs hover:brightness-110 active:scale-[0.98] transition-[filter,transform] flex items-center gap-2"
           >
             <Sparkles size={14} />
-            <span>Buat Desain 3D</span>
+            <span>Buat Desain</span>
           </Link>
         </div>
       </section>
 
       {/* ============================================================== */}
-      {/* 2. RINGKASAN METRIK — 3 KARTU BERSIH & FOKUS                  */}
+      {/* 2. CHECKLIST SIAP PESAN KILAT (EXPRESS CHECKOUT READINESS)     */}
       {/* ============================================================== */}
-      <section aria-label="Statistik Akun" className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-        {/* Kartu 1: Pesanan Aktif */}
-        <div
-          onClick={() => {
-            setActiveTab("orders");
-            setOrderFilter("ACTIVE");
-          }}
-          className="p-5 rounded-3xl bg-surface/70 dark:bg-black/35 backdrop-blur-xl border border-border-subtle/60 dark:border-white/10 hover:border-brand-accent/40 transition-all duration-300 cursor-pointer shadow-sm hover:shadow-md hover:-translate-y-0.5 group space-y-1"
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-text-muted uppercase tracking-wider">
-              Pesanan Aktif
+      {isExpressReady ? (
+        <div className="px-4 py-2.5 rounded-xl bg-emerald-500/8 border border-emerald-500/20 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-400 font-medium">
+            <UserCheck size={15} className="shrink-0" />
+            <span>
+              <strong>Siap Pesan Kilat:</strong> Checkout lebih cepat tanpa ulang isi alamat atau verifikasi WA.
             </span>
-            <div className="w-7 h-7 rounded-lg bg-brand-accent/10 text-brand-accent flex items-center justify-center group-hover:scale-105 transition-transform">
-              <Package size={15} />
-            </div>
           </div>
-          <div className="flex items-baseline gap-2 pt-1">
-            <span className="text-2xl font-bold font-mono text-text-primary tabular-nums">
-              {orderCounts.active}
-            </span>
-            <span className="text-xs text-text-muted">dalam proses workshop</span>
-          </div>
+          <button
+            type="button"
+            onClick={() => setActiveTab("account")}
+            className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
+          >
+            Kelola Akun
+          </button>
         </div>
+      ) : (
+        <section
+          aria-label="Kelengkapan Siap Pesan Kilat"
+          className="p-3.5 sm:p-4 rounded-2xl bg-surface border border-border-subtle space-y-2.5 sm:space-y-3"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-bold text-text-primary">
+              Siap Pesan Kilat ({readyCount}/3)
+            </span>
+            <button
+              type="button"
+              onClick={() => setActiveTab("account")}
+              className="text-xs font-semibold text-brand-accent hover:underline cursor-pointer shrink-0"
+            >
+              Lengkapi sekarang →
+            </button>
+          </div>
 
-        {/* Kartu 2: Wardrobe Desain 3D */}
-        <div
-          onClick={() => setActiveTab("designs")}
-          className="p-5 rounded-3xl bg-surface/70 dark:bg-black/35 backdrop-blur-xl border border-border-subtle/60 dark:border-white/10 hover:border-brand-accent/40 transition-all duration-300 cursor-pointer shadow-sm hover:shadow-md hover:-translate-y-0.5 group space-y-1"
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-text-muted uppercase tracking-wider">
-              Wardrobe 3D
-            </span>
-            <div className="w-7 h-7 rounded-lg bg-surface-elevated text-text-muted flex items-center justify-center group-hover:scale-105 transition-transform">
-              <Layers size={15} />
-            </div>
-          </div>
-          <div className="flex items-baseline gap-2 pt-1">
-            <span className="text-2xl font-bold font-mono text-text-primary tabular-nums">
-              {designs.length}
-            </span>
-            <span className="text-xs text-text-muted">dari 5 kuota cloud</span>
-          </div>
-        </div>
+          <div className="hidden sm:grid sm:grid-cols-3 gap-2 text-xs">
+            <button
+              type="button"
+              onClick={() => setActiveTab("account")}
+              className={`px-3 py-2 rounded-xl border text-left flex items-center justify-between gap-2 cursor-pointer transition-colors ${
+                isWaVerified
+                  ? "bg-emerald-500/8 border-emerald-500/25 text-emerald-700 dark:text-emerald-400"
+                  : "bg-canvas border-border-subtle text-text-muted hover:border-brand-accent/40 hover:text-text-primary"
+              }`}
+            >
+              <span className="font-medium truncate">1. Nomor WA Terverifikasi</span>
+              {isWaVerified ? <CheckCircle2 size={14} className="shrink-0" /> : <ChevronRight size={14} className="shrink-0" />}
+            </button>
 
-        {/* Kartu 3: Total Pesanan Selesai */}
-        <div
-          onClick={() => {
-            setActiveTab("orders");
-            setOrderFilter("COMPLETED");
-          }}
-          className="p-5 rounded-3xl bg-surface/70 dark:bg-black/35 backdrop-blur-xl border border-border-subtle/60 dark:border-white/10 hover:border-emerald-500/40 transition-all duration-300 cursor-pointer shadow-sm hover:shadow-md hover:-translate-y-0.5 group space-y-1"
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-text-muted uppercase tracking-wider">
-              Pesanan Selesai
-            </span>
-            <div className="w-7 h-7 rounded-lg bg-emerald-500/10 text-emerald-400 flex items-center justify-center group-hover:scale-105 transition-transform">
-              <CheckCircle2 size={15} />
-            </div>
+            <button
+              type="button"
+              onClick={() => setActiveTab("account")}
+              className={`px-3 py-2 rounded-xl border text-left flex items-center justify-between gap-2 cursor-pointer transition-colors ${
+                hasAddress
+                  ? "bg-emerald-500/8 border-emerald-500/25 text-emerald-700 dark:text-emerald-400"
+                  : "bg-canvas border-border-subtle text-text-muted hover:border-brand-accent/40 hover:text-text-primary"
+              }`}
+            >
+              <span className="font-medium truncate">2. Alamat Pengiriman Utama</span>
+              {hasAddress ? <CheckCircle2 size={14} className="shrink-0" /> : <ChevronRight size={14} className="shrink-0" />}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab("account")}
+              className={`px-3 py-2 rounded-xl border text-left flex items-center justify-between gap-2 cursor-pointer transition-colors ${
+                hasAgreement
+                  ? "bg-emerald-500/8 border-emerald-500/25 text-emerald-700 dark:text-emerald-400"
+                  : "bg-canvas border-border-subtle text-text-muted hover:border-brand-accent/40 hover:text-text-primary"
+              }`}
+            >
+              <span className="font-medium truncate">3. Ketentuan & Garansi</span>
+              {hasAgreement ? <CheckCircle2 size={14} className="shrink-0" /> : <ChevronRight size={14} className="shrink-0" />}
+            </button>
           </div>
-          <div className="flex items-baseline gap-2 pt-1">
-            <span className="text-2xl font-bold font-mono text-text-primary tabular-nums">
-              {orderCounts.completed}
-            </span>
-            <span className="text-xs text-text-muted">riwayat sukses</span>
-          </div>
-        </div>
-      </section>
+        </section>
+      )}
 
       {/* ============================================================== */}
-      {/* 3. TABS NAVIGASI FRAMELESS SEGMENTED PILL                      */}
+      {/* 3. NAVIGASI 3 TAB UTAMA (RAPI DI DESKTOP & MOBILE)             */}
       {/* ============================================================== */}
       <nav
-        aria-label="Navigasi Menu Dashboard"
-        className="p-1 sm:p-1.5 rounded-full bg-surface-elevated/40 dark:bg-black/40 border border-border-subtle/60 dark:border-white/10 backdrop-blur-xl flex items-center gap-1 sm:gap-1.5 text-xs overflow-x-auto no-scrollbar shadow-inner max-w-full"
+        aria-label="Menu Dashboard Pelanggan"
+        className="grid grid-cols-3 sm:flex sm:items-center gap-1 border-b border-border-subtle pb-px"
       >
         <button
           type="button"
           onClick={() => setActiveTab("orders")}
-          className={`py-2 px-3.5 sm:px-4 rounded-full flex items-center gap-1.5 sm:gap-2 font-bold tracking-tight transition-all duration-200 whitespace-nowrap cursor-pointer ${
+          className={`px-2 sm:px-4 py-2.5 text-[11px] sm:text-sm font-semibold flex items-center justify-center sm:justify-start gap-1 sm:gap-1.5 border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
             activeTab === "orders"
-              ? "bg-brand-accent text-white shadow-[0_2px_12px_rgba(37,99,235,0.35)]"
-              : "text-text-muted hover:text-text-primary hover:bg-white/5"
+              ? "border-brand-accent text-brand-accent"
+              : "border-transparent text-text-muted hover:text-text-primary"
           }`}
         >
-          <Package size={14} />
-          <span>Pesanan Saya ({orders.length})</span>
+          <Package size={14} className="shrink-0" />
+          <span>Pesanan</span>
+          <span className="px-1.5 py-0.2 rounded-full bg-surface-elevated text-text-muted text-[10px] sm:text-[11px] font-mono">
+            {orders.length}
+          </span>
         </button>
 
         <button
           type="button"
           onClick={() => setActiveTab("designs")}
-          className={`py-2 px-3.5 sm:px-4 rounded-full flex items-center gap-1.5 sm:gap-2 font-bold tracking-tight transition-all duration-200 whitespace-nowrap cursor-pointer ${
+          className={`px-2 sm:px-4 py-2.5 text-[11px] sm:text-sm font-semibold flex items-center justify-center sm:justify-start gap-1 sm:gap-1.5 border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
             activeTab === "designs"
-              ? "bg-brand-accent text-white shadow-[0_2px_12px_rgba(37,99,235,0.35)]"
-              : "text-text-muted hover:text-text-primary hover:bg-white/5"
+              ? "border-brand-accent text-brand-accent"
+              : "border-transparent text-text-muted hover:text-text-primary"
           }`}
         >
-          <Layers size={14} />
-          <span>Koleksi Desain 3D ({designs.length}/5)</span>
+          <Layers size={14} className="shrink-0" />
+          <span className="sm:hidden">Desain</span>
+          <span className="hidden sm:inline">Desain Saya</span>
+          <span className="px-1.5 py-0.2 rounded-full bg-surface-elevated text-text-muted text-[10px] sm:text-[11px] font-mono">
+            {designs.length}
+          </span>
         </button>
 
         <button
           type="button"
-          onClick={() => setActiveTab("addresses")}
-          className={`py-2 px-3.5 sm:px-4 rounded-full flex items-center gap-1.5 sm:gap-2 font-bold tracking-tight transition-all duration-200 whitespace-nowrap cursor-pointer ${
-            activeTab === "addresses"
-              ? "bg-brand-accent text-white shadow-[0_2px_12px_rgba(37,99,235,0.35)]"
-              : "text-text-muted hover:text-text-primary hover:bg-white/5"
+          onClick={() => setActiveTab("account")}
+          className={`px-2 sm:px-4 py-2.5 text-[11px] sm:text-sm font-semibold flex items-center justify-center sm:justify-start gap-1 sm:gap-1.5 border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
+            activeTab === "account"
+              ? "border-brand-accent text-brand-accent"
+              : "border-transparent text-text-muted hover:text-text-primary"
           }`}
         >
-          <MapPin size={14} />
-          <span>Profil & Alamat ({addresses.length})</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab("notifs")}
-          className={`py-2 px-3.5 sm:px-4 rounded-full flex items-center gap-1.5 sm:gap-2 font-bold tracking-tight transition-all duration-200 whitespace-nowrap cursor-pointer ${
-            activeTab === "notifs"
-              ? "bg-brand-accent text-white shadow-[0_2px_12px_rgba(37,99,235,0.35)]"
-              : "text-text-muted hover:text-text-primary hover:bg-white/5"
-          }`}
-        >
-          <Bell size={14} />
-          <span>Notifikasi</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab("vouchers")}
-          className={`py-2 px-3.5 sm:px-4 rounded-full flex items-center gap-1.5 sm:gap-2 font-bold tracking-tight transition-all duration-200 whitespace-nowrap cursor-pointer ${
-            activeTab === "vouchers"
-              ? "bg-brand-accent text-white shadow-[0_2px_12px_rgba(37,99,235,0.35)]"
-              : "text-text-muted hover:text-text-primary hover:bg-white/5"
-          }`}
-        >
-          <Tag size={14} />
-          <span>Voucher Toko</span>
+          <MapPin size={14} className="shrink-0" />
+          <span className="sm:hidden">Akun & Alamat</span>
+          <span className="hidden sm:inline">Akun, Alamat & Voucher</span>
         </button>
       </nav>
 
       {/* ============================================================== */}
-      {/* TAB 1: DAFTAR PESANAN                                          */}
+      {/* TAB 1: PESANAN                                                 */}
       {/* ============================================================== */}
       {activeTab === "orders" && (
         <div className="space-y-4">
-          {/* Filter Status Sederhana */}
           {orders.length > 0 && (
-            <div className="flex flex-wrap items-center gap-2 pb-1">
+            <div className="flex items-center gap-2 overflow-x-auto pb-1">
               {[
                 { key: "ALL", label: "Semua", count: orderCounts.all },
-                { key: "ACTIVE", label: "Sedang Diproses", count: orderCounts.active },
-                { key: "SHIPPED", label: "Siap & Dikirim", count: orderCounts.shipped },
+                { key: "ACTIVE", label: "Diproses", count: orderCounts.active },
+                { key: "SHIPPED", label: "Dikirim", count: orderCounts.shipped },
                 { key: "COMPLETED", label: "Selesai", count: orderCounts.completed },
                 { key: "CANCELLED", label: "Dibatalkan", count: orderCounts.cancelled },
               ].map((tab) => (
@@ -523,18 +607,16 @@ export function CustomerDashboardView({
                   key={tab.key}
                   type="button"
                   onClick={() => setOrderFilter(tab.key as any)}
-                  className={`py-1.5 px-3.5 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer backdrop-blur-md ${
+                  className={`py-1.5 px-3 rounded-full text-xs font-semibold transition-colors flex items-center gap-1.5 whitespace-nowrap cursor-pointer border ${
                     orderFilter === tab.key
-                      ? "bg-brand-accent text-white shadow-[0_2px_12px_rgba(37,99,235,0.35)]"
-                      : "bg-surface/80 dark:bg-black/30 border border-border-subtle/80 dark:border-white/10 text-text-muted hover:text-text-primary hover:border-brand-accent/40"
+                      ? "bg-brand-accent text-white border-brand-accent"
+                      : "bg-surface border-border-subtle text-text-muted hover:text-text-primary"
                   }`}
                 >
                   <span>{tab.label}</span>
                   <span
-                    className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono ${
-                      orderFilter === tab.key
-                        ? "bg-black/20 text-white"
-                        : "bg-black/5 dark:bg-white/10 text-text-muted"
+                    className={`text-[10px] font-mono ${
+                      orderFilter === tab.key ? "text-white/90" : "text-text-muted"
                     }`}
                   >
                     {tab.count}
@@ -544,277 +626,208 @@ export function CustomerDashboardView({
             </div>
           )}
 
-          {/* Empty State */}
+          {copyError && (
+            <p className="text-xs text-amber-500 px-1">{copyError}</p>
+          )}
+
           {orders.length === 0 ? (
-            <div className="p-8 sm:p-10 text-center rounded-3xl bg-surface/70 dark:bg-black/35 backdrop-blur-2xl border border-border-subtle/80 dark:border-white/10 text-text-muted space-y-3 shadow-[0_12px_40px_rgba(0,0,0,0.15)]">
+            <div className="p-8 sm:p-10 text-center rounded-2xl bg-surface border border-border-subtle text-text-muted space-y-3">
               <Package size={32} className="mx-auto text-text-muted/60" />
-              <p className="text-sm font-bold text-text-primary">Belum Ada Pesanan Aktif</p>
+              <p className="text-sm font-bold text-text-primary">Belum Ada Pesanan</p>
               <p className="text-xs max-w-sm mx-auto text-text-muted">
-                Buka 3D Studio untuk mulai mendesain pakaian sablon DTF impian Anda.
+                Buka Studio Desain untuk membuat kaos atau hoodie sablon sesuai selera Anda.
               </p>
               <Link
                 href="/studio"
-                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-brand-accent text-canvas text-xs font-bold uppercase hover:brightness-110 shadow-md transition-all"
+                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-brand-accent text-white text-xs font-semibold hover:brightness-110 transition-[filter]"
               >
                 <Sparkles size={13} />
-                <span>Mulai Desain 3D</span>
+                <span>Mulai Desain</span>
               </Link>
             </div>
           ) : filteredOrders.length === 0 ? (
-            <div className="p-8 text-center rounded-3xl bg-surface/70 dark:bg-black/35 backdrop-blur-xl border border-border-subtle/80 dark:border-white/10 text-text-muted space-y-2">
-              <p className="text-xs font-bold text-text-primary">
-                Tidak ada pesanan dengan filter status ini.
+            <div className="p-8 text-center rounded-2xl bg-surface border border-border-subtle text-text-muted space-y-2.5">
+              <p className="text-xs font-semibold text-text-primary">
+                Tidak ada pesanan pada filter status ini.
               </p>
               <button
                 type="button"
                 onClick={() => setOrderFilter("ALL")}
-                className="px-4 py-1.5 rounded-full bg-surface/80 border border-border-subtle hover:border-brand-accent text-brand-accent text-xs font-bold cursor-pointer transition-all"
+                className="px-4 py-1.5 rounded-xl bg-canvas border border-border-subtle hover:border-brand-accent text-brand-accent text-xs font-semibold cursor-pointer"
               >
                 Tampilkan Semua ({orders.length})
               </button>
             </div>
           ) : (
-            filteredOrders.map((order) => {
-              const currentStepIdx = getStepIndex(order.status);
-              const isCancelled = order.status === "CANCELLED" || order.status === "REFUNDED";
-              const isFinished = order.status === "COMPLETED";
-              const eta = getOrderEta(order);
-              const sizeBreakdown = getSizeBreakdown(order.items);
-              const totalPcs = order.items.reduce((s, it) => s + it.quantity, 0);
+            <div className="space-y-3">
+              {filteredOrders.map((order) => {
+                const statusMeta = STATUS_DISPLAY[order.status] || {
+                  label: order.status.replace(/_/g, " "),
+                  cls: "bg-surface-elevated text-text-primary border-border-subtle",
+                };
+                const isCancelled = order.status === "CANCELLED" || order.status === "REFUNDED";
+                const isFinished = order.status === "COMPLETED";
+                const firstItem = order.items[0];
+                const extraItemsCount = Math.max(0, order.items.length - 1);
+                const totalPcs = order.items.reduce((s, it) => s + it.quantity, 0);
 
-              return (
-                <div
-                  key={order.id}
-                  onClick={(e) => {
-                    const t = e.target as HTMLElement | null;
-                    if (t?.closest?.("button, a, input, textarea, select")) return;
-                    setSelectedOrderId(order.id);
-                  }}
-                  className="rounded-3xl bg-surface/75 dark:bg-black/40 backdrop-blur-2xl border border-border-subtle/80 dark:border-white/10 p-5 sm:p-6 space-y-4 shadow-[0_8px_30px_rgba(0,0,0,0.12)] hover:border-brand-accent/50 hover:shadow-[0_12px_36px_rgba(37,99,235,0.15)] transition-all cursor-pointer"
-                  title="Klik untuk detail pesanan"
-                >
-                  {/* Top Bar: Nomor Pesanan, Status & Total */}
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-border-subtle">
-                    <div className="space-y-0.5">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono font-bold text-text-primary text-sm">
-                          {order.orderNumber}
-                        </span>
-                        <span
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase border ${
-                            isCancelled
-                              ? "bg-rose-500/10 text-rose-500 border-rose-500/30"
-                              : order.status === "COMPLETED"
-                              ? "bg-emerald-500/10 text-emerald-500 border-emerald-500/30"
-                              : order.status === "DESIGN_REVIEW"
-                              ? "bg-amber-500/15 text-amber-500 border-amber-500/30"
-                              : order.status === "PENDING_PAYMENT"
-                              ? "bg-sky-500/15 text-sky-500 border-sky-500/30"
-                              : "bg-brand-accent/15 text-brand-accent border-brand-accent/30"
-                          }`}
-                        >
-                          {order.status === "DESIGN_REVIEW"
-                            ? "Review Desain"
-                            : order.status === "PENDING_PAYMENT"
-                            ? "Menunggu Bayar"
-                            : order.status.replace(/_/g, " ")}
+                return (
+                  <div
+                    key={order.id}
+                    onClick={(e) => {
+                      const t = e.target as HTMLElement | null;
+                      if (t?.closest?.("button, a, input, textarea, select")) return;
+                      setSelectedOrderId(order.id);
+                    }}
+                    className="rounded-2xl bg-surface border border-border-subtle p-4 sm:p-5 space-y-3.5 hover:border-brand-accent/40 transition-colors cursor-pointer"
+                    title="Klik untuk melihat detail & perjalanan pesanan"
+                  >
+                    {/* Top Row: Nomor Order + Status + Total */}
+                    <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2 pb-3 border-b border-border-subtle/70">
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-mono font-bold text-text-primary text-sm">
+                            {order.orderNumber}
+                          </span>
+                          <span
+                            className={`px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${statusMeta.cls}`}
+                          >
+                            {statusMeta.label}
+                          </span>
+                        </div>
+                        <p className="text-text-muted text-[11px]">
+                          {new Date(order.createdAt).toLocaleDateString("id-ID", {
+                            day: "numeric",
+                            month: "short",
+                            year: "numeric",
+                          })}{" "}
+                          · {getDeliveryLabel(order.deliveryMethod)}
+                          {!isCancelled && !isFinished ? ` · ${getOrderEta(order)}` : ""}
+                        </p>
+                      </div>
+
+                      <div className="text-left sm:text-right shrink-0">
+                        <span className="text-[11px] text-text-muted block">Total</span>
+                        <span className="font-mono font-bold text-brand-accent text-base">
+                          {formatRupiah(order.totalIdr)}
                         </span>
                       </div>
-                      <p className="text-text-muted text-[11px]">
-                        Dipesan:{" "}
-                        {new Date(order.createdAt).toLocaleDateString("id-ID", {
-                          day: "numeric",
-                          month: "short",
-                          year: "numeric",
-                        })}{" "}
-                        · Pengiriman: <strong>{order.deliveryMethod}</strong>
-                      </p>
                     </div>
 
-                    <div className="text-left sm:text-right">
-                      <span className="text-[10px] text-text-muted block">Total Pesanan:</span>
-                      <span className="font-mono font-bold text-brand-accent text-base">
-                        {formatRupiah(order.totalIdr)}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Production ETA Badge (Hanya jika aktif) */}
-                  {!isCancelled && !isFinished && (
-                    <div className="px-3 py-1.5 rounded-lg text-xs flex items-center gap-2 bg-brand-accent/10 border border-brand-accent/20 text-brand-accent">
-                      <Clock size={13} className="shrink-0" />
-                      <span>{eta.badge}</span>
-                    </div>
-                  )}
-
-                  {/* Visual Stepper Ringkas */}
-                  {!isCancelled && currentStepIdx >= 0 && (
-                    <div className="py-1">
-                      <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
-                        {ORDER_STEPS.map((step, idx) => {
-                          const isDone = currentStepIdx > idx;
-                          const isCurrent = currentStepIdx === idx;
-                          return (
-                            <div key={step.key} className="space-y-1 text-center">
-                              <div className="flex items-center justify-center">
-                                <div
-                                  className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold transition-all ${
-                                    isDone
-                                      ? "bg-emerald-500 text-white"
-                                      : isCurrent
-                                      ? "bg-brand-accent text-canvas ring-3 ring-brand-accent/20 animate-pulse font-black"
-                                      : "bg-surface-elevated border border-border-subtle text-text-muted"
-                                  }`}
-                                >
-                                  {isDone ? <Check size={12} /> : idx + 1}
-                                </div>
-                              </div>
-                              <span
-                                className={`block text-[10.5px] font-bold ${
-                                  isCurrent
-                                    ? "text-brand-accent"
-                                    : isDone
-                                    ? "text-text-primary"
-                                    : "text-text-muted"
-                                }`}
-                              >
-                                {step.label}
-                              </span>
-                            </div>
-                          );
-                        })}
+                    {/* Ringkasan Item Ringkas */}
+                    {firstItem && (
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <div className="min-w-0">
+                          <p className="font-semibold text-text-primary truncate">
+                            {firstItem.snapshotName}
+                            {extraItemsCount > 0 ? ` (+${extraItemsCount} item lain)` : ""}
+                          </p>
+                          <p className="text-[11px] text-text-muted">
+                            {firstItem.snapshotSize} · {firstItem.snapshotColorName} · Total {totalPcs} pcs
+                          </p>
+                        </div>
                       </div>
-                    </div>
-                  )}
+                    )}
 
-                  {/* Resi Box jika ada */}
-                  {order.trackingNumber && (
-                    <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-between text-xs">
-                      <div className="flex items-center gap-2">
-                        <Truck size={15} className="text-emerald-400 shrink-0" />
-                        <div>
-                          <span className="text-text-muted block text-[10px]">NOMOR RESI:</span>
-                          <span className="font-mono font-bold text-emerald-400">
+                    {/* Resi Pengiriman (bila ada) */}
+                    {order.trackingNumber && (
+                      <div className="px-3 py-2 rounded-xl bg-emerald-500/8 border border-emerald-500/25 flex items-center justify-between gap-2 text-xs">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <Truck size={14} className="text-emerald-500 shrink-0" />
+                          <span className="text-text-muted text-[11px] shrink-0">Resi:</span>
+                          <span className="font-mono font-bold text-emerald-600 dark:text-emerald-400 truncate">
                             {order.trackingNumber}
                           </span>
                         </div>
+                        <button
+                          type="button"
+                          onClick={() => copyResi(order.trackingNumber!)}
+                          className="py-1 px-2.5 rounded-lg bg-surface border border-border-subtle hover:border-emerald-500 text-text-primary font-semibold text-[11px] flex items-center gap-1 cursor-pointer shrink-0"
+                        >
+                          {copiedResi === order.trackingNumber ? <Check size={12} className="text-emerald-500" /> : <Copy size={12} />}
+                          <span>{copiedResi === order.trackingNumber ? "Tersalin" : "Salin"}</span>
+                        </button>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => copyResi(order.trackingNumber!)}
-                        className="py-1 px-2.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-400 font-bold text-[11px] flex items-center gap-1 cursor-pointer"
-                      >
-                        {copiedResi === order.trackingNumber ? <Check size={12} /> : <Copy size={12} />}
-                        <span>{copiedResi === order.trackingNumber ? "Tersalin" : "Salin"}</span>
-                      </button>
-                    </div>
-                  )}
+                    )}
 
-                  {/* Daftar Item */}
-                  <div className="space-y-1.5">
-                    <div className="divide-y divide-border-subtle bg-black/5 dark:bg-white/5 rounded-xl p-3 text-xs space-y-2">
-                      {order.items.map((item, idx) => (
-                        <div key={item.id} className="pt-2 first:pt-0 flex justify-between items-center gap-2">
-                          <div>
-                            <span className="font-bold text-text-primary block">
-                              #{idx + 1}. {item.snapshotName}
-                            </span>
-                            <span className="text-[11px] text-text-muted">
-                              Ukuran: <strong className="text-text-primary">{item.snapshotSize}</strong> · Warna:{" "}
-                              <strong className="text-text-primary">{item.snapshotColorName}</strong> · Qty:{" "}
-                              <strong className="text-brand-accent font-mono">{item.quantity} pcs</strong>
-                            </span>
-                          </div>
-                          <span className="font-mono font-bold text-text-primary shrink-0">
-                            {formatRupiah(item.lineTotalIdr)}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
+                    {/* Footer Aksi Bersih (Maksimal 1 Tombol Utama + Detail + Utilitas Ringan) */}
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        {order.status === "PENDING_PAYMENT" ? (
+                          <button
+                            type="button"
+                            onClick={() => setSelectedOrderId(order.id)}
+                            className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs flex items-center gap-1.5 cursor-pointer transition-colors"
+                          >
+                            <CreditCard size={13} />
+                            <span>Bayar Sekarang</span>
+                          </button>
+                        ) : order.status === "COMPLETED" || order.status === "DELIVERED" ? (
+                          <ReorderButton
+                            userId={order.userId || user?.id || ""}
+                            items={(order.items || []).map((it) => ({
+                              productVariantId: it.productVariantId,
+                              designId: it.designId,
+                              quantity: it.quantity,
+                              unitPriceIdr: it.unitPriceIdr,
+                              name: it.snapshotName,
+                              size: it.snapshotSize,
+                              colorName: it.snapshotColorName,
+                              image: it.snapshotImageUrl,
+                            }))}
+                          />
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setSelectedOrderId(order.id)}
+                            className="px-3.5 py-2 rounded-xl bg-brand-accent text-white font-semibold text-xs flex items-center gap-1.5 hover:brightness-110 cursor-pointer transition-[filter]"
+                          >
+                            <Clock size={13} />
+                            <span>Lacak & Detail</span>
+                          </button>
+                        )}
 
-                  {/* Tombol Aksi Bawah */}
-                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-border-subtle/50">
-                    <span className="text-[11px] font-mono text-text-muted">
-                      ID: {order.id.slice(0, 8)}…
-                    </span>
-
-                    <div className="flex flex-wrap items-center gap-2">
-                      {order.status === "PENDING_PAYMENT" && (
                         <button
                           type="button"
                           onClick={() => setSelectedOrderId(order.id)}
-                          className="px-3.5 py-1.5 rounded-full bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs flex items-center gap-1 shadow-sm transition-all cursor-pointer animate-pulse"
+                          className="px-3 py-2 rounded-xl bg-canvas border border-border-subtle hover:border-border-strong text-text-primary font-semibold text-xs flex items-center gap-1 cursor-pointer transition-colors"
                         >
-                          <CreditCard size={12} />
-                          <span>Bayar QRIS</span>
+                          <span>Detail</span>
+                          <ChevronRight size={13} />
                         </button>
-                      )}
+                      </div>
 
-                      {order.status === "DESIGN_REVIEW" && (
+                      <div className="flex items-center gap-1.5">
                         <button
                           type="button"
-                          onClick={() => setSelectedOrderId(order.id)}
-                          className="px-3 py-1.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-500 font-bold text-xs flex items-center gap-1 cursor-pointer"
+                          onClick={() => {
+                            window.dispatchEvent(
+                              new CustomEvent("open-kamito-chat", {
+                                detail: { orderId: order.id, orderNumber: order.orderNumber },
+                              })
+                            );
+                          }}
+                          className="px-2.5 py-1.5 rounded-lg text-text-muted hover:text-text-primary hover:bg-surface-elevated text-[11px] font-medium flex items-center gap-1 cursor-pointer transition-colors"
                         >
-                          <Clock size={12} />
-                          <span>Kurasi Bengkel</span>
+                          <MessageSquare size={12} />
+                          <span>Tanya CS</span>
                         </button>
-                      )}
 
-                      <button
-                        type="button"
-                        onClick={() => setSelectedOrderId(order.id)}
-                        className="px-3.5 py-1.5 rounded-full bg-surface/90 dark:bg-white/5 border border-border-subtle/80 dark:border-white/10 hover:border-brand-accent text-text-primary font-bold text-xs flex items-center gap-1 cursor-pointer transition-all"
-                      >
-                        <span>Detail</span>
-                        <ChevronRight size={12} />
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          window.dispatchEvent(
-                            new CustomEvent("open-kamito-chat", {
-                              detail: { orderId: order.id, orderNumber: order.orderNumber },
-                            })
-                          );
-                        }}
-                        className="px-3.5 py-1.5 rounded-full bg-surface/90 dark:bg-white/5 border border-border-subtle/80 dark:border-white/10 hover:border-amber-500 text-text-primary font-bold text-xs flex items-center gap-1.5 cursor-pointer transition-all"
-                      >
-                        <MessageSquare size={12} className="text-amber-500" />
-                        <span>Tanya CS</span>
-                      </button>
-
-                      <ReorderButton
-                        userId={order.userId || user?.id || ""}
-                        items={(order.items || []).map((it) => ({
-                          productVariantId: it.productVariantId,
-                          designId: it.designId,
-                          quantity: it.quantity,
-                          unitPriceIdr: it.unitPriceIdr,
-                          name: it.snapshotName,
-                          size: it.snapshotSize,
-                          colorName: it.snapshotColorName,
-                          image: it.snapshotImageUrl,
-                        }))}
-                      />
-
-                      <Link
-                        href={`/orders/${order.id}`}
-                        className="px-3.5 py-1.5 rounded-full bg-surface/90 dark:bg-white/5 border border-border-subtle/80 dark:border-white/10 hover:border-brand-accent text-text-primary font-bold text-xs flex items-center gap-1 transition-all"
-                      >
-                        <Printer size={12} className="text-brand-accent" />
-                        <span>{order.status === "PENDING_PAYMENT" ? "Tagihan" : "Invoice"}</span>
-                      </Link>
+                        <Link
+                          href={`/orders/${order.id}`}
+                          className="px-2.5 py-1.5 rounded-lg text-text-muted hover:text-text-primary hover:bg-surface-elevated text-[11px] font-medium flex items-center gap-1 transition-colors"
+                        >
+                          <Printer size={12} />
+                          <span>{order.status === "PENDING_PAYMENT" ? "Tagihan" : "Nota"}</span>
+                        </Link>
+                      </div>
                     </div>
                   </div>
-                </div>
-              );
-            })
+                );
+              })}
+            </div>
           )}
 
-          {/* Muat 25 berikutnya */}
           {(() => {
             const href = moreHref("ordersCursor", ordersNextCursor);
             if (!href) return null;
@@ -822,15 +835,14 @@ export function CustomerDashboardView({
               <div className="pt-2 text-center">
                 <Link
                   href={href}
-                  className="inline-block px-4 py-2 rounded-xl bg-surface border border-border-subtle hover:border-brand-accent text-brand-accent text-xs font-bold"
+                  className="inline-block px-4 py-2 rounded-xl bg-surface border border-border-subtle hover:border-brand-accent text-brand-accent text-xs font-semibold"
                 >
-                  Muat 25 Pesanan Berikutnya
+                  Muat Pesanan Sebelumnya
                 </Link>
               </div>
             );
           })()}
 
-          {/* Modal detail */}
           {selectedOrder && (
             <OrderDetailModal
               order={selectedOrder}
@@ -842,32 +854,32 @@ export function CustomerDashboardView({
       )}
 
       {/* ============================================================== */}
-      {/* TAB 2: KOLEKSI DESAIN 3D WARDROBE                              */}
+      {/* TAB 2: DESAIN SAYA                                             */}
       {/* ============================================================== */}
       {activeTab === "designs" && (
         <div className="space-y-4">
-          <div className="p-4 sm:p-5 rounded-2xl bg-surface/70 dark:bg-black/35 backdrop-blur-xl border border-border-subtle/80 dark:border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs shadow-sm">
-            <span className="font-bold text-text-primary">
-              Kapasitas Wardrobe Cloud: {Math.min(designs.length, 5)} / 5 Slot Terpakai
+          <div className="px-4 py-3 rounded-xl bg-surface border border-border-subtle flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+            <span className="font-semibold text-text-primary">
+              {designs.length} Desain Tersimpan
             </span>
             <span className="text-text-muted text-[11px]">
-              Tersedia {Math.max(0, 5 - designs.length)} slot desain lagi
+              Kapasitas simpan maksimal {maxDesignsQuota} desain di akun Anda
             </span>
           </div>
 
           {designs.length === 0 ? (
-            <div className="p-8 sm:p-10 text-center rounded-3xl bg-surface/70 dark:bg-black/35 backdrop-blur-2xl border border-border-subtle/80 dark:border-white/10 text-text-muted space-y-3 shadow-sm">
+            <div className="p-8 sm:p-10 text-center rounded-2xl bg-surface border border-border-subtle text-text-muted space-y-3">
               <Layers size={32} className="mx-auto text-text-muted/60" />
               <p className="text-sm font-bold text-text-primary">Belum Ada Desain Tersimpan</p>
               <p className="text-xs max-w-sm mx-auto text-text-muted">
-                Buka 3D Studio, posisikan artwork sablon kustom Anda, lalu klik Simpan ke Wardrobe!
+                Buka Studio Desain, pasang gambar atau teks pilihan Anda, lalu simpan agar mudah dipesan kapan saja.
               </p>
               <Link
                 href="/studio"
-                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-brand-accent text-canvas text-xs font-bold uppercase hover:brightness-110 shadow-md transition-all"
+                className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-brand-accent text-white text-xs font-semibold hover:brightness-110 transition-[filter]"
               >
                 <Sparkles size={13} />
-                <span>Mulai Desain 3D</span>
+                <span>Buka Studio Desain</span>
               </Link>
             </div>
           ) : (
@@ -875,11 +887,10 @@ export function CustomerDashboardView({
               {designs.map((design) => (
                 <div
                   key={design.id}
-                  className="rounded-3xl bg-surface/75 dark:bg-black/40 backdrop-blur-2xl border border-border-subtle/80 dark:border-white/10 overflow-hidden space-y-3.5 p-4 hover:border-brand-accent/50 hover:shadow-[0_12px_36px_rgba(37,99,235,0.12)] transition-all shadow-sm flex flex-col justify-between"
+                  className="rounded-2xl bg-surface border border-border-subtle p-4 space-y-3 hover:border-brand-accent/40 transition-colors flex flex-col justify-between"
                 >
                   <div className="space-y-2.5">
-                    {/* Visual 3D Preview Image Thumbnail (Hero Proportion) */}
-                    <div className="w-full h-56 rounded-xl bg-black/10 dark:bg-black/25 border border-border-subtle overflow-hidden flex items-center justify-center relative">
+                    <div className="w-full h-52 rounded-xl bg-canvas border border-border-subtle overflow-hidden flex items-center justify-center relative">
                       {(design.previewImageFrontUrl || design.previewImageBackUrl) &&
                       /^(https?:\/\/|data:image\/|\/)/.test(
                         (design.previewImageFrontUrl || design.previewImageBackUrl) as string
@@ -892,16 +903,17 @@ export function CustomerDashboardView({
                           )}
                           alt={design.title}
                           loading="lazy"
-                          className="w-full h-full object-contain p-1.5 hover:scale-105 transition-transform duration-300"
+                          className="w-full h-full object-contain p-2 hover:scale-[1.03] transition-transform duration-300"
                         />
                       ) : (
-                        <div className="text-center space-y-1.5 p-3">
-                          <div
-                            className="w-10 h-10 rounded-xl mx-auto border border-border-strong shadow-sm"
-                            style={{ backgroundColor: design.colorHex }}
+                        <div className="text-center space-y-1.5 p-3 flex flex-col items-center justify-center">
+                          <GarmentSilhouette
+                            slug={design.category?.slug}
+                            title={design.title}
+                            colorHex={design.colorHex}
                           />
-                          <span className="text-[10px] text-text-muted block font-mono">
-                            {design.colorName}
+                          <span className="text-[11px] font-medium text-text-muted">
+                            {design.colorName} · {design.size}
                           </span>
                         </div>
                       )}
@@ -912,35 +924,31 @@ export function CustomerDashboardView({
                           setPreviewSide("front");
                           setPreviewDesign(design);
                         }}
-                        className="absolute bottom-2 left-2 flex items-center gap-1 px-2.5 py-1 rounded-lg bg-black/70 hover:bg-brand-accent text-white text-[10px] font-bold uppercase backdrop-blur-xs transition-all cursor-pointer"
-                        title="Intip pratinjau"
+                        className="absolute bottom-2 left-2 flex items-center gap-1 px-2.5 py-1 rounded-lg bg-black/70 hover:bg-brand-accent text-white text-[11px] font-semibold transition-colors cursor-pointer"
+                        title="Lihat tampilan penuh"
                       >
-                        <Eye size={11} />
-                        <span>Intip</span>
+                        <Eye size={12} />
+                        <span>Lihat</span>
                       </button>
                     </div>
 
-                    {/* Card Title & Specs */}
-                    <div className="space-y-0.5">
-                      <h3 className="font-bold text-text-primary text-xs truncate" title={design.title}>
-                        {design.title}
-                      </h3>
-                      <p className="text-[11px] text-text-muted truncate">
-                        {design.size} · {design.colorName}
-                      </p>
-                    </div>
-
-                    {/* Estimated Price */}
-                    <div className="p-2 rounded-lg bg-black/5 dark:bg-white/5 border border-border-subtle flex items-center justify-between text-xs">
-                      <span className="text-text-muted text-[10px]">Estimasi:</span>
-                      <span className="font-bold text-brand-accent font-mono">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <h3 className="font-bold text-text-primary text-sm line-clamp-2 leading-snug" title={design.title}>
+                          {design.title}
+                        </h3>
+                        <p className="text-[11px] text-text-muted truncate mt-0.5">
+                          {design.size} · {design.colorName}
+                        </p>
+                      </div>
+                      <span className="font-mono font-bold text-brand-accent text-xs shrink-0 pt-0.5">
                         {formatRupiah(design.calculatedPriceIdr)}
                       </span>
                     </div>
                   </div>
 
-                  {/* Actions Toolbar */}
-                  <div className="space-y-1.5 pt-2 border-t border-border-subtle">
+                  {/* Toolbar Bawah: Pesan + Edit + Menu Titik Tiga */}
+                  <div className="flex items-center gap-2 pt-2 border-t border-border-subtle/70">
                     <button
                       type="button"
                       onClick={() => {
@@ -948,52 +956,33 @@ export function CustomerDashboardView({
                         setOrderDesignSize(design.size || "L");
                         setOrderDesignQty(1);
                       }}
-                      className="w-full py-2.5 px-4 rounded-full bg-brand-accent hover:brightness-110 active:scale-98 text-canvas font-bold text-center flex items-center justify-center gap-1.5 transition-all text-xs uppercase shadow-md cursor-pointer"
+                      className="flex-1 h-9 px-3 rounded-xl bg-brand-accent hover:brightness-110 text-white font-semibold text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-[filter]"
                     >
-                      <ShoppingBag size={13} className="shrink-0" />
-                      <span>Pesan Sekarang</span>
+                      <ShoppingBag size={13} />
+                      <span>Pesan</span>
                     </button>
 
-                    <div className="grid grid-cols-2 gap-2">
-                      <Link
-                        href={`/studio?designId=${design.id}`}
-                        className="py-2 px-3 rounded-full bg-surface/90 dark:bg-white/5 border border-border-subtle/80 dark:border-white/10 hover:border-brand-accent text-text-primary font-bold text-center flex items-center justify-center gap-1.5 transition-all text-[11px] uppercase hover:text-brand-accent cursor-pointer"
-                      >
-                        <Sparkles size={11} className="text-brand-accent shrink-0" />
-                        <span>Edit 3D</span>
-                      </Link>
+                    <Link
+                      href={`/studio?designId=${design.id}`}
+                      className="flex-1 h-9 px-3 rounded-xl bg-canvas border border-border-subtle hover:border-brand-accent text-text-primary font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors"
+                    >
+                      <Sparkles size={12} className="text-brand-accent" />
+                      <span>Edit Desain</span>
+                    </Link>
 
-                      {design.previewImageFrontUrl ? (
-                        <a
-                          href={design.previewImageFrontUrl}
-                          download={`${design.title.toLowerCase().replace(/\s+/g, "-")}-mockup.png`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="py-2 px-3 rounded-full bg-surface/90 dark:bg-white/5 border border-border-subtle/80 dark:border-white/10 hover:border-brand-accent text-text-primary font-bold text-center flex items-center justify-center gap-1.5 transition-all text-[11px] uppercase hover:text-brand-accent cursor-pointer"
-                        >
-                          <Download size={11} className="text-brand-accent shrink-0" />
-                          <span>Unduh</span>
-                        </a>
-                      ) : (
-                        <button
-                          type="button"
-                          disabled
-                          className="py-2 px-3 rounded-full bg-surface/40 border border-border-subtle/40 opacity-40 text-text-muted text-[11px] font-bold text-center flex items-center justify-center gap-1.5"
-                        >
-                          <Download size={11} />
-                          <span>Unduh</span>
-                        </button>
-                      )}
-                    </div>
-
-                    <DesignCardActions id={design.id} title={design.title} />
+                    <DesignCardActions
+                      id={design.id}
+                      title={design.title}
+                      compactMenu
+                      downloadUrl={design.previewImageFrontUrl}
+                      downloadFilename={`${design.title.toLowerCase().replace(/\s+/g, "-")}-desain.png`}
+                    />
                   </div>
                 </div>
               ))}
             </div>
           )}
 
-          {/* Muat 5 berikutnya */}
           {(() => {
             const href = moreHref("designsCursor", designsNextCursor);
             if (!href) return null;
@@ -1001,9 +990,9 @@ export function CustomerDashboardView({
               <div className="pt-2 text-center">
                 <Link
                   href={href}
-                  className="inline-block px-4 py-2 rounded-xl bg-surface border border-border-subtle hover:border-brand-accent text-brand-accent text-xs font-bold"
+                  className="inline-block px-4 py-2 rounded-xl bg-surface border border-border-subtle hover:border-brand-accent text-brand-accent text-xs font-semibold"
                 >
-                  Muat 5 Desain Berikutnya
+                  Muat Desain Lainnya
                 </Link>
               </div>
             );
@@ -1012,47 +1001,94 @@ export function CustomerDashboardView({
       )}
 
       {/* ============================================================== */}
-      {/* TAB 3: PROFIL & BUKU ALAMAT                                    */}
+      {/* TAB 3: AKUN, ALAMAT & VOUCHER                                  */}
       {/* ============================================================== */}
-      {activeTab === "addresses" && (
+      {activeTab === "account" && (
         <div className="space-y-6">
           <UserProfileCard
             user={currentUser}
             onProfileUpdated={(updated) => setCurrentUser((prev: any) => ({ ...prev, ...updated }))}
           />
 
-          <AddressBook
-            initial={addresses}
-            defaultRecipientName={currentUser?.name || ""}
-            defaultPhoneNumber={currentUser?.phoneNumber || ""}
-          />
+          <div className="space-y-2">
+            <AddressBook
+              initial={addresses}
+              defaultRecipientName={currentUser?.name || ""}
+              defaultPhoneNumber={currentUser?.phoneNumber || ""}
+            />
+            {(() => {
+              const href = moreHref("addressesCursor", addressesNextCursor);
+              if (!href) return null;
+              return (
+                <div className="pt-1 text-center">
+                  <Link
+                    href={href}
+                    className="inline-block px-4 py-2 rounded-xl bg-surface border border-border-subtle hover:border-brand-accent text-brand-accent text-xs font-semibold"
+                  >
+                    Muat Alamat Lainnya
+                  </Link>
+                </div>
+              );
+            })()}
+          </div>
+
+          <section aria-label="Voucher Promo Saya" className="space-y-3">
+            <div className="flex items-center gap-2 text-text-primary font-bold text-sm">
+              <Tag size={15} className="text-brand-accent" />
+              <span>Voucher Promo Tersedia</span>
+            </div>
+            <VoucherShelf />
+          </section>
         </div>
       )}
 
       {/* ============================================================== */}
-      {/* TAB 4: NOTIFIKASI STATUS PESANAN                               */}
+      {/* MODAL NOTIFIKASI RINGKAS (PENGGANTI TAB NOTIFIKASI)            */}
       {/* ============================================================== */}
-      {activeTab === "notifs" && (
-        <div className="rounded-2xl bg-surface border border-border-subtle p-5 shadow-xs">
-          <NotificationList />
-        </div>
+      {mounted && notifOpen && createPortal(
+        <div
+          className={`fixed inset-0 ${Z_CLASS_POPOVER} flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/65 backdrop-blur-xs`}
+          onClick={() => {
+            setNotifOpen(false);
+            try {
+              const seenAt = Number(localStorage.getItem("kaoskami_notif_seen") || 0);
+              if (seenAt > 0) setUnreadNotifCount(0);
+            } catch {}
+          }}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Notifikasi Status Pesanan"
+        >
+          <div
+            className="w-full sm:max-w-lg max-h-[85vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl bg-surface border border-border-subtle p-5 shadow-2xl space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between pb-3 border-b border-border-subtle">
+              <div className="flex items-center gap-2">
+                <Bell size={16} className="text-brand-accent" />
+                <h3 className="font-bold text-sm text-text-primary">Kabar & Update Pesanan</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setNotifOpen(false)}
+                className="p-1.5 rounded-lg hover:bg-surface-elevated text-text-muted hover:text-text-primary cursor-pointer"
+                aria-label="Tutup notifikasi"
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <NotificationList initialItems={prefetchedNotifs} />
+          </div>
+        </div>,
+        document.body
       )}
 
       {/* ============================================================== */}
-      {/* TAB 5: VOUCHER TOKO                                            */}
-      {/* ============================================================== */}
-      {activeTab === "vouchers" && (
-        <div className="space-y-4">
-          <VoucherShelf />
-        </div>
-      )}
-
-      {/* ============================================================== */}
-      {/* MODAL 1-CLICK INSTANT ORDER DARI WARDROBE                     */}
+      {/* MODAL PESAN LANGSUNG DARI DESAIN TERSIMPAN                     */}
       {/* ============================================================== */}
       {mounted && orderingDesign && createPortal(
         <div
-          className={`fixed inset-0 ${Z_CLASS_MODAL} flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs animate-in fade-in duration-200`}
+          className={`fixed inset-0 ${Z_CLASS_MODAL} flex items-center justify-center p-4 bg-black/75 backdrop-blur-xs`}
           onClick={() => setOrderingDesign(null)}
           role="dialog"
           aria-modal="true"
@@ -1065,7 +1101,7 @@ export function CustomerDashboardView({
             <div className="flex items-center justify-between pb-3 border-b border-border-subtle">
               <div className="flex items-center gap-2">
                 <ShoppingBag size={16} className="text-brand-accent" />
-                <h3 className="font-bold text-sm text-text-primary">Pesan Desain Langsung</h3>
+                <h3 className="font-bold text-sm text-text-primary">Pesan Desain Ini</h3>
               </div>
               <button
                 type="button"
@@ -1076,8 +1112,8 @@ export function CustomerDashboardView({
               </button>
             </div>
 
-            <div className="flex items-center gap-3 p-3 rounded-xl bg-surface-elevated/70 border border-border-subtle">
-              <div className="w-12 h-12 rounded-lg bg-black/20 border border-border-subtle overflow-hidden flex items-center justify-center shrink-0">
+            <div className="flex items-center gap-3 p-3 rounded-xl bg-canvas border border-border-subtle">
+              <div className="w-12 h-12 rounded-lg bg-surface border border-border-subtle overflow-hidden flex items-center justify-center shrink-0">
                 {orderingDesign.previewImageFrontUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
                   <img
@@ -1095,7 +1131,7 @@ export function CustomerDashboardView({
               <div className="min-w-0">
                 <h4 className="font-bold text-xs text-text-primary truncate">{orderingDesign.title}</h4>
                 <p className="text-[11px] text-text-muted">
-                  {orderingDesign.colorName} · {orderingDesign.category?.name || "Kaos Sablon DTF"}
+                  {orderingDesign.colorName} · {orderingDesign.category?.name || "Pakaian Kustom"}
                 </p>
                 <p className="text-xs font-bold text-brand-accent mt-0.5 font-mono">
                   Rp {orderingDesign.calculatedPriceIdr.toLocaleString("id-ID")} / pcs
@@ -1103,19 +1139,18 @@ export function CustomerDashboardView({
               </div>
             </div>
 
-            {/* Pilihan Ukuran */}
             <div className="space-y-1">
-              <label className="text-[11px] font-bold text-text-muted block">PILIH UKURAN:</label>
+              <label className="text-[11px] font-bold text-text-muted block">PILIH UKURAN</label>
               <div className="grid grid-cols-5 gap-1.5">
                 {["S", "M", "L", "XL", "XXL"].map((sz) => (
                   <button
                     key={sz}
                     type="button"
                     onClick={() => setOrderDesignSize(sz)}
-                    className={`py-1.5 rounded-lg text-xs font-bold transition-all border cursor-pointer ${
+                    className={`py-1.5 rounded-lg text-xs font-bold transition-colors border cursor-pointer ${
                       orderDesignSize === sz
-                        ? "bg-brand-accent text-canvas border-brand-accent"
-                        : "bg-surface border-border-subtle text-text-muted hover:text-text-primary"
+                        ? "bg-brand-accent text-white border-brand-accent"
+                        : "bg-canvas border-border-subtle text-text-muted hover:text-text-primary"
                     }`}
                   >
                     {sz}
@@ -1124,14 +1159,13 @@ export function CustomerDashboardView({
               </div>
             </div>
 
-            {/* Kuantitas */}
             <div className="space-y-1">
-              <label className="text-[11px] font-bold text-text-muted block">JUMLAH (PCS):</label>
+              <label className="text-[11px] font-bold text-text-muted block">JUMLAH (PCS)</label>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setOrderDesignQty((q) => Math.max(1, q - 1))}
-                  className="w-9 h-9 rounded-lg bg-surface border border-border-subtle hover:border-brand-accent font-bold text-sm flex items-center justify-center cursor-pointer"
+                  className="w-9 h-9 rounded-lg bg-canvas border border-border-subtle hover:border-brand-accent font-bold text-sm flex items-center justify-center cursor-pointer"
                 >
                   -
                 </button>
@@ -1141,22 +1175,21 @@ export function CustomerDashboardView({
                   max={100}
                   value={orderDesignQty}
                   onChange={(e) => setOrderDesignQty(Math.max(1, Math.min(100, parseInt(e.target.value) || 1)))}
-                  className="flex-1 py-1.5 px-3 rounded-lg bg-surface border border-border-subtle text-center font-mono font-bold text-sm text-text-primary focus:outline-none focus:border-brand-accent"
+                  className="flex-1 py-1.5 px-3 rounded-lg bg-canvas border border-border-subtle text-center font-mono font-bold text-sm text-text-primary focus:outline-none focus:border-brand-accent"
                 />
                 <button
                   type="button"
                   onClick={() => setOrderDesignQty((q) => Math.min(100, q + 1))}
-                  className="w-9 h-9 rounded-lg bg-surface border border-border-subtle hover:border-brand-accent font-bold text-sm flex items-center justify-center cursor-pointer"
+                  className="w-9 h-9 rounded-lg bg-canvas border border-border-subtle hover:border-brand-accent font-bold text-sm flex items-center justify-center cursor-pointer"
                 >
                   +
                 </button>
               </div>
             </div>
 
-            {/* Subtotal & Masuk Keranjang */}
             <div className="pt-2 border-t border-border-subtle space-y-2">
               <div className="flex items-center justify-between text-xs font-bold">
-                <span className="text-text-muted">Subtotal ({orderDesignQty} pcs):</span>
+                <span className="text-text-muted">Subtotal ({orderDesignQty} pcs)</span>
                 <span className="text-brand-accent text-sm font-mono">
                   Rp {(orderingDesign.calculatedPriceIdr * orderDesignQty).toLocaleString("id-ID")}
                 </span>
@@ -1180,10 +1213,10 @@ export function CustomerDashboardView({
                   setOrderingDesign(null);
                   openCart();
                 }}
-                className="w-full py-2.5 rounded-xl bg-brand-accent hover:brightness-110 active:scale-98 text-canvas font-bold text-xs uppercase tracking-wider transition-all shadow-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                className="w-full py-2.5 rounded-xl bg-brand-accent hover:brightness-110 text-white font-semibold text-xs transition-[filter] flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <ShoppingBag size={14} />
-                <span>+ Tambahkan ke Keranjang</span>
+                <span>Masukkan ke Keranjang</span>
               </button>
             </div>
           </div>
@@ -1192,11 +1225,11 @@ export function CustomerDashboardView({
       )}
 
       {/* ============================================================== */}
-      {/* MODAL PRATINJAU MOCKUP RINGAN                                  */}
+      {/* MODAL PRATINJAU DESAIN RINGKAS                                 */}
       {/* ============================================================== */}
       {mounted && previewDesign && createPortal(
         <div
-          className={`fixed inset-0 ${Z_CLASS_MODAL} flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs animate-in fade-in duration-200`}
+          className={`fixed inset-0 ${Z_CLASS_MODAL} flex items-center justify-center p-4 bg-black/75 backdrop-blur-xs`}
           onClick={() => setPreviewDesign(null)}
           role="dialog"
           aria-modal="true"
@@ -1237,26 +1270,25 @@ export function CustomerDashboardView({
 
               return (
                 <>
-                  <div className="w-full h-72 sm:h-80 rounded-xl bg-black/20 border border-border-subtle overflow-hidden flex items-center justify-center relative">
+                  <div className="w-full h-72 sm:h-80 rounded-xl bg-canvas border border-border-subtle overflow-hidden flex items-center justify-center relative">
                     {previewSide === "artwork" && primaryDecal?.url ? (
-                      <div className="w-full h-full flex flex-col items-center justify-center p-3 text-center space-y-2 bg-[radial-gradient(#ffffff15_1px,transparent_1px)] [background-size:16px_16px]">
+                      <div className="w-full h-full flex flex-col items-center justify-center p-3 text-center space-y-2">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={primaryDecal.url}
-                          alt={primaryDecal.name || "Artwork Sablon DTF"}
+                          alt={primaryDecal.name || "Gambar Desain"}
                           loading="lazy"
                           className="max-h-48 max-w-full object-contain drop-shadow-md"
                         />
                         <div className="space-y-0.5">
                           <span className="text-[11px] font-bold text-text-primary block">
-                            {primaryDecal.name || "Desain DTF"}
+                            {primaryDecal.name || "Gambar Desain"}
                           </span>
-                          <span className="text-[10px] text-brand-accent font-mono block">
-                            {primaryDecal.widthCm && primaryDecal.heightCm
-                              ? `${primaryDecal.widthCm} × ${primaryDecal.heightCm} cm`
-                              : ""}{" "}
-                            {primaryDecal.tier ? `(Tier ${primaryDecal.tier})` : ""}
-                          </span>
+                          {primaryDecal.widthCm && primaryDecal.heightCm && (
+                            <span className="text-[10px] text-brand-accent font-mono block">
+                              Ukuran Cetak {primaryDecal.widthCm} × {primaryDecal.heightCm} cm
+                            </span>
+                          )}
                         </div>
                       </div>
                     ) : (() => {
@@ -1286,38 +1318,38 @@ export function CustomerDashboardView({
                     <button
                       type="button"
                       onClick={() => setPreviewSide("front")}
-                      className={`flex-1 py-1.5 rounded-lg text-[10px] font-bold uppercase border transition-all cursor-pointer ${
+                      className={`flex-1 py-1.5 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
                         previewSide === "front"
-                          ? "bg-brand-accent text-canvas border-brand-accent"
-                          : "bg-surface border-border-subtle text-text-muted hover:text-text-primary"
+                          ? "bg-brand-accent text-white border-brand-accent"
+                          : "bg-canvas border-border-subtle text-text-muted hover:text-text-primary"
                       }`}
                     >
-                      Depan
+                      Tampak Depan
                     </button>
                     {previewDesign.previewImageBackUrl && (
                       <button
                         type="button"
                         onClick={() => setPreviewSide("back")}
-                        className={`flex-1 py-1.5 rounded-lg text-[10px] font-bold uppercase border transition-all cursor-pointer ${
+                        className={`flex-1 py-1.5 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
                           previewSide === "back"
-                            ? "bg-brand-accent text-canvas border-brand-accent"
-                            : "bg-surface border-border-subtle text-text-muted hover:text-text-primary"
+                            ? "bg-brand-accent text-white border-brand-accent"
+                            : "bg-canvas border-border-subtle text-text-muted hover:text-text-primary"
                         }`}
                       >
-                        Belakang
+                        Tampak Belakang
                       </button>
                     )}
                     {primaryDecal?.url && (
                       <button
                         type="button"
                         onClick={() => setPreviewSide("artwork")}
-                        className={`flex-1 py-1.5 rounded-lg text-[10px] font-bold uppercase border transition-all cursor-pointer ${
+                        className={`flex-1 py-1.5 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
                           previewSide === "artwork"
-                            ? "bg-brand-accent text-canvas border-brand-accent"
-                            : "bg-surface border-border-subtle text-text-muted hover:text-text-primary"
+                            ? "bg-brand-accent text-white border-brand-accent"
+                            : "bg-canvas border-border-subtle text-text-muted hover:text-text-primary"
                         }`}
                       >
-                        Artwork 2D
+                        Gambar Asli
                       </button>
                     )}
                   </div>
@@ -1330,18 +1362,18 @@ export function CustomerDashboardView({
               {formatRupiah(previewDesign.calculatedPriceIdr)}
             </p>
 
-            <div className="grid grid-cols-2 gap-2 pt-1 border-t border-border-subtle">
+            <div className="grid grid-cols-2 gap-2 pt-2 border-t border-border-subtle">
               <Link
                 href={`/studio?designId=${previewDesign.id}`}
-                className="py-2 px-2 rounded-lg bg-brand-accent hover:brightness-110 text-canvas font-bold text-center flex items-center justify-center gap-1 transition-all text-[11px] uppercase cursor-pointer"
+                className="py-2 px-3 rounded-xl bg-brand-accent hover:brightness-110 text-white font-semibold text-center flex items-center justify-center gap-1.5 transition-[filter] text-xs cursor-pointer"
               >
-                <Sparkles size={12} />
-                <span>Edit 3D</span>
+                <Sparkles size={13} />
+                <span>Edit Desain</span>
               </Link>
               <button
                 type="button"
                 onClick={() => setPreviewDesign(null)}
-                className="py-2 px-2 rounded-lg bg-surface border border-border-subtle hover:border-brand-accent text-text-primary font-bold text-center transition-all text-[11px] uppercase cursor-pointer"
+                className="py-2 px-3 rounded-xl bg-canvas border border-border-subtle hover:border-border-strong text-text-primary font-semibold text-center transition-colors text-xs cursor-pointer"
               >
                 Tutup
               </button>

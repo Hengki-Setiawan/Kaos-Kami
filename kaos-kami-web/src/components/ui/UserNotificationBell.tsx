@@ -119,9 +119,9 @@ export function UserNotificationBell({
             void loadNotifications();
           }
         }}
-        className={`relative w-10 h-10 rounded-full bg-surface border transition-all flex items-center justify-center ${
+        className={`relative w-10 h-10 rounded-full bg-surface border transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center justify-center ${
           open
-            ? "border-brand-accent text-brand-accent shadow-[0_0_12px_rgba(217,119,6,0.25)]"
+            ? "border-brand-accent text-brand-accent shadow-sm"
             : "border-border-subtle text-text-muted hover:text-brand-accent hover:border-brand-accent/40"
         }`}
         title="Notifikasi Pesanan & Pesan"
@@ -129,14 +129,14 @@ export function UserNotificationBell({
       >
         <Bell size={16} />
         {unreadCount > 0 && (
-          <span className="absolute -top-1 -right-1 min-w-4 h-4 px-1 rounded-full bg-rose-500 text-white text-[9px] font-mono font-bold flex items-center justify-center animate-pulse">
+          <span className="absolute -top-1 -right-1 min-w-4 h-4 px-1 rounded-full bg-rose-500 text-white text-[9px] font-mono font-bold flex items-center justify-center">
             {unreadCount > 99 ? "99+" : unreadCount}
           </span>
         )}
       </button>
 
       {open && (
-        <div className="absolute right-0 mt-2 w-[calc(100vw-2rem)] max-w-96 sm:w-96 sm:max-w-none rounded-2xl bg-surface/95 backdrop-blur-xl border border-border-strong shadow-2xl p-0 z-50 overflow-hidden text-text-primary animate-in fade-in zoom-in-95 duration-200 origin-top-right">
+        <div className="absolute right-0 mt-2 w-[calc(100vw-2rem)] max-w-96 sm:w-96 sm:max-w-none rounded-2xl bg-surface/95 backdrop-blur-xl border border-border-strong shadow-2xl p-0 z-50 overflow-hidden text-text-primary dialog-spring-in origin-top-right">
           {/* Header */}
           <div className="px-4 py-3 border-b border-border-subtle flex items-center justify-between bg-canvas/40">
             <div className="flex items-center gap-2">
@@ -191,7 +191,7 @@ export function UserNotificationBell({
                 <Link
                   href="/studio"
                   onClick={() => setOpen(false)}
-                  className="inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-xl bg-brand-accent text-canvas font-sans font-bold text-[11px] uppercase tracking-wider hover:brightness-110 shadow-md transition-all"
+                  className="inline-flex items-center justify-center gap-1.5 px-5 py-2.5 rounded-xl bg-brand-accent text-canvas font-sans font-bold text-[11px] uppercase tracking-wider hover:brightness-110 shadow-md transition-[color,background-color,border-color,opacity,transform,box-shadow]"
                 >
                   <Sparkles size={13} />
                   <span>Mulai Kustomisasi 3D</span>

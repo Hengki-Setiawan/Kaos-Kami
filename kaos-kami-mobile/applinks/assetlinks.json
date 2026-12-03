@@ -4,7 +4,9 @@
     "target": {
       "namespace": "android_app",
       "package_name": "id.makassar.kaoskami",
-      "sha256_cert_fingerprints": ["REPLACE_WITH_SHA256_FROM_PLAY_CONSOLE"]
+      "sha256_cert_fingerprints": [
+        "B6:52:11:52:70:AF:7B:47:43:FB:C6:C3:78:5D:F0:CB:14:50:A9:03:7C:27:15:34:12:B8:A4:C2:4D:07:53:F3"
+      ]
     }
   }
 ]

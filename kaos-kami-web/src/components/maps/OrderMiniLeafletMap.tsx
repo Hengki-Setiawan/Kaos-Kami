@@ -154,6 +154,7 @@ export const OrderMiniLeafletMap: React.FC<OrderMiniLeafletMapProps> = ({
 
   useEffect(() => {
     let isMounted = true;
+    let resizeTimer: ReturnType<typeof setTimeout> | null = null;
 
     const initLeaflet = async () => {
       if (!mapContainerRef.current || !coords) return;
@@ -161,7 +162,11 @@ export const OrderMiniLeafletMap: React.FC<OrderMiniLeafletMapProps> = ({
       if (!isMounted || !mapContainerRef.current) return;
 
       if (mapInstanceRef.current) {
-        mapInstanceRef.current.remove();
+        try {
+          mapInstanceRef.current.stop?.();
+          mapInstanceRef.current.off?.();
+          mapInstanceRef.current.remove();
+        } catch {}
         mapInstanceRef.current = null;
       }
 
@@ -218,9 +223,12 @@ export const OrderMiniLeafletMap: React.FC<OrderMiniLeafletMapProps> = ({
       mapInstanceRef.current = map;
       setMapLoaded(true);
 
-      // Force recalculate container size
-      setTimeout(() => {
-        map.invalidateSize();
+      // Force recalculate container size safely while still mounted
+      resizeTimer = setTimeout(() => {
+        if (!isMounted || !mapInstanceRef.current) return;
+        try {
+          mapInstanceRef.current.invalidateSize();
+        } catch {}
       }, 200);
     };
 
@@ -228,8 +236,13 @@ export const OrderMiniLeafletMap: React.FC<OrderMiniLeafletMapProps> = ({
 
     return () => {
       isMounted = false;
+      if (resizeTimer) clearTimeout(resizeTimer);
       if (mapInstanceRef.current) {
-        mapInstanceRef.current.remove();
+        try {
+          mapInstanceRef.current.stop?.();
+          mapInstanceRef.current.off?.();
+          mapInstanceRef.current.remove();
+        } catch {}
         mapInstanceRef.current = null;
       }
     };
@@ -240,7 +253,7 @@ export const OrderMiniLeafletMap: React.FC<OrderMiniLeafletMapProps> = ({
     : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addressText)}`;
 
   return (
-    <div className={`relative w-full ${heightClass} rounded-xl overflow-hidden border border-border-subtle bg-surface-elevated group`}>
+    <div className={`relative isolate w-full ${heightClass} rounded-xl overflow-hidden border border-border-subtle bg-surface-elevated group`}>
       {/* Map DOM Element */}
       <div ref={mapContainerRef} className="w-full h-full z-0" />
 
@@ -271,7 +284,7 @@ export const OrderMiniLeafletMap: React.FC<OrderMiniLeafletMapProps> = ({
           target="_blank"
           rel="noopener noreferrer"
           onClick={(e) => e.stopPropagation()}
-          className="px-2.5 py-1 rounded-lg bg-surface/95 hover:bg-brand-accent text-text-primary hover:text-canvas border border-border-subtle hover:border-brand-accent font-sans font-bold text-[10px] flex items-center gap-1 shadow-md transition-all cursor-pointer"
+          className="px-2.5 py-1 rounded-lg bg-surface/95 hover:bg-brand-accent text-text-primary hover:text-canvas border border-border-subtle hover:border-brand-accent font-sans font-bold text-[10px] flex items-center gap-1 shadow-md transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer"
           title="Buka Navigasi Rute Kurir di Google Maps"
         >
           <Navigation size={10} />

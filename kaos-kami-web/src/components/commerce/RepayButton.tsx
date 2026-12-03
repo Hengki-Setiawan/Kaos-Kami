@@ -4,6 +4,8 @@ import React, { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { DirectQrisModal } from "@/components/ui/DirectQrisModal";
+import { TurnstileWidget } from "@/components/ui/TurnstileWidget";
+import { useCartStore } from "@/store/useCartStore";
 
 /**
  * Bayar ulang (repay) dengan gerbang OTP WA — backend
@@ -43,16 +45,28 @@ export function RepayButton({
   orderId,
   orderNumber,
   totalAmountIdr,
+  compactBar = false,
 }: {
   orderId: string;
   orderNumber?: string;
   totalAmountIdr?: number;
+  compactBar?: boolean;
 }) {
   const [step, setStep] = useState<Step>("idle");
   const [phone, setPhone] = useState("");
   const [code, setCode] = useState("");
   const [msg, setMsg] = useState("");
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const turnstileEnabled = !!process.env.NEXT_PUBLIC_CLOUDFLARE_TURNSTILE_SITE_KEY;
   const [busy, setBusy] = useState(false);
+  const pendingQrisOrders = useCartStore((s) => s.pendingQrisOrders);
+  const removePendingQrisOrder = useCartStore((s) => s.removePendingQrisOrder);
+  const savedLocalQris = pendingQrisOrders.find(
+    (p) =>
+      p.orderId === orderId &&
+      Boolean(p.qrString || p.qrImage) &&
+      new Date(p.expiredAt).getTime() > Date.now()
+  );
   const [qrisData, setQrisData] = useState<{
     orderId: string;
     orderNumber: string;
@@ -60,6 +74,8 @@ export function RepayButton({
     qrImage?: string;
     qrString?: string;
     invoiceUrl?: string;
+    expiredAt?: string;
+    cancelToken?: string;
   } | null>(null);
 
   const sendCode = async () => {
@@ -68,10 +84,22 @@ export function RepayButton({
       setMsg("Isi nomor WA pemilik order (min. 9 digit).");
       return;
     }
+    if (turnstileEnabled && !turnstileToken) {
+      setMsg("Selesaikan verifikasi anti-bot terlebih dahulu.");
+      return;
+    }
     setBusy(true);
     setMsg("");
     try {
-      await postJson("/api/auth/send-otp", { phoneNumber: p }, 20000);
+      await postJson(
+        "/api/auth/send-otp",
+        {
+          phoneNumber: p,
+          ...(turnstileToken ? { turnstileToken } : {}),
+        },
+        20000
+      );
+      setTurnstileToken(null);
       setStep("code");
       setMsg("Kode 6 digit dikirim via WA. Berlaku 5 menit.");
     } catch (e: any) {
@@ -93,6 +121,8 @@ export function RepayButton({
         paymentUrl?: string;
         qrString?: string;
         qrImage?: string;
+        expiredAt?: string;
+        cancelToken?: string;
         alreadyPaid?: boolean;
         reference?: string;
       }>(
@@ -114,6 +144,8 @@ export function RepayButton({
           qrImage: data.qrImage,
           qrString: data.qrString,
           invoiceUrl: `/orders/${orderId}`,
+          expiredAt: data.expiredAt,
+          cancelToken: data.cancelToken,
         });
         setStep("idle");
         return;
@@ -136,18 +168,52 @@ export function RepayButton({
   };
 
   return (
-    <div className="space-y-2">
-      {step === "idle" && (
+    <div className={compactBar && step === "idle" ? "inline-flex items-center" : "space-y-2 w-full max-w-sm"}>
+      {step === "idle" && savedLocalQris ? (
+        <div className={compactBar ? "inline-flex items-center gap-2" : "flex flex-wrap items-center gap-2"}>
+          <button
+            type="button"
+            onClick={() =>
+              setQrisData({
+                orderId: savedLocalQris.orderId,
+                orderNumber: savedLocalQris.orderNumber || orderNumber || orderId,
+                amountIdr: savedLocalQris.amountIdr || totalAmountIdr || 0,
+                qrImage: savedLocalQris.qrImage,
+                qrString: savedLocalQris.qrString,
+                invoiceUrl: savedLocalQris.invoiceUrl || `/orders/${orderId}`,
+                expiredAt: savedLocalQris.expiredAt,
+                cancelToken: savedLocalQris.cancelToken,
+              })
+            }
+            className="h-10 px-4 rounded-xl bg-brand-accent text-canvas font-sans font-semibold text-xs hover:brightness-110 active:scale-[0.99] transition-all cursor-pointer whitespace-nowrap"
+          >
+            Tampilkan QRIS Aktif
+          </button>
+          {!compactBar && (
+            <button
+              type="button"
+              onClick={() => {
+                setStep("phone");
+                setMsg("");
+              }}
+              className="h-10 px-3 rounded-xl bg-surface border border-border-subtle text-text-muted hover:text-text-primary font-sans font-medium text-xs transition-colors cursor-pointer"
+            >
+              Buat QR Baru
+            </button>
+          )}
+        </div>
+      ) : step === "idle" ? (
         <button
+          type="button"
           onClick={() => {
             setStep("phone");
             setMsg("");
           }}
-          className="w-full py-3 px-4 rounded-xl bg-brand-accent text-canvas font-sans font-bold text-xs uppercase tracking-wider hover:brightness-110 active:scale-[0.99] transition-all"
+          className="h-10 px-4 rounded-xl bg-brand-accent text-canvas font-sans font-semibold text-xs hover:brightness-110 active:scale-[0.99] transition-all cursor-pointer whitespace-nowrap"
         >
-          💳 BAYAR ULANG SEKARANG
+          Bayar Sekarang (QRIS)
         </button>
-      )}
+      ) : null}
       {(step === "phone" || step === "code" || step === "error") && (
         <div className="space-y-2 rounded-xl border border-white/10 p-3">
           <p className="font-mono text-[11px] text-text-muted text-center">
@@ -164,13 +230,23 @@ export function RepayButton({
             className="w-full px-3 py-2.5 rounded-lg bg-black/40 border border-white/10 font-mono text-sm text-white placeholder:text-text-muted focus:outline-none focus:border-brand-accent disabled:opacity-60"
           />
           {step !== "code" ? (
-            <button
-              onClick={sendCode}
-              disabled={busy}
-              className="w-full py-2.5 px-4 rounded-xl bg-white/10 font-sans font-bold text-xs uppercase tracking-wider hover:bg-white/20 disabled:opacity-50 transition-all"
-            >
-              {busy ? "MENGIRIM…" : "KIRIM KODE OTP"}
-            </button>
+            <>
+              {turnstileEnabled && (
+                <TurnstileWidget
+                  onVerify={(t) => setTurnstileToken(t)}
+                  onExpire={() => setTurnstileToken(null)}
+                  onError={() => setTurnstileToken(null)}
+                  size="flexible"
+                />
+              )}
+              <button
+                onClick={sendCode}
+                disabled={busy || (turnstileEnabled && !turnstileToken)}
+                className="w-full py-2.5 px-4 rounded-xl bg-white/10 font-sans font-bold text-xs uppercase tracking-wider hover:bg-white/20 disabled:opacity-50 transition-[color,background-color,border-color,opacity,transform,box-shadow]"
+              >
+                {busy ? "MENGIRIM…" : "KIRIM KODE OTP"}
+              </button>
+            </>
           ) : (
             <>
               <input
@@ -186,7 +262,7 @@ export function RepayButton({
               <button
                 onClick={repay}
                 disabled={busy}
-                className="w-full py-2.5 px-4 rounded-xl bg-brand-accent text-canvas font-sans font-bold text-xs uppercase tracking-wider hover:brightness-110 disabled:opacity-50 transition-all"
+                className="w-full py-2.5 px-4 rounded-xl bg-brand-accent text-canvas font-sans font-bold text-xs uppercase tracking-wider hover:brightness-110 disabled:opacity-50 transition-[color,background-color,border-color,opacity,transform,box-shadow]"
               >
                 {busy ? "MEMBUAT LINK…" : "VERIFIKASI & BAYAR ULANG"}
               </button>
@@ -205,9 +281,11 @@ export function RepayButton({
           )}
         </div>
       )}
-      <p className="font-mono text-[10px] text-text-muted text-center">
-        Link bayar sebelumnya yang masih berlaku tetap bisa dipakai — bayar SATU link saja.
-      </p>
+      {!compactBar && (step === "phone" || step === "code" || step === "error") && (
+        <p className="font-mono text-[10px] text-text-muted text-center">
+          Link bayar sebelumnya yang masih berlaku tetap bisa dipakai — bayar SATU link saja.
+        </p>
+      )}
       {msg && (
         <p role="status" className="font-mono text-[11px] text-amber-300 text-center">
           {msg}
@@ -224,7 +302,15 @@ export function RepayButton({
           qrImage={qrisData.qrImage}
           qrString={qrisData.qrString}
           invoiceUrl={qrisData.invoiceUrl}
+          expiredAt={qrisData.expiredAt}
+          cancelToken={qrisData.cancelToken}
           onPaymentSuccess={() => {
+            removePendingQrisOrder(qrisData.orderId);
+            window.location.reload();
+          }}
+          onOrderCancelled={() => {
+            removePendingQrisOrder(qrisData.orderId);
+            setQrisData(null);
             window.location.reload();
           }}
         />

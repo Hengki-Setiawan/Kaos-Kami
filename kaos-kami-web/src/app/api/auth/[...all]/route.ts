@@ -11,7 +11,7 @@ export async function GET(req: NextRequest) {
     const roleCookie = req.cookies.get("kaos_dev_role")?.value;
     const userIdCookie = req.cookies.get("kaos_dev_user_id")?.value;
 
-    if (roleCookie) {
+    if (roleCookie && ["CUSTOMER", "ADMIN", "SUPER_ADMIN", "PRODUCTION_STAFF", "COURIER"].includes(roleCookie)) {
       try {
         const cloned = res.clone();
         const data = await cloned.json().catch(() => null);
@@ -30,9 +30,9 @@ export async function GET(req: NextRequest) {
               }
             : {
                 id: uid,
-                name: "Admin Workshop Kaos Kami",
+                name: `Dev ${roleCookie} Workshop`,
                 email: "admin@kaoskami.biz.id",
-                role: "SUPER_ADMIN",
+                role: roleCookie,
                 emailVerified: true,
                 phoneNumber: "081234567890",
                 phoneVerified: true,

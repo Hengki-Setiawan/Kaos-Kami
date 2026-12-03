@@ -50,13 +50,13 @@ export function ConfirmDialog({
       aria-label={title}
     >
       <div
-        className="w-full max-w-sm rounded-2xl bg-[#141418] border border-white/[0.12] p-6 space-y-4 shadow-2xl relative overflow-hidden dialog-spring-in duration-200 ease-out-expo"
+        className="w-full max-w-sm rounded-2xl bg-surface-elevated border border-border-strong p-6 space-y-4 shadow-2xl relative overflow-hidden dialog-spring-in duration-200 ease-out-expo"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Ambient Top Glow Line */}
+        {/* Top Accent Strip */}
         <div
           className={`absolute top-0 left-0 right-0 h-1 ${
-            danger ? "bg-rose-500 shadow-[0_0_12px_rgba(244,63,94,0.5)]" : "bg-orange-500 shadow-[0_0_12px_rgba(249,115,22,0.5)]"
+            danger ? "bg-rose-500" : "bg-brand-accent"
           }`}
         />
 
@@ -65,17 +65,17 @@ export function ConfirmDialog({
           <div
             className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
               danger
-                ? "bg-rose-500/15 text-rose-400 border border-rose-500/30"
-                : "bg-orange-500/15 text-orange-400 border border-orange-500/30"
+                ? "bg-rose-500/15 text-rose-500 border border-rose-500/30"
+                : "bg-brand-accent/15 text-brand-accent border border-brand-accent/30"
             }`}
           >
             {danger ? <AlertTriangle size={20} /> : <HelpCircle size={20} />}
           </div>
           <div className="space-y-1">
-            <h3 className="font-sans font-semibold text-base text-zinc-100 leading-snug">
+            <h3 className="font-sans font-semibold text-base text-text-primary leading-snug">
               {title}
             </h3>
-            <p className="font-sans text-sm text-zinc-400 leading-relaxed">
+            <p className="font-sans text-sm text-text-muted leading-relaxed">
               {message}
             </p>
             {children && <div className="pt-2">{children}</div>}
@@ -88,7 +88,7 @@ export function ConfirmDialog({
             type="button"
             onClick={onCancel}
             disabled={busy}
-            className="flex-1 py-2.5 rounded-xl bg-zinc-800/80 hover:bg-zinc-700/80 text-zinc-200 border border-white/[0.08] font-sans font-medium text-sm transition-all active:scale-[0.98] disabled:opacity-40 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+            className="flex-1 min-h-[42px] py-2.5 rounded-xl bg-surface hover:bg-surface-elevated text-text-primary border border-border-subtle font-sans font-medium text-sm transition-colors active:scale-[0.98] disabled:opacity-40 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
           >
             {cancelLabel}
           </button>
@@ -98,10 +98,10 @@ export function ConfirmDialog({
             onClick={onConfirm}
             disabled={busy}
             autoFocus
-            className={`flex-1 py-2.5 rounded-xl font-sans font-semibold text-sm transition-all active:scale-[0.98] disabled:opacity-50 flex items-center justify-center gap-1.5 cursor-pointer shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas ${
+            className={`flex-1 min-h-[42px] py-2.5 rounded-xl font-sans font-semibold text-sm transition-colors active:scale-[0.98] disabled:opacity-50 flex items-center justify-center gap-1.5 cursor-pointer shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas ${
               danger
-                ? "bg-rose-600 hover:bg-rose-500 text-white shadow-rose-950/50"
-                : "bg-orange-500 hover:bg-orange-400 text-white shadow-orange-950/50"
+                ? "bg-rose-600 hover:bg-rose-500 text-white"
+                : "bg-brand-accent hover:brightness-110 text-white"
             }`}
           >
             {busy ? (

@@ -3,11 +3,16 @@
 import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
-import { X, ExternalLink, CreditCard, MessageCircleWarning, MapPin, Truck, Navigation } from "lucide-react";
+import { X, ExternalLink, CreditCard, MessageCircleWarning, MapPin, Truck, Navigation, Check } from "lucide-react";
 import { Z_CLASS_POPOVER } from "@/lib/zIndex";
+import dynamic from "next/dynamic";
 import { RepayButton } from "@/components/commerce/RepayButton";
+import { CancelOrderButton } from "@/components/commerce/CancelOrderButton";
 import { ComplaintForm } from "@/components/commerce/ComplaintForm";
-import { OrderMiniLeafletMap } from "@/components/maps/OrderMiniLeafletMap";
+const OrderMiniLeafletMap = dynamic(
+  () => import("@/components/maps/OrderMiniLeafletMap").then((m) => m.OrderMiniLeafletMap),
+  { ssr: false }
+);
 import { shopWaLink } from "@/lib/shop";
 
 /**
@@ -50,6 +55,7 @@ export interface ModalOrder {
     recipientName?: string;
     fullAddress?: string;
     city?: string;
+    notes?: string | null;
   } | null;
   createdAt: string | Date;
   items: ModalOrderItem[];
@@ -107,6 +113,59 @@ export function parseReviewInfo(
 
 function formatRupiah(n: number) {
   return "Rp " + Number(n || 0).toLocaleString("id-ID");
+}
+
+const MODAL_STATUS_LABEL: Record<string, string> = {
+  DESIGN_REVIEW: "Pengecekan Desain",
+  PENDING_PAYMENT: "Menunggu Bayar",
+  PAYMENT_CONFIRMED: "Pembayaran Lunas",
+  IN_PRODUCTION_QUEUE: "Antrean Cetak",
+  PRINTING: "Sedang Dicetak",
+  PRESSING: "Sedang Disablon",
+  QUALITY_CHECK: "Pengecekan Kualitas",
+  PACKAGING: "Sedang Dikemas",
+  READY_TO_SHIP: "Siap Diambil / Dikirim",
+  SHIPPED: "Dalam Pengiriman",
+  DELIVERED: "Sudah Sampai",
+  COMPLETED: "Selesai",
+  CANCELLED: "Dibatalkan",
+  REFUNDED: "Dana Dikembalikan",
+};
+
+const MODAL_ORDER_STEPS = [
+  { key: "DESIGN_REVIEW", label: "Cek Desain" },
+  { key: "PENDING_PAYMENT", label: "Bayar" },
+  { key: "PAYMENT_CONFIRMED", label: "Lunas" },
+  { key: "PRINTING", label: "Dicetak" },
+  { key: "QUALITY_CHECK", label: "Cek Rapi" },
+  { key: "READY_TO_SHIP", label: "Dikirim" },
+  { key: "COMPLETED", label: "Selesai" },
+];
+
+function getModalStepIndex(status: string): number {
+  switch (status) {
+    case "DESIGN_REVIEW":
+      return 0;
+    case "PENDING_PAYMENT":
+      return 1;
+    case "PAYMENT_CONFIRMED":
+    case "IN_PRODUCTION_QUEUE":
+      return 2;
+    case "PRINTING":
+    case "PRESSING":
+      return 3;
+    case "QUALITY_CHECK":
+    case "PACKAGING":
+      return 4;
+    case "READY_TO_SHIP":
+    case "SHIPPED":
+    case "DELIVERED":
+      return 5;
+    case "COMPLETED":
+      return 6;
+    default:
+      return -1;
+  }
 }
 
 export function OrderDetailModal({
@@ -169,31 +228,6 @@ export function OrderDetailModal({
   const review = parseReviewInfo(order, eventNotes);
   const canPay = order.status === "PENDING_PAYMENT";
 
-  const tryQuickPay = async () => {
-    setPayBusy(true);
-    setPayMsg(null);
-    try {
-      const res = await fetch(`/api/orders/${order.id}/request-payment`, { method: "POST" });
-      const data = await res.json().catch(() => null);
-      if (res.status === 404) {
-        // Endpoint belum ada (agent paralel) → fallback RepayButton OTP.
-        setPayFallback(true);
-        setPayMsg("Link cepat belum tersedia (404) — gunakan tombol BAYAR ULANG (OTP WA) di bawah.");
-        return;
-      }
-      if (!res.ok || !data?.paymentUrl) {
-        throw new Error(data?.error || `Gagal (${res.status}) — gunakan BAYAR ULANG di bawah.`);
-      }
-      setPayUrl(String(data.paymentUrl));
-      if (data.reference) setPayRef(String(data.reference));
-    } catch (e: any) {
-      setPayFallback(true);
-      setPayMsg(e?.message || "Gagal membuat link cepat — gunakan BAYAR ULANG di bawah.");
-    } finally {
-      setPayBusy(false);
-    }
-  };
-
   if (!mounted) return null;
 
   return createPortal(
@@ -226,7 +260,10 @@ export function OrderDetailModal({
                   return String(order.createdAt);
                 }
               })()}{" "}
-              · Status: <strong className="text-text-primary">{order.status.replace(/_/g, " ")}</strong>
+              · Status:{" "}
+              <strong className="text-text-primary">
+                {MODAL_STATUS_LABEL[order.status] || order.status.replace(/_/g, " ")}
+              </strong>
             </p>
           </div>
           <button
@@ -240,36 +277,75 @@ export function OrderDetailModal({
           </button>
         </div>
 
-        {/* Status review + alasan tolak (teks admin mentah, fallback string-match). */}
+        {/* Status review + alasan tolak */}
         {review.kind === "REJECTED" ? (
           <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs space-y-1.5">
-            <p className="font-bold text-rose-400">❌ Desain / pesanan DITOLAK workshop</p>
+            <p className="font-bold text-rose-600 dark:text-rose-400">Desain / Pesanan Ditolak Workshop</p>
             {review.reason ? (
-              <p className="text-rose-200/90 break-words">Alasan admin: “{review.reason}”</p>
+              <p className="text-rose-700 dark:text-rose-200/90 break-words">Alasan admin: “{review.reason}”</p>
             ) : (
-              <p className="text-rose-200/70">Alasan belum tercatat — hubungi workshop via WhatsApp.</p>
+              <p className="text-rose-700/80 dark:text-rose-200/70">Alasan belum tercatat. Silakan hubungi workshop via WhatsApp.</p>
             )}
           </div>
         ) : review.kind === "REVIEW" ? (
           <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs space-y-1.5">
-            <p className="font-bold text-amber-400">🔍 Sedang dalam peninjauan workshop (REVIEW)</p>
+            <p className="font-bold text-amber-600 dark:text-amber-400">Sedang dalam Peninjauan Workshop</p>
             {review.reason ? (
-              <p className="text-amber-200/90 break-words">Catatan: “{review.reason}”</p>
+              <p className="text-amber-700 dark:text-amber-200/90 break-words">Catatan: “{review.reason}”</p>
             ) : (
-              <p className="text-amber-200/70">Tim memeriksa pesanan Anda — status diperbarui otomatis.</p>
+              <p className="text-amber-700/80 dark:text-amber-200/70">Tim sedang memeriksa pesanan Anda dan status akan diperbarui otomatis.</p>
             )}
           </div>
         ) : review.kind === "APPROVED" ? (
           <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs space-y-1">
-            <p className="font-bold text-emerald-400">✅ Disetujui — siap dibayar</p>
-            {review.reason && <p className="text-emerald-200/80 break-words">{review.reason}</p>}
+            <p className="font-bold text-emerald-600 dark:text-emerald-400">Disetujui dan Siap Dibayar</p>
+            {review.reason && <p className="text-emerald-700 dark:text-emerald-200/80 break-words">{review.reason}</p>}
             {!canPay && (
-              <p className="text-emerald-200/70">Pesanan sudah melewati tahap pembayaran.</p>
+              <p className="text-emerald-700/80 dark:text-emerald-200/70">Pesanan sudah melewati tahap pembayaran.</p>
             )}
           </div>
         ) : notesLoading ? (
           <p className="text-[11px] text-text-muted">Memuat catatan status…</p>
         ) : null}
+
+        {/* Progres pesanan ringkas */}
+        {(() => {
+          const stepIdx = getModalStepIndex(order.status);
+          if (stepIdx < 0 || order.status === "CANCELLED" || order.status === "REFUNDED") return null;
+          return (
+            <div className="rounded-xl bg-canvas border border-border-subtle p-3 space-y-2">
+              <p className="text-[11px] font-semibold text-text-muted">Perjalanan Pesanan</p>
+              <div className="grid grid-cols-7 gap-1">
+                {MODAL_ORDER_STEPS.map((st, idx) => {
+                  const done = stepIdx > idx;
+                  const active = stepIdx === idx;
+                  return (
+                    <div key={st.key} className="text-center space-y-1">
+                      <div
+                        className={`w-5 h-5 mx-auto rounded-full flex items-center justify-center text-[9px] font-bold ${
+                          done
+                            ? "bg-emerald-500 text-white"
+                            : active
+                            ? "bg-brand-accent text-white ring-2 ring-brand-accent/25"
+                            : "bg-surface border border-border-subtle text-text-muted"
+                        }`}
+                      >
+                        {done ? <Check size={10} /> : idx + 1}
+                      </div>
+                      <span
+                        className={`block text-[9px] leading-tight ${
+                          active ? "font-bold text-brand-accent" : done ? "font-medium text-text-primary" : "text-text-muted"
+                        }`}
+                      >
+                        {st.label}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })()}
 
         {/* Ringkasan item */}
         <div className="rounded-xl bg-black/5 dark:bg-white/5 border border-border-subtle p-3 text-xs space-y-1.5">
@@ -295,14 +371,14 @@ export function OrderDetailModal({
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-text-primary flex items-center gap-1.5">
               <Truck size={14} className="text-brand-accent" />
-              <span>Pengiriman & Titik OpenStreetMap (OSM)</span>
+              <span>Pengiriman & Lokasi Antar</span>
             </span>
             <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-brand-accent/10 text-brand-accent border border-brand-accent/20">
               {order.deliveryMethod === "FREE_MAKASSAR"
                 ? "🚀 Gratis Antar Makassar"
                 : order.deliveryMethod === "PICKUP"
-                ? "🏬 Ambil di Workshop"
-                : "📦 Ekspedisi Nasional"}
+                  ? "🏬 Ambil di Workshop"
+                  : "📦 Ekspedisi Nasional"}
             </span>
           </div>
 
@@ -316,14 +392,23 @@ export function OrderDetailModal({
               {order.shippingAddress?.fullAddress
                 ? `${order.shippingAddress.fullAddress}${order.shippingAddress.city ? `, ${order.shippingAddress.city}` : ""}`
                 : order.deliveryMethod === "PICKUP"
-                ? "Workshop Kaos Kami: Jl. Pongtiku No. 22, Tallo, Kota Makassar"
-                : "Alamat pengiriman tercatat di sistem."}
+                  ? "Workshop Kaos Kami Makassar (Kota Makassar, Sulawesi Selatan)"
+                  : "Alamat pengiriman tercatat di sistem."}
             </p>
-            {order.courierNotes && (
-              <p className="text-[11px] text-amber-500/90 italic">
-                Catatan kurir: {order.courierNotes}
-              </p>
-            )}
+            {order.courierNotes &&
+              (() => {
+                const cleanNotes = order.courierNotes
+                  .replace(/\[(CATSTOCK|CATSTOCK_OK|TIER|STOCK_OK|REVIEW|DITOLAK|E2E|TEST)[^\]]*\]/gi, "")
+                  .replace(/\|+/g, " ")
+                  .replace(/\s{2,}/g, " ")
+                  .trim();
+                if (!cleanNotes) return null;
+                return (
+                  <p className="text-[11px] text-amber-500/90 italic">
+                    Catatan kurir: {cleanNotes}
+                  </p>
+                );
+              })()}
           </div>
 
           {/* Peta Interaktif OpenStreetMap (OSM) */}
@@ -338,78 +423,49 @@ export function OrderDetailModal({
                   ? "Workshop Kaos Kami Makassar"
                   : "Kota Makassar")
               }
-              notes={order.courierNotes}
+              notes={[order.courierNotes, order.shippingAddress?.notes].filter(Boolean).join(" ") || null}
               deliveryMethod={order.deliveryMethod}
               heightClass="h-40"
             />
           </div>
         </div>
 
-        {/* Aksi: BAYAR (bila PENDING_PAYMENT ter-ACC) / INVOICE / KOMPLAIN */}
+        {/* Aksi: BAYAR (bila PENDING_PAYMENT) / INVOICE / KOMPLAIN */}
         {canPay && (
           <div className="p-3.5 rounded-xl bg-emerald-500/5 border border-emerald-500/25 space-y-2.5">
-            <p className="text-xs font-bold text-emerald-400 flex items-center gap-1.5">
+            <p className="text-xs font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1.5">
               <CreditCard size={14} /> Selesaikan pembayaran
             </p>
-            {!payUrl ? (
-              <button
-                type="button"
-                onClick={() => void tryQuickPay()}
-                disabled={payBusy}
-                className="w-full py-2.5 px-4 rounded-xl bg-emerald-500 text-white font-bold text-xs uppercase tracking-wider hover:brightness-110 disabled:opacity-50 transition-all"
-              >
-                {payBusy ? "MEMBUAT LINK…" : "BUAT LINK BAYAR CEPAT"}
-              </button>
-            ) : (
-              <a
-                href={payUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="block text-center w-full py-2.5 px-4 rounded-xl bg-emerald-500 text-white font-bold text-xs uppercase tracking-wider hover:brightness-110 transition-all"
-              >
-                BAYAR SEKARANG {payRef ? `(${payRef})` : ""}
-              </a>
-            )}
-            {payMsg && (
-              <p role="status" className="text-[11px] text-amber-300 text-center">
-                {payMsg}
-              </p>
-            )}
-            {/* Fallback permanen: RepayButton OTP (existing, jangan dihapus). */}
-            {(payFallback || !payUrl) && (
-              <RepayButton
-                orderId={order.id}
-                orderNumber={order.orderNumber}
-                totalAmountIdr={order.totalIdr}
-              />
-            )}
+            <RepayButton
+              orderId={order.id}
+              orderNumber={order.orderNumber}
+              totalAmountIdr={order.totalIdr}
+            />
+            <CancelOrderButton orderId={order.id} onCancelled={onClose} />
           </div>
         )}
 
         <div className="flex flex-wrap gap-2">
           <Link
             href={`/orders/${order.id}`}
-            className="flex-1 min-w-[140px] px-3.5 py-2 rounded-xl bg-canvas border border-border-subtle hover:border-brand-accent text-text-primary font-bold hover:text-brand-accent transition-all flex items-center justify-center gap-1.5 text-xs"
-            title="Buka invoice / cetak nota resmi"
+            className="flex-1 min-w-[140px] px-3.5 py-2.5 rounded-xl bg-canvas border border-border-subtle hover:border-brand-accent text-text-primary font-semibold hover:text-brand-accent transition-colors flex items-center justify-center gap-1.5 text-xs"
+            title="Buka nota resmi pesanan"
           >
             <ExternalLink size={13} className="text-brand-accent" />
-            <span>LIHAT INVOICE</span>
+            <span>Lihat Nota</span>
           </Link>
           <a
             href={shopWaLink(`Halo Admin Kaos Kami! Saya ingin menanyakan pesanan ${order.orderNumber}.`)}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex-1 min-w-[140px] px-3.5 py-2 rounded-xl bg-canvas border border-border-subtle hover:border-emerald-500 text-text-primary font-bold hover:text-emerald-400 transition-all flex items-center justify-center gap-1.5 text-xs"
+            className="flex-1 min-w-[140px] px-3.5 py-2.5 rounded-xl bg-canvas border border-border-subtle hover:border-emerald-500 text-text-primary font-semibold hover:text-emerald-500 transition-colors flex items-center justify-center gap-1.5 text-xs"
           >
-            <MessageCircleWarning size={13} className="text-emerald-400" />
-            <span>TANYA ADMIN</span>
+            <MessageCircleWarning size={13} className="text-emerald-500" />
+            <span>Tanya Admin</span>
           </a>
         </div>
 
         <ComplaintForm orderId={order.id} />
-        <p className="text-[10px] text-text-muted text-center">
-          Alasan penolakan di atas adalah teks admin (fallback string-match OrderStatusEvent — lihat komentar kode).
-        </p>
       </div>
     </div>,
     document.body

@@ -51,11 +51,11 @@ export const DEFAULT_HERO: HomeContent = {
   showcaseSubtitle: "Streetwear kurasi Kaos Kami dengan bahan katun combed adem & sablon DTF presisi.",
   aboutBadge: "BRAND APPAREL & SABLON DTF MAKASSAR · EST. 2024",
   aboutTitle: "Kaos Komunitas Berkualitas,\nDibuat Mandiri dengan Standar Distro",
-  aboutStory: "Kaos Kami adalah brand apparel independen Kota Makassar yang berfokus pada kaos komunitas, pop culture, dan sablon digital DTF presisi tinggi sejak 2024. Setiap potong pakaian dikerjakan dengan ketelitian penuh di workshop kami di Tallo, Makassar.",
+  aboutStory: "Kaos Kami adalah brand apparel independen Kota Makassar yang berfokus pada kaos komunitas, pop culture, dan sablon digital DTF presisi tinggi sejak 2024. Setiap potong pakaian dikerjakan dengan ketelitian penuh di workshop kami di Makassar.",
   instagramUrl: "https://www.instagram.com/kaoskami.makassar",
   tiktokUrl: "https://www.tiktok.com/@kaoskami",
   facebookUrl: "https://www.facebook.com/groups/kaoskami",
-  whatsappNumber: "0895803463032",
+  whatsappNumber: "0882020685076",
   workshopAddress: "Jl. Galangan Kapal, Lrg. Permandian 1, Kaluku Bodoa, Kec. Tallo, Kota Makassar, Sulawesi Selatan 90211",
   workshopHours: "Senin – Sabtu · 09:00 – 21:00 WITA",
   workshopMapsUrl: "https://maps.google.com/?q=-5.106018,119.432396",
@@ -69,7 +69,7 @@ export async function getHeroContent(): Promise<HomeContent> {
   try {
     const url = getR2PublicUrl("cms/hero.json");
     if (!url.startsWith("http")) return DEFAULT_HERO;
-    const res = await fetch(url, { next: { revalidate: 300 } });
+    const res = await fetch(url, { next: { revalidate: 300 }, signal: AbortSignal.timeout(5000) });
     if (!res.ok) return DEFAULT_HERO;
     const data = (await res.json()) as Partial<HomeContent>;
     const out: HomeContent = {

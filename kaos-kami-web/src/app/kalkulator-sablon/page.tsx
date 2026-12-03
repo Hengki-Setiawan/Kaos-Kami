@@ -13,6 +13,7 @@ export const metadata: Metadata = {
   title: "Kalkulator Biaya Sablon DTF",
   description:
     "Hitung estimasi biaya sablon DTF berdasarkan ukuran cetak cm, jenis pakaian, dan area sablon (dada, punggung, lengan). Workshop resmi Kota Makassar.",
+  alternates: { canonical: "/kalkulator-sablon" },
 };
 
 export default function KalkulatorSablonPage() {

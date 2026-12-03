@@ -20,6 +20,7 @@ import {
   getDecalSeamAdvisory,
 } from "@/lib/scaleCalibration";
 import { RotateCw, X } from "lucide-react";
+import { getApparelSizeScaleFactors } from "@/lib/apparelSizing";
 
 interface DecalGizmoProps {
   surfaceZ?: number;
@@ -49,6 +50,7 @@ export const DecalGizmo: React.FC<DecalGizmoProps> = ({ surfaceZ }) => {
     updateDecal,
     setGizmoDragging,
     activeApparel,
+    selectedSize,
     modelPosX,
     modelPosY,
     modelScale,
@@ -67,6 +69,7 @@ export const DecalGizmo: React.FC<DecalGizmoProps> = ({ surfaceZ }) => {
       updateDecal: s.updateDecal,
       setGizmoDragging: s.setGizmoDragging,
       activeApparel: s.activeApparel,
+      selectedSize: s.selectedSize,
       modelPosX: s.modelPosX,
       modelPosY: s.modelPosY,
       modelScale: s.modelScale,
@@ -79,6 +82,7 @@ export const DecalGizmo: React.FC<DecalGizmoProps> = ({ surfaceZ }) => {
 
   const { size, camera } = useThree();
   const containerRef = useRef<HTMLDivElement>(null);
+  const activeDragCleanupRef = useRef<(() => void) | null>(null);
 
   const [activeGizmoTool, setActiveGizmoTool] = useState<"move" | "scale" | "rotate" | null>(null);
   const [snapAxis, setSnapAxis] = useState<{ x: boolean; y: boolean }>({ x: false, y: false });
@@ -122,6 +126,9 @@ export const DecalGizmo: React.FC<DecalGizmoProps> = ({ surfaceZ }) => {
 
   useEffect(() => {
     return () => {
+      try {
+        activeDragCleanupRef.current?.();
+      } catch {}
       const wrapper = containerRef.current?.closest<HTMLElement>(".decal-gizmo-html-wrapper");
       if (wrapper) {
         wrapper.style.transform = "";
@@ -153,16 +160,16 @@ export const DecalGizmo: React.FC<DecalGizmoProps> = ({ surfaceZ }) => {
   const placement = getDecal3DPlacement(activeApparel, activeDecal.targetSide, activeDecal.x, activeDecal.y, zBase);
   const localPos = placement.position;
 
-  // Model group transform offset alignment (TshirtModel, LongsleeveModel, HoodieModel, etc.)
-  const capOffset = activeApparel === "cap" ? -0.11 : 0;
-  const groupPosX = modelPosX;
-  const groupPosY = modelPosY - 0.05 + capOffset;
+  // Model group transform offset alignment (CapModel sudah mengaplikasikan crownYOffset di geometry)
+  const sizeFactors = getApparelSizeScaleFactors(activeApparel, selectedSize);
+  const groupPosX = modelPosX * sizeFactors.scaleX;
+  const groupPosY = (modelPosY - 0.05) * sizeFactors.scaleY;
   const groupScale = modelScale;
 
   const gizmoPos: [number, number, number] = [
-    groupPosX + localPos[0] * groupScale,
-    groupPosY + localPos[1] * groupScale,
-    localPos[2] * groupScale,
+    groupPosX + localPos[0] * groupScale * sizeFactors.scaleX,
+    groupPosY + localPos[1] * groupScale * sizeFactors.scaleY,
+    localPos[2] * groupScale * sizeFactors.scaleZ,
   ];
 
   // Surface normal dot-product test: sembunyikan gizmo jika dilihat dari belakang atau sudut grazing tajam (< 10° dari tepi).
@@ -211,7 +218,8 @@ export const DecalGizmo: React.FC<DecalGizmoProps> = ({ surfaceZ }) => {
     scaleX = normalizedScale * realAspect;
   }
 
-  // Exact 3D-bound pixel dimensions (conforms to mesh surface 1:1)
+  // Exact 3D-bound pixel dimensions (mengikuti skala garmen S–XXL)
+  // Gizmo frame mengikuti ukuran fisik sablon yang konstan (tidak ikut membesar/mengecil dengan S-XXL)
   const boxWidthPx = Math.max(28, Math.round(scaleX * PIXELS_PER_UNIT));
   const boxHeightPx = Math.max(28, Math.round(scaleY * PIXELS_PER_UNIT));
 
@@ -262,16 +270,24 @@ export const DecalGizmo: React.FC<DecalGizmoProps> = ({ surfaceZ }) => {
       updateDecal(activeDecal.id, { scale: Number(nextScale.toFixed(4)) });
     };
 
-    const onPointerUp = (ev: PointerEvent) => {
-      ev.preventDefault();
+    const cleanup = () => {
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerup", onPointerUp);
+      window.removeEventListener("pointercancel", onPointerUp);
+      activeDragCleanupRef.current = null;
       setGizmoDragging(false);
       setActiveGizmoTool(null);
     };
 
+    const onPointerUp = (ev: PointerEvent) => {
+      ev.preventDefault();
+      cleanup();
+    };
+
+    activeDragCleanupRef.current = cleanup;
     window.addEventListener("pointermove", onPointerMove);
     window.addEventListener("pointerup", onPointerUp);
+    window.addEventListener("pointercancel", onPointerUp);
   };
 
   const onRotateDown = (e: React.PointerEvent) => {
@@ -297,16 +313,24 @@ export const DecalGizmo: React.FC<DecalGizmoProps> = ({ surfaceZ }) => {
       updateDecal(activeDecal.id, { rotation: nextRot });
     };
 
-    const onPointerUp = (ev: PointerEvent) => {
-      ev.preventDefault();
+    const cleanup = () => {
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerup", onPointerUp);
+      window.removeEventListener("pointercancel", onPointerUp);
+      activeDragCleanupRef.current = null;
       setGizmoDragging(false);
       setActiveGizmoTool(null);
     };
 
+    const onPointerUp = (ev: PointerEvent) => {
+      ev.preventDefault();
+      cleanup();
+    };
+
+    activeDragCleanupRef.current = cleanup;
     window.addEventListener("pointermove", onPointerMove);
     window.addEventListener("pointerup", onPointerUp);
+    window.addEventListener("pointercancel", onPointerUp);
   };
 
   const onMoveDown = (e: React.PointerEvent) => {
@@ -345,11 +369,11 @@ export const DecalGizmo: React.FC<DecalGizmoProps> = ({ surfaceZ }) => {
 
       // 360° Seamless Torso Zone Transition (Depan <-> Rusuk Samping / Lengan <-> Punggung):
       if (currentSide === "front") {
-        // Transisi ke Lengan (Bahu & Lengan Atas ke Manset) bila kursor di area dada atas (rawY > -0.08)
+        // Transisi ke Lengan (Bahu & Lengan Atas ke Manset) bila kursor digeser cukup jauh melewati tepi dada (|rawX| > 0.24)
         if (hasSleeves && rawY > -0.08) {
           const sleeveMaxScale = maxDecalScaleUnits(activeApparel, "left_sleeve");
           const nextScale = Math.min(activeDecal.scale, sleeveMaxScale);
-          if (rawX < -0.18) {
+          if (rawX < -0.24) {
             currentSide = "left_sleeve";
             curStartX = ev.clientX;
             curStartY = ev.clientY;
@@ -364,7 +388,7 @@ export const DecalGizmo: React.FC<DecalGizmoProps> = ({ surfaceZ }) => {
             setActiveViewSide("left_sleeve");
             return;
           }
-          if (rawX > 0.18) {
+          if (rawX > 0.24) {
             currentSide = "right_sleeve";
             curStartX = ev.clientX;
             curStartY = ev.clientY;
@@ -381,9 +405,9 @@ export const DecalGizmo: React.FC<DecalGizmoProps> = ({ surfaceZ }) => {
           }
         }
 
-        // Transisi ke Rusuk Samping (Hanya di area pinggang/rusuk bawah rawY <= -0.08)
+        // Transisi ke Rusuk Samping (Hanya di area pinggang/rusuk bawah rawY <= -0.08 saat digeser jauh ke tepi |rawX| > 0.24)
         if (hasSides && rawY <= -0.08) {
-          if (rawX > 0.18) {
+          if (rawX > 0.24) {
             const sideMaxScale = maxDecalScaleUnits(activeApparel, "side_right");
             const nextScale = Math.min(activeDecal.scale, sideMaxScale);
             currentSide = "side_right";
@@ -400,7 +424,7 @@ export const DecalGizmo: React.FC<DecalGizmoProps> = ({ surfaceZ }) => {
             setActiveViewSide("side_right");
             return;
           }
-          if (rawX < -0.18) {
+          if (rawX < -0.24) {
             const sideMaxScale = maxDecalScaleUnits(activeApparel, "side_left");
             const nextScale = Math.min(activeDecal.scale, sideMaxScale);
             currentSide = "side_left";
@@ -498,11 +522,11 @@ export const DecalGizmo: React.FC<DecalGizmoProps> = ({ surfaceZ }) => {
             currentSide = "side_left";
             curStartX = ev.clientX;
             curStartY = ev.clientY;
-            curInitialX = -0.08;
+            curInitialX = 0.08;
             curInitialY = rawY;
             updateDecal(activeDecal.id, {
               targetSide: "side_left",
-              x: -0.08,
+              x: 0.08,
               y: Number(rawY.toFixed(4)),
             });
             setActiveViewSide("side_left");
@@ -525,7 +549,7 @@ export const DecalGizmo: React.FC<DecalGizmoProps> = ({ surfaceZ }) => {
         setActiveViewSide("front");
         return;
       }
-      if (currentSide === "right_sleeve" && rawX > 0.15) {
+      if (currentSide === "right_sleeve" && rawX < -0.15) {
         currentSide = "front";
         curStartX = ev.clientX;
         curStartY = ev.clientY;
@@ -550,17 +574,25 @@ export const DecalGizmo: React.FC<DecalGizmoProps> = ({ surfaceZ }) => {
       });
     };
 
-    const onPointerUp = (ev: PointerEvent) => {
-      ev.preventDefault();
+    const cleanup = () => {
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("pointerup", onPointerUp);
+      window.removeEventListener("pointercancel", onPointerUp);
+      activeDragCleanupRef.current = null;
       setGizmoDragging(false);
       setActiveGizmoTool(null);
       setSnapAxis({ x: false, y: false });
     };
 
+    const onPointerUp = (ev: PointerEvent) => {
+      ev.preventDefault();
+      cleanup();
+    };
+
+    activeDragCleanupRef.current = cleanup;
     window.addEventListener("pointermove", onPointerMove);
     window.addEventListener("pointerup", onPointerUp);
+    window.addEventListener("pointercancel", onPointerUp);
   };
 
   return (
@@ -578,16 +610,16 @@ export const DecalGizmo: React.FC<DecalGizmoProps> = ({ surfaceZ }) => {
           style={{
             width: `${boxWidthPx}px`,
             height: `${boxHeightPx}px`,
-            transform: `rotate(${isBack ? -activeDecal.rotation : activeDecal.rotation}deg)`,
+            transform: `rotate(${activeDecal.rotation}deg)`,
           }}
         >
           {/* Thin, crisp dashed bounding box with dynamic seam advisory feedback */}
           <div
             className={`absolute inset-0 border border-dashed rounded-sm transition-colors duration-200 ${
               seamAdvisory.isOverSeam
-                ? "border-amber-400/90 shadow-[0_0_10px_rgba(251,191,36,0.3)]"
+                ? "border-amber-400/90 shadow-sm"
                 : activeGizmoTool
-                ? "border-brand-accent shadow-[0_0_8px_rgba(37,99,235,0.35)]"
+                ? "border-brand-accent shadow-sm"
                 : "border-brand-accent/70 hover:border-brand-accent"
             }`}
           />
@@ -596,32 +628,32 @@ export const DecalGizmo: React.FC<DecalGizmoProps> = ({ surfaceZ }) => {
           {snapAxis.x && (
             <div
               aria-hidden
-              className="absolute -top-12 -bottom-12 left-1/2 w-px -translate-x-1/2 bg-cyan-400/90 pointer-events-none shadow-[0_0_4px_rgba(34,211,238,0.8)]"
+              className="absolute -top-12 -bottom-12 left-1/2 w-px -translate-x-1/2 bg-cyan-400/90 pointer-events-none shadow-sm"
             />
           )}
           {snapAxis.y && (
             <div
               aria-hidden
-              className="absolute -left-12 -right-12 top-1/2 h-px -translate-y-1/2 bg-cyan-400/90 pointer-events-none shadow-[0_0_4px_rgba(34,211,238,0.8)]"
+              className="absolute -left-12 -right-12 top-1/2 h-px -translate-y-1/2 bg-cyan-400/90 pointer-events-none shadow-sm"
             />
           )}
 
-          {/* Full-surface drag area (Clean & 100% transparent, 0 obstruction) */}
+          {/* Full-surface drag area (touch-none wajib agar HP/tablet tidak memicu browser scroll/cancel saat geser sablon) */}
           <div
             role="button"
             tabIndex={0}
             aria-label="Geser sablon"
             onPointerDown={onMoveDown}
-            className={`absolute inset-0 ${
+            className={`absolute inset-0 touch-none ${
               activeGizmoTool === "move" ? "cursor-grabbing" : "cursor-grab"
             }`}
             title="Klik & geser untuk memindahkan posisi sablon (Otomatis beralih ke samping/lengan saat digeser ke tepi)"
           />
 
           {/* Rotation Handle (Canva / Figma Stem Style cleanly above top-center) */}
-          <div className="absolute -top-7 left-1/2 -translate-x-1/2 flex flex-col items-center pointer-events-auto">
+          <div className="absolute -top-4 left-1/2 -translate-x-1/2 flex flex-col items-center pointer-events-auto">
             {activeGizmoTool === "rotate" && (
-              <div className="mb-1 px-1.5 py-0.5 rounded-full bg-neutral-950/90 border border-brand-accent text-[8px] font-mono font-bold text-amber-300 shadow-md whitespace-nowrap pointer-events-none">
+              <div className="mb-0.5 px-1 py-px rounded-full bg-neutral-950/90 border border-brand-accent text-[7px] font-sans font-semibold text-amber-300 shadow-sm whitespace-nowrap pointer-events-none tabular-nums">
                 {activeDecal.rotation}°
               </div>
             )}
@@ -630,75 +662,82 @@ export const DecalGizmo: React.FC<DecalGizmoProps> = ({ surfaceZ }) => {
               tabIndex={0}
               aria-label="Putar sablon"
               onPointerDown={onRotateDown}
-              className={`w-4 h-4 rounded-full bg-neutral-900/90 hover:bg-brand-accent text-white border border-white/40 shadow-sm flex items-center justify-center transition-all cursor-grab active:cursor-grabbing hover:scale-115 ${
-                activeGizmoTool === "rotate" ? "scale-115 bg-brand-accent" : ""
-              }`}
+              className="w-7 h-7 -mb-1.5 flex items-center justify-center cursor-grab active:cursor-grabbing touch-none group"
               title="Tarik melingkar untuk memutar sudut sablon"
             >
-              <RotateCw size={9} className="stroke-[2.5]" />
+              <span
+                className={`w-3 h-3 rounded-full bg-neutral-900/90 group-hover:bg-brand-accent text-white border border-white/60 shadow-xs flex items-center justify-center transition-[background-color,transform] duration-150 group-hover:scale-115 ${
+                  activeGizmoTool === "rotate" ? "scale-115 bg-brand-accent" : ""
+                }`}
+              >
+                <RotateCw size={7} className="stroke-[2.5]" />
+              </span>
             </div>
             {/* Connection stem line */}
-            <div className="w-px h-2 bg-brand-accent/60" />
+            <div className="w-px h-1.5 bg-brand-accent/60" />
           </div>
 
-          {/* 4 Corner Resize Handles (Sleek 8px white dots with subtle accent ring) */}
+          {/* 4 Corner Resize Handles (Compact 7px visual dots inside generous 28x28px touch hit target) */}
           <div
             role="button"
             tabIndex={0}
             aria-label="Ubah ukuran sablon (Kanan Atas)"
             onPointerDown={onScaleDown}
-            className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-white border border-brand-accent shadow-sm cursor-nwse-resize hover:scale-130 transition-transform"
+            className="absolute -top-3.5 -right-3.5 w-7 h-7 flex items-center justify-center cursor-nwse-resize touch-none group"
             title="Tarik untuk mengubah ukuran sablon"
-          />
+          >
+            <span className="w-[7px] h-[7px] rounded-full bg-white border border-brand-accent shadow-xs group-hover:scale-125 transition-transform" />
+          </div>
           <div
             role="button"
             tabIndex={0}
             aria-label="Ubah ukuran sablon (Kanan Bawah)"
             onPointerDown={onScaleDown}
-            className="absolute -bottom-1 -right-1 w-2 h-2 rounded-full bg-white border border-brand-accent shadow-sm cursor-nesw-resize hover:scale-130 transition-transform"
+            className="absolute -bottom-3.5 -right-3.5 w-7 h-7 flex items-center justify-center cursor-nesw-resize touch-none group"
             title="Tarik untuk mengubah ukuran sablon"
-          />
+          >
+            <span className="w-[7px] h-[7px] rounded-full bg-white border border-brand-accent shadow-xs group-hover:scale-125 transition-transform" />
+          </div>
           <div
             role="button"
             tabIndex={0}
             aria-label="Ubah ukuran sablon (Kiri Bawah)"
             onPointerDown={onScaleDown}
-            className="absolute -bottom-1 -left-1 w-2 h-2 rounded-full bg-white border border-brand-accent shadow-sm cursor-nwse-resize hover:scale-130 transition-transform"
+            className="absolute -bottom-3.5 -left-3.5 w-7 h-7 flex items-center justify-center cursor-nwse-resize touch-none group"
             title="Tarik untuk mengubah ukuran sablon"
-          />
+          >
+            <span className="w-[7px] h-[7px] rounded-full bg-white border border-brand-accent shadow-xs group-hover:scale-125 transition-transform" />
+          </div>
           <div
             role="button"
             tabIndex={0}
             aria-label="Ubah ukuran sablon (Kiri Atas)"
             onPointerDown={onScaleDown}
-            className="absolute -top-1 -left-1 w-2 h-2 rounded-full bg-white border border-brand-accent shadow-sm cursor-nesw-resize hover:scale-130 transition-transform"
+            className="absolute -top-3.5 -left-3.5 w-7 h-7 flex items-center justify-center cursor-nesw-resize touch-none group"
             title="Tarik untuk mengubah ukuran sablon"
-          />
+          >
+            <span className="w-[7px] h-[7px] rounded-full bg-white border border-brand-accent shadow-xs group-hover:scale-125 transition-transform" />
+          </div>
 
-          {/* Real-world physical dimensions badge (Sleek, Compact, High-contrast glass) */}
+          {/* Real-world physical dimensions badge (Ultra-slim compact pill) */}
           {physicalDims && (
             <div
-              style={{ backgroundColor: "rgba(10, 15, 26, 0.94)" }}
-              className={`absolute -bottom-5 left-1/2 -translate-x-1/2 flex items-center gap-1.5 px-2 py-0.5 rounded-full border text-[8px] font-mono font-medium text-white shadow-lg pointer-events-none whitespace-nowrap select-none transition-all ${
+              style={{ backgroundColor: "rgba(10, 15, 26, 0.85)" }}
+              className={`absolute -bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-1 px-1.5 py-0 rounded-full border text-[6px] font-sans font-medium text-white shadow-xs pointer-events-none whitespace-nowrap select-none tabular-nums leading-tight ${
                 seamAdvisory.isOverSeam
-                  ? "border-amber-400 text-amber-200"
+                  ? "border-amber-400/80 text-amber-200"
                   : "border-white/15 text-neutral-200"
               }`}
             >
-              <span className="text-amber-300 font-semibold">
+              <span>
                 {physicalDims.widthCm.toFixed(1)} × {physicalDims.heightCm.toFixed(1)} cm
               </span>
-              <span className="text-white/30">·</span>
-              <span className="flex items-center gap-1">
-                {seamAdvisory.isOverSeam ? (
-                  <span className="text-amber-300">{seamAdvisory.pillBadge}</span>
-                ) : (
-                  <>
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_4px_rgba(52,211,153,0.8)] inline-block" />
-                    <span className="text-emerald-300">Aman</span>
-                  </>
-                )}
-              </span>
+              <span
+                className={`w-1 h-1 rounded-full inline-block ${
+                  seamAdvisory.isOverSeam ? "bg-amber-400" : "bg-emerald-400"
+                }`}
+                title={seamAdvisory.isOverSeam ? seamAdvisory.pillBadge : "Area cetak aman"}
+              />
             </div>
           )}
         </div>

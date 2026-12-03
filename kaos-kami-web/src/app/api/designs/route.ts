@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { nanoid } from "nanoid";
 import { z } from "zod";
-import { and, eq, count, ne } from "drizzle-orm";
+import { and, eq, count, inArray, ne } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { Design } from "@/lib/drizzle-schema";
-import { SaveDesignSchema } from "@/lib/schemas/design";
-import { uploadBase64ToR2 } from "@/lib/r2";
+import { Design, ShopConfig } from "@/lib/drizzle-schema";
+import { DecalLayerSchema, SaveDesignSchema } from "@/lib/schemas/design";
+import { deleteFromR2, extractR2KeysFromDesign, uploadBase64ToR2 } from "@/lib/r2";
 import { getAuthenticatedUser } from "@/lib/security/authGuard";
 import { checkRateLimitAsync, getClientIp, rateLimitHeaders } from "@/lib/security/rateLimiter";
 
@@ -73,27 +73,45 @@ export async function POST(req: NextRequest) {
     // Melindungi kuota R2 dari penumpukan draft & menjaga dashboard user tetap rapi.
     // KEPUTUSAN OWNER 2026-09-24 (P0-1 E2E): arsip ORDERED DIKECUALIKAN — arsip adalah
     // riwayat order (dilindungi!), bukan draft. Tanpa ini user lama terkunci selamanya.
-    if (viewer) {
-      const isStaffOrAdmin = ["ADMIN", "SUPER_ADMIN", "PRODUCTION_STAFF"].includes(viewer.role);
-      if (!isStaffOrAdmin) {
-        const existingCount = (
-          await db
-            .select({ n: count() })
-            .from(Design)
-            .where(and(eq(Design.userId, viewer.id), ne(Design.status, "ORDERED")))
-        )[0]?.n ?? 0;
+    const cfgRows = await db
+      .select()
+      .from(ShopConfig)
+      .where(inArray(ShopConfig.key, ["studio_3d_enabled", "max_designs_per_user"]))
+      .catch(() => []);
+    const cfgMap = new Map(cfgRows.map((c) => [c.key, c.value]));
+    const isStaffOrAdminViewer = Boolean(
+      viewer && ["ADMIN", "SUPER_ADMIN", "PRODUCTION_STAFF"].includes(viewer.role)
+    );
+    if (cfgMap.get("studio_3d_enabled") === "false" && !isStaffOrAdminViewer) {
+      return NextResponse.json(
+        { error: "Studio 3D sedang dinonaktifkan sementara oleh admin." },
+        { status: 503 }
+      );
+    }
 
-        if (existingCount >= 5) {
-          return NextResponse.json(
-            {
-              error: "Batas kuota tercapai: Akun Anda telah menyimpan maksimal 5 desain. Silakan hapus desain lama di dashboard untuk menyimpan desain baru.",
-              quotaExceeded: true,
-              maxQuota: 5,
-              currentDesigns: existingCount,
-            },
-            { status: 400 }
-          );
-        }
+    const maxQuota = Math.max(
+      1,
+      Math.min(200, Number(cfgMap.get("max_designs_per_user")) || 30)
+    );
+
+    if (viewer && !isStaffOrAdminViewer) {
+      const existingCount = (
+        await db
+          .select({ n: count() })
+          .from(Design)
+          .where(and(eq(Design.userId, viewer.id), ne(Design.status, "ORDERED")))
+      )[0]?.n ?? 0;
+
+      if (existingCount >= maxQuota) {
+        return NextResponse.json(
+          {
+            error: `Batas kuota tercapai: Akun Anda telah menyimpan maksimal ${maxQuota} desain. Silakan hapus desain lama di dashboard untuk menyimpan desain baru.`,
+            quotaExceeded: true,
+            maxQuota,
+            currentDesigns: existingCount,
+          },
+          { status: 400 }
+        );
       }
     }
 
@@ -192,6 +210,19 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: e?.message || "Desain tidak valid" }, { status: 400 });
     }
 
+    // Guest tidak diperbolehkan mengantongi status "SAVED" permanen tanpa batas:
+    // tandai sebagai "DRAFT" agar dibersihkan otomatis oleh cron sweep,
+    // ditambah kuota harian ketat per IP untuk mencegah banjir R2/DB.
+    if (!viewer?.id) {
+      const guestDaily = await checkRateLimitAsync(`designs:guest-day:${getClientIp(req)}`, 8, 86400);
+      if (guestDaily.isLimited) {
+        return NextResponse.json(
+          { error: "Batas simpan desain sementara tamu tercapai. Masuk dengan akun untuk menyimpan hingga 5 desain permanen." },
+          { status: 429, headers: rateLimitHeaders(guestDaily, 8) }
+        );
+      }
+    }
+
     const [design] = await db
       .insert(Design)
       .values({
@@ -211,7 +242,7 @@ export async function POST(req: NextRequest) {
         previewImageFrontUrl: finalFrontUrl,
         previewImageBackUrl: finalBackUrl,
         masterAssetUrl: finalMasterUrl,
-        status: "SAVED",
+        status: viewer?.id ? "SAVED" : "DRAFT",
       })
       .returning();
 
@@ -223,18 +254,18 @@ export async function POST(req: NextRequest) {
 }
 
 const DesignMutationSchema = z.object({
-  id: z.string().min(1),
+  id: z.string().min(1).max(128),
   title: z.string().min(1).max(60).optional(),
   colorHex: z.string().regex(/^#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$/).optional(),
   colorName: z.string().max(40).optional(),
   size: z.string().max(10).optional(),
   materialFinishSlug: z.string().max(40).optional(),
   sablonMethodSlug: z.string().max(40).optional(),
-  decals: z.array(z.any()).max(10).optional(),
+  decals: z.array(DecalLayerSchema).max(10).optional(),
   studioTheme: z.string().max(40).optional(),
-  previewImageFrontUrl: z.string().optional(),
-  previewImageBackUrl: z.string().optional(),
-  masterAssetUrl: z.string().optional(),
+  previewImageFrontUrl: z.string().max(4_000_000).optional(),
+  previewImageBackUrl: z.string().max(4_000_000).optional(),
+  masterAssetUrl: z.string().max(4_000_000).optional(),
 });
 
 async function ownDesignOr403(id: string) {
@@ -245,8 +276,9 @@ async function ownDesignOr403(id: string) {
   if (!design) return { error: NextResponse.json({ error: "Desain tidak ditemukan" }, { status: 404 }) };
   const viewer = await getAuthenticatedUser().catch(() => null);
   const isStaff = !!viewer && ["ADMIN", "SUPER_ADMIN", "PRODUCTION_STAFF"].includes(viewer.role);
-  // Desain tamu (userId null) boleh dikelola pemegang ID tak-tertebak;
-  // desain ber-pemilik wajib pemilik/admin.
+  if (design.status === "ORDERED" && !isStaff) {
+    return { error: NextResponse.json({ error: "Arsip desain order tidak dapat diubah/dihapus" }, { status: 403 }) };
+  }
   if (design.userId && (!viewer || (!isStaff && viewer.id !== design.userId))) {
     return { error: NextResponse.json({ error: "Forbidden" }, { status: 403 }) };
   }
@@ -260,7 +292,16 @@ export async function PATCH(req: NextRequest) {
     if (rl.isLimited) {
       return NextResponse.json({ error: "Terlalu banyak mengubah desain." }, { status: 429, headers: rateLimitHeaders(rl, 20) });
     }
-    const rawBody = await req.json().catch(() => ({}));
+    const rawText = await req.text();
+    if (rawText.length > 8 * 1024 * 1024) {
+      return NextResponse.json({ error: "Payload terlalu besar (maks 8MB)" }, { status: 413 });
+    }
+    let rawBody: unknown;
+    try {
+      rawBody = JSON.parse(rawText);
+    } catch {
+      return NextResponse.json({ error: "JSON tidak valid" }, { status: 400 });
+    }
     const parsed = DesignMutationSchema.safeParse(rawBody);
     if (!parsed.success) {
       return NextResponse.json({ error: parsed.error.errors[0]?.message || "Payload tidak valid" }, { status: 400 });
@@ -269,6 +310,15 @@ export async function PATCH(req: NextRequest) {
     if (gate.error) return gate.error;
 
     const existing = gate.design!;
+    const needsUpload =
+      (Array.isArray(parsed.data.decals) &&
+        parsed.data.decals.some((d: any) => typeof d?.url === "string" && d.url.startsWith("data:image"))) ||
+      (typeof parsed.data.previewImageFrontUrl === "string" && parsed.data.previewImageFrontUrl.startsWith("data:image")) ||
+      (typeof parsed.data.previewImageBackUrl === "string" && parsed.data.previewImageBackUrl.startsWith("data:image")) ||
+      (typeof parsed.data.masterAssetUrl === "string" && parsed.data.masterAssetUrl.includes("data:image"));
+    if (needsUpload && !gate.viewer) {
+      return NextResponse.json({ error: "Login diperlukan untuk upload gambar ke R2." }, { status: 401 });
+    }
     const updateData: Record<string, any> = {
       updatedAt: new Date(),
     };
@@ -305,7 +355,8 @@ export async function PATCH(req: NextRequest) {
       const processedDecals = await Promise.all(
         parsed.data.decals.map(async (d: any) => {
           if (typeof d?.url === "string" && d.url.startsWith("data:image")) {
-            const uploaded = await uploadBase64ToR2(d.url, `decals/${Date.now()}-${d.id || "decal"}.png`);
+            const safeDecalId = String(d?.id || "decal").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 32) || "decal";
+            const uploaded = await uploadBase64ToR2(d.url, `decals/${Date.now()}-${safeDecalId}.png`);
             if (uploaded.success && uploaded.url) {
               return { ...d, url: uploaded.url, r2Key: uploaded.key };
             }
@@ -333,7 +384,9 @@ export async function PATCH(req: NextRequest) {
         });
         updateData.calculatedPriceIdr = pricing.totalPriceIdr;
         updateData.priceBreakdown = JSON.stringify({ ...pricing, serverPriced: true });
-      } catch {}
+      } catch (priceErr: any) {
+        return NextResponse.json({ error: priceErr?.message || "Kalkulasi harga desain gagal" }, { status: 400 });
+      }
     }
 
     if (parsed.data.masterAssetUrl) {
@@ -376,7 +429,11 @@ export async function DELETE(req: NextRequest) {
     }
     const gate = await ownDesignOr403(parsed.data.id);
     if (gate.error) return gate.error;
+    const keysToDelete = gate.design ? extractR2KeysFromDesign(gate.design) : [];
     await db.delete(Design).where(eq(Design.id, parsed.data.id));
+    if (keysToDelete.length > 0) {
+      await Promise.allSettled(keysToDelete.map((k) => deleteFromR2(k)));
+    }
     return NextResponse.json({ success: true });
   } catch (e: any) {
     return NextResponse.json({ error: e?.message || "Internal error" }, { status: 500 });

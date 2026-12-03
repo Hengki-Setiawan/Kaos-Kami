@@ -33,9 +33,26 @@ export interface CartProductItem {
   fabricThicknessSlug?: "combed-30s" | "combed-24s" | "combed-20s" | "combed-16s" | "french-terry-380";
 }
 
+export interface PendingQrisOrder {
+  orderId: string;
+  orderNumber: string;
+  amountIdr: number;
+  qrString?: string;
+  qrImage?: string;
+  paymentUrl?: string;
+  invoiceUrl?: string;
+  expiredAt: string;
+  cancelToken?: string;
+  createdAt?: string;
+}
+
 interface CartStore {
   items: CartProductItem[];
   isCartOpen: boolean;
+  pendingQrisOrders: PendingQrisOrder[];
+  addPendingQrisOrder: (order: PendingQrisOrder) => void;
+  removePendingQrisOrder: (orderId: string) => void;
+  clearPendingQrisOrders: () => void;
   openCart: () => void;
   closeCart: () => void;
   toggleCart: () => void;
@@ -58,7 +75,7 @@ function capFor(stockQty: unknown): number | null {
 }
 
 /** Sisi decal valid (selaras DecalLayerSchema server). */
-const VALID_DECAL_SIDES = ["front", "back", "left_sleeve", "right_sleeve", "hood"] as const;
+const VALID_DECAL_SIDES = ["front", "back", "left_sleeve", "right_sleeve", "side_left", "side_right", "hood"] as const;
 
 const VALID_FABRICS = ["combed-30s", "combed-24s", "combed-20s", "combed-16s", "french-terry-380"] as const;
 
@@ -103,6 +120,10 @@ function sanitizeItem(raw: unknown): CartProductItem | null {
   if (!raw || typeof raw !== "object") return null;
   const r = raw as Record<string, unknown>;
   if (typeof r.id !== "string" || !r.id || typeof r.size !== "string" || !r.size) return null;
+  // Custom 3D Studio design tidak masuk keranjang e-commerce (kecuali teamwear batch)
+  if (r.isCustom === true && !r.productVariantId && !(typeof r.teamwearLabel === "string" && r.teamwearLabel.length > 0)) {
+    return null;
+  }
   const priceIdr = typeof r.priceIdr === "number" && Number.isFinite(r.priceIdr) && r.priceIdr >= 0
     ? Math.floor(r.priceIdr)
     : 0;
@@ -155,6 +176,24 @@ export const useCartStore = create<CartStore>()(
       // Keranjang mulai KOSONG — item demo menyesatkan pembeli & checkout.
       items: [],
       isCartOpen: false,
+      pendingQrisOrders: [],
+      addPendingQrisOrder: (order) =>
+        set((state) => {
+          const now = Date.now();
+          const filtered = state.pendingQrisOrders.filter(
+            (o) => o.orderId !== order.orderId && new Date(o.expiredAt).getTime() > now
+          );
+          const nextEntry: PendingQrisOrder = {
+            ...order,
+            createdAt: order.createdAt || new Date().toISOString(),
+          };
+          return { pendingQrisOrders: [nextEntry, ...filtered].slice(0, 10) };
+        }),
+      removePendingQrisOrder: (orderId) =>
+        set((state) => ({
+          pendingQrisOrders: state.pendingQrisOrders.filter((o) => o.orderId !== orderId),
+        })),
+      clearPendingQrisOrders: () => set({ pendingQrisOrders: [] }),
 
       openCart: () => set({ isCartOpen: true }),
       closeCart: () => set({ isCartOpen: false }),
@@ -271,9 +310,9 @@ export const useCartStore = create<CartStore>()(
     {
       name: "kaos-kami-cart-v1",
       storage: createJSONStorage(() => localStorage),
-      // Hanya `items` yang dipersist — `isCartOpen` (state UI sesaat) jangan
+      // Hanya `items` & `pendingQrisOrders` yang dipersist — `isCartOpen` (state UI sesaat) jangan
       // ikut tersimpan agar drawer tak terbuka sendiri saat reload.
-      partialize: (s) => ({ items: s.items }) as CartStore,
+      partialize: (s) => ({ items: s.items, pendingQrisOrders: s.pendingQrisOrders }) as CartStore,
       // Merge bijak: localStorage bisa korup/diutak-atik — sanitasi tiap baris,
       // buang yang tak valid, jepit qty ke stok bila diketahui.
       merge: (persisted, current) => {
@@ -284,7 +323,51 @@ export const useCartStore = create<CartStore>()(
         const items = rawItems
           .map(sanitizeItem)
           .filter((x): x is CartProductItem => x !== null);
-        return { ...current, items };
+        const now = Date.now();
+        const sanitizePending = (rawPending: any): PendingQrisOrder | null => {
+          if (
+            !rawPending ||
+            typeof rawPending !== "object" ||
+            typeof rawPending.orderId !== "string" ||
+            typeof rawPending.orderNumber !== "string" ||
+            typeof rawPending.expiredAt !== "string"
+          ) {
+            return null;
+          }
+          const expMs = new Date(rawPending.expiredAt).getTime();
+          if (!Number.isFinite(expMs) || expMs <= now) return null;
+          return {
+            orderId: rawPending.orderId,
+            orderNumber: rawPending.orderNumber,
+            amountIdr: Number(rawPending.amountIdr) || 0,
+            qrString: typeof rawPending.qrString === "string" ? rawPending.qrString : undefined,
+            qrImage: typeof rawPending.qrImage === "string" ? rawPending.qrImage : undefined,
+            paymentUrl: typeof rawPending.paymentUrl === "string" ? rawPending.paymentUrl : undefined,
+            invoiceUrl: typeof rawPending.invoiceUrl === "string" ? rawPending.invoiceUrl : undefined,
+            expiredAt: rawPending.expiredAt,
+            cancelToken: typeof rawPending.cancelToken === "string" ? rawPending.cancelToken : undefined,
+            createdAt: typeof rawPending.createdAt === "string" ? rawPending.createdAt : undefined,
+          };
+        };
+        const rawList =
+          persisted && typeof persisted === "object" && Array.isArray((persisted as { pendingQrisOrders?: unknown }).pendingQrisOrders)
+            ? ((persisted as { pendingQrisOrders: unknown[] }).pendingQrisOrders)
+            : [];
+        const legacySingle =
+          persisted && typeof persisted === "object"
+            ? (persisted as { pendingQrisOrder?: unknown }).pendingQrisOrder
+            : null;
+        const combinedRaw = legacySingle ? [...rawList, legacySingle] : rawList;
+        const seen = new Set<string>();
+        const pendingQrisOrders: PendingQrisOrder[] = [];
+        for (const item of combinedRaw) {
+          const clean = sanitizePending(item);
+          if (clean && !seen.has(clean.orderId)) {
+            seen.add(clean.orderId);
+            pendingQrisOrders.push(clean);
+          }
+        }
+        return { ...current, items, pendingQrisOrders: pendingQrisOrders.slice(0, 10) };
       },
     }
   )

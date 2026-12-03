@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { User } from "@/lib/drizzle-schema";
 import { headers } from "next/headers";
 import { checkRateLimitAsync, getClientIp, rateLimitHeaders } from "@/lib/security/rateLimiter";
+import { resolveFreshRole } from "@/lib/security/authGuard";
 
 const PatchSchema = z.object({
   userId: z.string().min(1),
@@ -19,8 +20,8 @@ export async function GET(req: NextRequest) {
     const { auth } = await import("@/lib/auth");
     const hdrs = await headers();
     const session = await auth.api.getSession({ headers: hdrs as any });
-    const myRole = (session?.user as any)?.role;
     if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const myRole = await resolveFreshRole(session.user.id, (session.user as any)?.role);
     if (!["ADMIN", "SUPER_ADMIN"].includes(myRole)) {
       return NextResponse.json({ error: "Forbidden: khusus admin" }, { status: 403 });
     }
@@ -43,8 +44,9 @@ export async function GET(req: NextRequest) {
     });
     const hasMore = rows.length > limit;
     return NextResponse.json({ success: true, page, limit, hasMore, users: hasMore ? rows.slice(0, limit) : rows });
-  } catch {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  } catch (err: any) {
+    console.error("[admin/customers GET] error:", err?.message);
+    return NextResponse.json({ error: "Gagal memuat daftar pelanggan" }, { status: 500 });
   }
 }
 
@@ -55,9 +57,9 @@ export async function PATCH(req: NextRequest) {
     const { auth } = await import("@/lib/auth");
     const hdrs = await headers();
     const session = await auth.api.getSession({ headers: hdrs as any });
-    const myRole = (session?.user as any)?.role;
-    const myId = (session?.user as any)?.id;
     if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const myRole = await resolveFreshRole(session.user.id, (session.user as any)?.role);
+    const myId = (session?.user as any)?.id;
     if (!["ADMIN", "SUPER_ADMIN"].includes(myRole)) {
       return NextResponse.json({ error: "Forbidden: khusus admin" }, { status: 403 });
     }
@@ -86,7 +88,8 @@ export async function PATCH(req: NextRequest) {
     }
     await db.update(User).set({ role }).where(eq(User.id, userId));
     return NextResponse.json({ success: true });
-  } catch {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  } catch (err: any) {
+    console.error("[admin/customers GET] error:", err?.message);
+    return NextResponse.json({ error: "Gagal memuat daftar pelanggan" }, { status: 500 });
   }
 }

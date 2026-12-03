@@ -3,6 +3,7 @@ import { z } from "zod";
 import { nanoid } from "nanoid";
 import { eq } from "drizzle-orm";
 import { db } from "@/lib/db";
+import { withBusyRetry } from "@/lib/dbRetry";
 import { siteUrl } from "@/lib/siteUrl";
 import { Address, ApparelCategory, Design, Order, OrderItem, OrderStatusEvent, Payment, User, Verification } from "@/lib/drizzle-schema";
 import { calculate6VariablePrice, materialFinishToPricing } from "@/lib/pricingEngine";
@@ -365,6 +366,7 @@ export async function POST(req: NextRequest) {
     // pasca-OTP: OTP lolos → Turnstile dilewati; OTP dibypass darurat →
     // Turnstile tetap wajib.
     let mobileOtpVerified = false;
+    let otpVerifiedFresh = false;
     if (process.env.CHECKOUT_OTP_REQUIRED === "false") {
       console.warn("[m-checkout] CHECKOUT_OTP_REQUIRED=false — gerbang OTP DILEWATI (mode darurat)");
     } else if (lifetimeVerified) {
@@ -423,6 +425,7 @@ export async function POST(req: NextRequest) {
     }
     await db.delete(Verification).where(eq(Verification.identifier, `otp:${cleanProofPhone}`)).catch(() => {});
     mobileOtpVerified = true;
+    otpVerifiedFresh = true;
     } // end CHECKOUT_OTP_REQUIRED kill-switch (default wajib)
 
     // M1 mobile (Sep 2026): gerbang Turnstile PASCA-OTP (route MOBILE saja,
@@ -520,11 +523,12 @@ export async function POST(req: NextRequest) {
     const { canonicalPhone: canonM } = await import("@/lib/phone");
     const cleanPhone = canonM(phoneNumber);
     const user: any = sessionUser;
-    // Lolos gerbang OTP (kode fresh / lifetime / darurat) = nomor sah milik
-    // pemesan → tandai verified selamanya (paritas web checkout).
-    try {
-      await db.update(User).set({ phoneNumber: cleanPhone, phoneVerified: true }).where(eq(User.id, user.id));
-    } catch {}
+    // Hanya perbarui phoneVerified: true ketika OTP baru terverifikasi (bukan mode bypass darurat).
+    if (otpVerifiedFresh) {
+      try {
+        await db.update(User).set({ phoneNumber: cleanPhone, phoneVerified: true }).where(eq(User.id, user.id));
+      } catch {}
+    }
 
     const [address] = await db
       .insert(Address)
@@ -546,7 +550,7 @@ export async function POST(req: NextRequest) {
     let lastErr: any = null;
     for (let attempt = 0; attempt < 5 && !createdOrder; attempt++) {
       try {
-        const [row] = await db
+        const [row] = await withBusyRetry(() => db
           .insert(Order)
           .values({
             id: nanoid(),
@@ -565,14 +569,14 @@ export async function POST(req: NextRequest) {
             // (dibaca getOrderCouponCode — JANGAN hapus/pakai untuk teks bebas).
             notes: appliedCoupon ? `COUPON:${appliedCoupon}` : null,
             courierNotes: [
-              (courierNotes || "").replace(/\[TIER:[^\]]*\]/g, "").trim(),
+              (courierNotes || "").replace(/\[(TIER|STOCK_OK|REVIEW|CATSTOCK):[^\]]*\]/gi, "").replace(/\[STOCK_OK[^\]]*\]/gi, "").trim(),
               expeditionLabel,
               turnaroundTier === "EXPRESS_24H" ? "EXPRESS 24H [TIER:EXPRESS_24H]" : "",
             ]
               .filter(Boolean)
               .join(" | ") || undefined,
           })
-          .returning();
+          .returning());
         createdOrder = row!;
       } catch (e: any) {
         lastErr = e;
@@ -607,7 +611,7 @@ export async function POST(req: NextRequest) {
     }));
     if (itemRows.length === 0) throw new Error("Checkout tanpa item");
     try {
-      await db.batch([
+      await withBusyRetry(() => db.batch([
         db.insert(OrderItem).values(itemRows),
         db.insert(OrderStatusEvent).values({
           id: nanoid(),
@@ -615,7 +619,7 @@ export async function POST(req: NextRequest) {
           status: "DESIGN_REVIEW",
           note: "Pesanan dari aplikasi mobile — menunggu review desain admin (tanpa charge).",
         }),
-      ]);
+      ]));
     } catch (itemsErr: any) {
       console.error("Mobile checkout items gagal, kompensasi hapus order:", orderRow.id, itemsErr?.message);
       try {
@@ -702,7 +706,7 @@ export async function POST(req: NextRequest) {
     // `kaoskami://payment/callback?orderId=` diteruskan di request-payment via
     // body { returnUrlOverride }.
     const pendingRef = `pending-${order.id}`;
-    await db.insert(Payment).values({
+    await withBusyRetry(() => db.insert(Payment).values({
       id: nanoid(),
       orderId: order.id,
       provider: "IPAYMU",
@@ -710,7 +714,7 @@ export async function POST(req: NextRequest) {
       method: "QRIS",
       amountIdr: totalIdr,
       status: "PENDING",
-    });
+    }));
 
     // 7. Charge ditunda: rincian item dibangun ulang di
     // POST /api/orders/[id]/request-payment dari baris Order tersimpan

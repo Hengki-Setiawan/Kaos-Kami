@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { maskPhone as maskPhoneLib } from "@/lib/mask";
+import { downloadMultiSheetXlsx } from "@/lib/xlsxExport";
 import {
   AlertCircle,
   Lock,
@@ -16,6 +17,7 @@ import {
   AlertTriangle,
   Package,
   Users,
+  Palette,
   ChevronRight,
   DollarSign,
   Receipt,
@@ -24,7 +26,38 @@ import {
 } from "lucide-react";
 
 type Range = "today" | "7d" | "30d";
-type TabSection = "financial" | "production" | "inventory";
+type TabSection = "financial" | "production" | "inventory" | "designs" | "customers";
+
+interface BundleData {
+  designs: {
+    total: number;
+    byCategory: { category: string; count: number }[];
+    topCreators: { userId: string; name: string; phone: string; count: number }[];
+    recent: {
+      id: string;
+      title: string;
+      category: string;
+      colorName: string;
+      size: string;
+      priceIdr: number;
+      status: string;
+      creator: string;
+      createdAt: string;
+    }[];
+  };
+  customers: {
+    total: number;
+    list: {
+      id: string;
+      name: string;
+      email: string;
+      phoneNumber: string;
+      orderCount: number;
+      totalSpentIdr: number;
+      createdAt: string;
+    }[];
+  };
+}
 
 interface ClosingDay {
   date: string;
@@ -286,10 +319,27 @@ function ClosingCard({
 
 export default function AdminLaporanPage() {
   const [range, setRange] = useState<Range>("7d");
-  const [activeTab, setActiveTab] = useState<TabSection>("financial");
+  const [activeTab, setActiveTab] = useState<TabSection>(() => {
+    if (typeof window !== "undefined") {
+      const t = new URLSearchParams(window.location.search).get("tab");
+      if (t === "designs" || t === "customers" || t === "production" || t === "inventory") return t;
+    }
+    return "financial";
+  });
   const [data, setData] = useState<ReportData | null>(null);
+  const [bundle, setBundle] = useState<BundleData | null>(null);
+  const [exportingXlsx, setExportingXlsx] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetch("/api/admin/laporan/export-bundle")
+      .then((r) => r.json())
+      .then((b) => {
+        if (b?.success) setBundle(b);
+      })
+      .catch(() => {});
+  }, []);
 
   const load = useCallback(async (r: Range) => {
     setLoading(true);
@@ -340,21 +390,83 @@ export default function AdminLaporanPage() {
     URL.revokeObjectURL(url);
   }, [data]);
 
-  const exportExcel = useCallback(() => {
+  const exportExcel = useCallback(async () => {
     if (!data) return;
-    const xml = buildReportExcelXml(data);
-    const blob = new Blob([xml], {
-      type: "application/vnd.ms-excel;charset=utf-8",
-    });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `laporan-workshop-kaos-kami-${new Date().toISOString().slice(0, 10)}.xls`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    URL.revokeObjectURL(url);
-  }, [data]);
+    setExportingXlsx(true);
+    try {
+      let b = bundle;
+      if (!b) {
+        const res = await fetch("/api/admin/laporan/export-bundle");
+        const j = await res.json().catch(() => null);
+        if (j?.success) {
+          b = j;
+          setBundle(j);
+        }
+      }
+      const dateStr = new Date().toISOString().slice(0, 10);
+      await downloadMultiSheetXlsx(`Laporan-Lengkap-Kaos-Kami-${dateStr}.xlsx`, [
+        {
+          name: "Ringkasan",
+          headers: ["Metrik", "Nilai", "Keterangan"],
+          rows: [
+            ["Periode", range, `Diunduh ${dateStr}`],
+            ["Omset Kotor (Rp)", data.gross ?? 0, "Total order non-batal"],
+            ["Refund (Rp)", data.refundTotal ?? 0, `${data.counts.refunded} pesanan refund`],
+            ["Potongan Kupon (Rp)", data.discountTotal ?? 0, data.discountSource],
+            ["Uang Bersih (Rp)", data.net ?? 0, "Omset - Refund - Kupon"],
+            ["Total Pesanan", data.counts.orders, `${data.counts.completed} selesai, ${data.counts.cancelled} batal`],
+            ["Total Desain User 3D", b?.designs.total ?? 0, "Tersimpan di Turso"],
+            ["Total Pelanggan", b?.customers.total ?? 0, "Role CUSTOMER"],
+          ],
+        },
+        {
+          name: "Penjualan Harian",
+          headers: ["Tanggal", "Omset Kotor (Rp)", "Jumlah Order"],
+          rows: data.daily.map((d) => [d.date, d.gross ?? 0, d.orders]),
+        },
+        {
+          name: "Desain User 3D",
+          headers: ["Judul Desain", "Model Apparel", "Warna", "Ukuran", "Estimasi Harga (Rp)", "Pembuat", "Status", "Tanggal"],
+          rows: (b?.designs.recent ?? []).map((d) => [
+            d.title,
+            d.category,
+            d.colorName,
+            d.size,
+            d.priceIdr,
+            d.creator,
+            d.status,
+            d.createdAt.slice(0, 10),
+          ]),
+        },
+        {
+          name: "Pelanggan",
+          headers: ["Nama", "WhatsApp", "Email", "Jumlah Order", "Total Belanja (Rp)", "Terdaftar"],
+          rows: (b?.customers.list ?? []).map((c) => [
+            c.name,
+            c.phoneNumber,
+            c.email,
+            c.orderCount,
+            c.totalSpentIdr,
+            c.createdAt.slice(0, 10),
+          ]),
+        },
+        {
+          name: "Stok & Forecast",
+          headers: ["Varian", "Warna", "Ukuran", "Sisa Stok", "Terpakai / Minggu", "Saran Restock"],
+          rows: data.stockForecast.map((f) => [
+            f.name,
+            f.colorName,
+            f.size,
+            f.qty,
+            f.burnPerWeek ?? 0,
+            f.suggestOrder ?? 0,
+          ]),
+        },
+      ]);
+    } finally {
+      setExportingXlsx(false);
+    }
+  }, [data, bundle, range]);
 
   const handlePrint = () => {
     window.print();
@@ -392,7 +504,7 @@ export default function AdminLaporanPage() {
                 key={t.id}
                 type="button"
                 onClick={() => setRange(t.id)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer ${
                   range === t.id
                     ? "bg-brand-accent text-canvas shadow-xs font-bold"
                     : "text-text-muted hover:text-text-primary"
@@ -515,6 +627,42 @@ export default function AdminLaporanPage() {
               {lowStockCount > 0 && (
                 <span className="px-1.5 py-0.2 rounded-full bg-rose-500/15 text-rose-600 dark:text-rose-400 text-[10px]">
                   {lowStockCount} restock
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab("designs")}
+              className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer ${
+                activeTab === "designs"
+                  ? "bg-surface text-brand-accent border border-border-subtle shadow-xs"
+                  : "text-text-muted hover:text-text-primary"
+              }`}
+            >
+              <Palette size={14} />
+              <span>Desain User 3D</span>
+              {bundle && (
+                <span className="px-1.5 py-0.2 rounded-full bg-brand-accent/15 text-brand-accent text-[10px]">
+                  {bundle.designs.total}
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveTab("customers")}
+              className={`px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer ${
+                activeTab === "customers"
+                  ? "bg-surface text-brand-accent border border-border-subtle shadow-xs"
+                  : "text-text-muted hover:text-text-primary"
+              }`}
+            >
+              <Users size={14} />
+              <span>Pelanggan</span>
+              {bundle && (
+                <span className="px-1.5 py-0.2 rounded-full bg-blue-500/15 text-blue-600 dark:text-blue-400 text-[10px]">
+                  {bundle.customers.total}
                 </span>
               )}
             </button>
@@ -643,10 +791,10 @@ export default function AdminLaporanPage() {
                     )}
                   </div>
 
-                  <div className="overflow-x-auto pt-2">
+                  <div className="pt-2">
                     <svg
                       viewBox="0 0 600 210"
-                      className="w-full min-w-[480px]"
+                      className="w-full h-auto"
                       role="img"
                       aria-label="Grafik batang omset harian"
                     >
@@ -671,7 +819,7 @@ export default function AdminLaporanPage() {
                               width={barW}
                               height={Math.max(h, 2)}
                               rx={4}
-                              className="fill-brand-accent opacity-85 hover:opacity-100 transition-all filter hover:brightness-110"
+                              className="fill-brand-accent opacity-85 hover:opacity-100 transition-[color,background-color,border-color,opacity,transform,box-shadow] filter hover:brightness-110"
                             />
                             {/* Hover tooltip bubble */}
                             <text
@@ -718,12 +866,12 @@ export default function AdminLaporanPage() {
                       <div className="h-3 w-full bg-border-subtle rounded-full overflow-hidden flex">
                         <div
                           style={{ width: `${customStudioPct}%` }}
-                          className="bg-brand-accent transition-all duration-500"
+                          className="bg-brand-accent transition-[color,background-color,border-color,opacity,transform,box-shadow] duration-500"
                           title={`Studio Kustom 3D: ${customStudioPct}%`}
                         />
                         <div
                           style={{ width: `${catalogPct}%` }}
-                          className="bg-emerald-500 transition-all duration-500"
+                          className="bg-emerald-500 transition-[color,background-color,border-color,opacity,transform,box-shadow] duration-500"
                           title={`Katalog Baju Jadi: ${catalogPct}%`}
                         />
                       </div>
@@ -767,12 +915,12 @@ export default function AdminLaporanPage() {
                       <div className="h-3 w-full bg-border-subtle rounded-full overflow-hidden flex">
                         <div
                           style={{ width: `${qrisPct}%` }}
-                          className="bg-sky-500 transition-all duration-500"
+                          className="bg-sky-500 transition-[color,background-color,border-color,opacity,transform,box-shadow] duration-500"
                           title={`QRIS Dinamis: ${qrisPct}%`}
                         />
                         <div
                           style={{ width: `${otherPct}%` }}
-                          className="bg-purple-500 transition-all duration-500"
+                          className="bg-purple-500 transition-[color,background-color,border-color,opacity,transform,box-shadow] duration-500"
                           title={`Transfer / Tunai: ${otherPct}%`}
                         />
                       </div>
@@ -998,6 +1146,120 @@ export default function AdminLaporanPage() {
                   </tbody>
                 </table>
               </div>
+            </div>
+          )}
+
+          {/* TAB 4: DESAIN USER 3D */}
+          {activeTab === "designs" && (
+            <div className="space-y-4">
+              {!bundle ? (
+                <div className="p-6 rounded-2xl bg-surface border border-border-subtle text-text-muted">Memuat rekap desain pengguna...</div>
+              ) : (
+                <>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div className="p-4 rounded-2xl bg-surface border border-border-subtle">
+                      <span className="text-[11px] font-semibold text-text-muted">Total Desain Tersimpan</span>
+                      <div className="text-2xl font-bold text-text-primary mt-1">{bundle.designs.total}</div>
+                    </div>
+                    <div className="p-4 rounded-2xl bg-surface border border-border-subtle">
+                      <span className="text-[11px] font-semibold text-text-muted">Model Terpopuler</span>
+                      <div className="text-base font-bold text-text-primary mt-1 truncate">
+                        {bundle.designs.byCategory[0]?.category || "Belum ada"}
+                      </div>
+                      <span className="text-[11px] text-text-muted">{bundle.designs.byCategory[0]?.count ?? 0} desain dibuat</span>
+                    </div>
+                    <div className="p-4 rounded-2xl bg-surface border border-border-subtle">
+                      <span className="text-[11px] font-semibold text-text-muted">Kreator Paling Aktif</span>
+                      <div className="text-base font-bold text-text-primary mt-1 truncate">
+                        {bundle.designs.topCreators[0]?.name || "—"}
+                      </div>
+                      <span className="text-[11px] text-text-muted">{bundle.designs.topCreators[0]?.count ?? 0} desain</span>
+                    </div>
+                  </div>
+
+                  <div className="rounded-2xl bg-surface border border-border-subtle overflow-hidden">
+                    <div className="p-4 border-b border-border-subtle flex items-center justify-between">
+                      <h3 className="font-bold text-sm text-text-primary">Desain 3D Terbaru (Maks 100)</h3>
+                      <span className="text-[11px] text-text-muted">Sudah termasuk dalam file Ekspor Excel (.xlsx)</span>
+                    </div>
+                    <div className="overflow-x-auto max-h-[420px]">
+                      <table className="w-full text-left border-collapse">
+                        <thead className="bg-canvas text-[11px] uppercase text-text-muted sticky top-0 border-b border-border-subtle">
+                          <tr>
+                            <th className="p-3">Desain &amp; Model</th>
+                            <th className="p-3">Pembuat</th>
+                            <th className="p-3">Varian</th>
+                            <th className="p-3 text-right">Estimasi</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-border-subtle/50">
+                          {bundle.designs.recent.map((d) => (
+                            <tr key={d.id} className="hover:bg-canvas/50">
+                              <td className="p-3">
+                                <span className="font-semibold text-text-primary block">{d.title}</span>
+                                <span className="text-[11px] text-text-muted">{d.category}</span>
+                              </td>
+                              <td className="p-3 text-text-muted">{d.creator}</td>
+                              <td className="p-3 text-text-muted">{d.colorName} · {d.size}</td>
+                              <td className="p-3 text-right font-mono font-semibold text-text-primary">
+                                Rp {d.priceIdr.toLocaleString("id-ID")}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+
+          {/* TAB 5: PELANGGAN */}
+          {activeTab === "customers" && (
+            <div className="space-y-4">
+              {!bundle ? (
+                <div className="p-6 rounded-2xl bg-surface border border-border-subtle text-text-muted">Memuat rekap pelanggan...</div>
+              ) : (
+                <div className="rounded-2xl bg-surface border border-border-subtle overflow-hidden">
+                  <div className="p-4 border-b border-border-subtle flex items-center justify-between">
+                    <div>
+                      <h3 className="font-bold text-sm text-text-primary">Rekap Pelanggan ({bundle.customers.total} akun)</h3>
+                      <span className="text-[11px] text-text-muted">Diurutkan berdasarkan total belanja terkonfirmasi</span>
+                    </div>
+                    <Link href="/admin/customers" className="text-xs font-bold text-brand-accent hover:underline">
+                      Kelola Detail Pelanggan &rarr;
+                    </Link>
+                  </div>
+                  <div className="overflow-x-auto max-h-[440px]">
+                    <table className="w-full text-left border-collapse">
+                      <thead className="bg-canvas text-[11px] uppercase text-text-muted sticky top-0 border-b border-border-subtle">
+                        <tr>
+                          <th className="p-3">Nama</th>
+                          <th className="p-3">WhatsApp</th>
+                          <th className="p-3 text-right">Order</th>
+                          <th className="p-3 text-right">Total Belanja</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-border-subtle/50">
+                        {bundle.customers.list.map((c) => (
+                          <tr key={c.id} className="hover:bg-canvas/50">
+                            <td className="p-3">
+                              <span className="font-semibold text-text-primary block">{c.name}</span>
+                              <span className="text-[11px] text-text-muted">{c.email}</span>
+                            </td>
+                            <td className="p-3 font-mono text-text-muted">{c.phoneNumber}</td>
+                            <td className="p-3 text-right font-mono">{c.orderCount}</td>
+                            <td className="p-3 text-right font-mono font-bold text-text-primary">
+                              Rp {c.totalSpentIdr.toLocaleString("id-ID")}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 

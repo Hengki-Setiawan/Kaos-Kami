@@ -55,6 +55,12 @@ export const TurnstileWidget: React.FC<TurnstileWidgetProps> = ({
 
   const configuredSiteKey = process.env.NEXT_PUBLIC_CLOUDFLARE_TURNSTILE_SITE_KEY;
   const [siteKey, setSiteKey] = useState<string>(() => {
+    if (
+      typeof window !== "undefined" &&
+      (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1")
+    ) {
+      return "1x00000000000000000000AA";
+    }
     return configuredSiteKey || "1x00000000000000000000AA";
   });
 
@@ -151,14 +157,14 @@ export const TurnstileWidget: React.FC<TurnstileWidgetProps> = ({
     return () => {
       isMounted = false;
       clearTimeout(loadTimer);
-      if (widgetIdRef.current && window.turnstile) {
+      if (widgetIdRef.current && window.turnstile && containerRef.current?.isConnected) {
         try {
           window.turnstile.remove(widgetIdRef.current);
         } catch {
           // ignore cleanup error
         }
-        widgetIdRef.current = null;
       }
+      widgetIdRef.current = null;
     };
   }, [siteKey, resolvedTheme, size]);
 

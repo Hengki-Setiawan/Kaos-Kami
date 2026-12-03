@@ -54,7 +54,7 @@ export const Footer: React.FC = () => {
             </Link>
 
             <p className="text-text-muted text-[11px] leading-relaxed max-w-sm">
-              Platform kustomisasi 3D &amp; konveksi sablon DTF katun combed 24s premium Kota Makassar. Pesan satuan tanpa minimum order.
+              Platform desain &amp; konveksi sablon kaos katun combed 24s premium Kota Makassar. Pesan satuan tanpa minimum order.
             </p>
 
             {/* Social Channels & APK Download Inline */}
@@ -64,7 +64,7 @@ export const Footer: React.FC = () => {
                 href={tiktokUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-7 h-7 rounded-lg bg-surface border border-border-subtle hover:border-text-primary hover:bg-black hover:text-white text-text-muted flex items-center justify-center transition-all cursor-pointer shadow-2xs"
+                className="w-7 h-7 rounded-lg bg-surface border border-border-subtle hover:border-text-primary hover:bg-black hover:text-white text-text-muted flex items-center justify-center transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer shadow-2xs"
                 title="TikTok @kaoskami"
               >
                 <svg className="w-3 h-3 fill-current" viewBox="0 0 24 24">
@@ -77,7 +77,7 @@ export const Footer: React.FC = () => {
                 href={instagramUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-7 h-7 rounded-lg bg-surface border border-border-subtle hover:border-[#E4405F] hover:text-[#E4405F] text-text-muted flex items-center justify-center transition-all cursor-pointer shadow-2xs"
+                className="w-7 h-7 rounded-lg bg-surface border border-border-subtle hover:border-[#E4405F] hover:text-[#E4405F] text-text-muted flex items-center justify-center transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer shadow-2xs"
                 title="Instagram @kaoskami.makassar"
               >
                 <svg className="w-3 h-3 fill-current" viewBox="0 0 24 24">
@@ -90,7 +90,7 @@ export const Footer: React.FC = () => {
                 href={waUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-7 h-7 rounded-lg bg-surface border border-border-subtle hover:border-[#25D366] hover:text-[#25D366] text-text-muted flex items-center justify-center transition-all cursor-pointer shadow-2xs"
+                className="w-7 h-7 rounded-lg bg-surface border border-border-subtle hover:border-[#25D366] hover:text-[#25D366] text-text-muted flex items-center justify-center transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer shadow-2xs"
                 title="WhatsApp CS Kaos Kami"
               >
                 <svg className="w-3 h-3 fill-current" viewBox="0 0 24 24">
@@ -103,7 +103,7 @@ export const Footer: React.FC = () => {
                 href={fbUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-7 h-7 rounded-lg bg-surface border border-border-subtle hover:border-[#1877F2] hover:text-[#1877F2] text-text-muted flex items-center justify-center transition-all cursor-pointer shadow-2xs"
+                className="w-7 h-7 rounded-lg bg-surface border border-border-subtle hover:border-[#1877F2] hover:text-[#1877F2] text-text-muted flex items-center justify-center transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer shadow-2xs"
                 title="Komunitas Facebook Kaos Kami"
               >
                 <svg className="w-3 h-3 fill-current" viewBox="0 0 24 24">
@@ -116,7 +116,7 @@ export const Footer: React.FC = () => {
                 href={APK_DOWNLOAD_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-surface hover:bg-surface/90 border border-border-subtle hover:border-brand-accent/50 text-[10px] text-text-muted hover:text-brand-accent transition-all cursor-pointer shadow-2xs ml-0.5"
+                className="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-surface hover:bg-surface/90 border border-border-subtle hover:border-brand-accent/50 text-[10px] text-text-muted hover:text-brand-accent transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer shadow-2xs ml-0.5"
                 title="Unduh paket instalasi APK Android Kaos Kami"
               >
                 <Smartphone size={12} className="text-brand-accent shrink-0" />
@@ -215,7 +215,7 @@ export const Footer: React.FC = () => {
                 href="https://ipaymu.com"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 py-0.5 px-2 rounded-lg bg-white dark:bg-white/95 border border-border-subtle hover:border-brand-accent/60 shadow-2xs transition-all group"
+                className="inline-flex items-center gap-1.5 py-0.5 px-2 rounded-lg bg-white dark:bg-white/95 border border-border-subtle hover:border-brand-accent/60 shadow-2xs transition-[color,background-color,border-color,opacity,transform,box-shadow] group"
                 title="Didukung Resmi oleh PT Inti Prima Mandiri Utama (iPaymu Payment Gateway)"
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}

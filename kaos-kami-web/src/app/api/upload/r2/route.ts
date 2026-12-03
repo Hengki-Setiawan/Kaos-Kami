@@ -26,14 +26,12 @@ async function checkUploadQuota(userId: string, bytes: number) {
     );
   }
   const mb = Math.max(1, Math.ceil(bytes / (1024 * 1024)));
-  for (let i = 0; i < mb; i++) {
-    const usage = await checkRateLimitAsync(`upload:user:${userId}:mb`, 200, 86400);
-    if (usage.isLimited) {
-      return NextResponse.json(
-        { error: "Kuota 200MB/hari habis. Coba lagi besok." },
-        { status: 429, headers: rateLimitHeaders(usage, 200) }
-      );
-    }
+  const usage = await checkRateLimitAsync(`upload:user:${userId}:mb`, 200, 86400, mb);
+  if (usage.isLimited) {
+    return NextResponse.json(
+      { error: "Kuota 200MB/hari habis. Coba lagi besok." },
+      { status: 429, headers: rateLimitHeaders(usage, 200) }
+    );
   }
   return null;
 }
@@ -76,7 +74,8 @@ export async function POST(req: NextRequest) {
       }
       // Magic-byte: isi harus gambar betulan (bukan script ganti baju).
       const probe = Buffer.from(b64.slice(0, 32), "base64");
-      if (!sniffImageMime(probe)) {
+      const sniffedMime = sniffImageMime(probe);
+      if (!sniffedMime) {
         return NextResponse.json({ error: "Isi file bukan gambar valid" }, { status: 400 });
       }
       const overQuota = await checkUploadQuota(user.id, byteLen);
@@ -87,8 +86,8 @@ export async function POST(req: NextRequest) {
       // downgrade, bukan 403 — upload tetap jalan, aset tak masuk area master).
       const canWriteMaster = ["ADMIN", "SUPER_ADMIN", "PRODUCTION_STAFF"].includes(user.role);
       const prefix = kind === "master" && canWriteMaster ? `masters/${user.id}` : `uploads/${user.id}`;
-      const r2Key = `${prefix}/${Date.now()}-${nanoid(8)}.${safeExt(mime)}`;
-      const result = await uploadBase64ToR2(imageBase64, r2Key);
+      const r2Key = `${prefix}/${Date.now()}-${nanoid(8)}.${safeExt(sniffedMime)}`;
+      const result = await uploadToR2(r2Key, Buffer.from(b64, "base64"), sniffedMime);
       if (!result.success) {
         return NextResponse.json({ error: result.error }, { status: 500 });
       }
@@ -110,12 +109,12 @@ export async function POST(req: NextRequest) {
     if (file.size > MAX_BYTES) {
       return NextResponse.json({ error: "File >10MB" }, { status: 400 });
     }
-    const key = `uploads/${user.id}/${Date.now()}-${nanoid(8)}.${safeExt(file.type)}`;
-
     const buffer = Buffer.from(await file.arrayBuffer());
-    if (!sniffImageMime(buffer.subarray(0, 32))) {
+    const sniffedMime = sniffImageMime(buffer.subarray(0, 32));
+    if (!sniffedMime) {
       return NextResponse.json({ error: "Isi file bukan gambar valid" }, { status: 400 });
     }
+    const key = `uploads/${user.id}/${Date.now()}-${nanoid(8)}.${safeExt(sniffedMime)}`;
     const overQuota = await checkUploadQuota(user.id, buffer.byteLength);
     if (overQuota) return overQuota;
     // TANPA sharp (Sep 2026): resize/kompres WAJIB di browser SEBELUM upload
@@ -124,8 +123,8 @@ export async function POST(req: NextRequest) {
     // imageEditPipeline.uploadMasterDataUrlToR2, gangExport. Server hanya
     // validasi (MIME/magic-byte/10MB) + teruskan bytes apa adanya agar Worker
     // tetap lean (<1.2MB, jauh dari limit 3MB Cloudflare) dan tanpa dependensi
-    // native. MIME dipertahankan asli (jangan label ulang webp bila bytes jpg).
-    const result = await uploadToR2(key, buffer, file.type);
+    // native. MIME pakai hasil sniff magic-byte agar Header & ekstensi jujur.
+    const result = await uploadToR2(key, buffer, sniffedMime);
 
     if (!result.success) {
       return NextResponse.json({ error: result.error }, { status: 500 });

@@ -1,9 +1,38 @@
 import { NextRequest, NextResponse } from "next/server";
+import { cookies } from "next/headers";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { ChatMessage } from "@/lib/drizzle-schema";
 import { eq } from "drizzle-orm";
 import { checkRateLimitAsync, rateLimitHeaders } from "@/lib/security/rateLimiter";
+import { isDevOrTest } from "@/lib/envMode";
+
+async function resolveNotifUserId(req: NextRequest): Promise<string | undefined> {
+  const session = await auth.api.getSession({ headers: req.headers }).catch(() => null);
+  let uid = (session?.user as any)?.id as string | undefined;
+  if (!uid && isDevOrTest()) {
+    const cookieStore = await cookies();
+    const devRole = cookieStore.get("kaos_dev_role")?.value;
+    const devUserId = cookieStore.get("kaos_dev_user_id")?.value;
+    if (devRole && devRole !== "GUEST") {
+      if (devUserId) {
+        const found = await db.query.User.findFirst({
+          where: (t, { eq }) => eq(t.id, devUserId),
+          columns: { id: true },
+        });
+        if (found) uid = found.id;
+      }
+      if (!uid) {
+        const sample = await db.query.User.findFirst({
+          where: devRole === "CUSTOMER" ? (t, { eq }) => eq(t.role, "CUSTOMER") : undefined,
+          columns: { id: true },
+        });
+        if (sample) uid = sample.id;
+      }
+    }
+  }
+  return uid;
+}
 
 /**
  * U14+I8: notifikasi customer terintegrasi dari:
@@ -12,8 +41,7 @@ import { checkRateLimitAsync, rateLimitHeaders } from "@/lib/security/rateLimite
  */
 export async function GET(req: NextRequest) {
   try {
-    const session = await auth.api.getSession({ headers: req.headers }).catch(() => null);
-    const uid = (session?.user as any)?.id as string | undefined;
+    const uid = await resolveNotifUserId(req);
     if (!uid) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     const rl = await checkRateLimitAsync(`notif:user:${uid}`, 30, 60);
     if (rl.isLimited) {

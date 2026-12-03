@@ -4,11 +4,7 @@ import NextError from "next/error";
 
 export default function GlobalError({ error }: { error: Error & { digest?: string } }) {
   useEffect(() => {
-    if (process.env.NEXT_PUBLIC_SENTRY_DSN) {
-      import("@sentry/nextjs")
-        .then((Sentry) => Sentry.captureException(error))
-        .catch(() => {});
-    }
+    console.error("[GlobalError]", error?.digest || error?.message || error);
   }, [error]);
   return (
     <html>

@@ -10,6 +10,9 @@ const QuerySchema = z.object({
   lon: z.coerce.number().min(-180).max(180),
 });
 
+const reverseCache = new Map<string, { data: any; exp: number }>();
+const GEO_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+
 export async function GET(req: NextRequest) {
   const ip = getClientIp(req);
   const rl = await checkRateLimitAsync(`geocode:ip:${ip}`, 10, 60);
@@ -23,6 +26,15 @@ export async function GET(req: NextRequest) {
   const parsed = QuerySchema.safeParse({ lat: sp.get("lat"), lon: sp.get("lon") });
   if (!parsed.success) return NextResponse.json({ error: "Koordinat tidak valid" }, { status: 400 });
 
+  // Cache 4 desimal (~11 m) — melindungi batas 1 req/dtk Nominatim gratis
+  const cacheKey = `${parsed.data.lat.toFixed(4)},${parsed.data.lon.toFixed(4)}`;
+  const cached = reverseCache.get(cacheKey);
+  if (cached && cached.exp > Date.now()) {
+    return NextResponse.json(cached.data, {
+      headers: { "Cache-Control": "public, max-age=86400, s-maxage=86400" },
+    });
+  }
+
   // Fast-path lokal: titik workshop Kaos Kami Tallo (respon <1ms tanpa panggil Nominatim)
   const dLat = Math.abs(parsed.data.lat - (-5.106018));
   const dLon = Math.abs(parsed.data.lon - 119.432396);
@@ -34,7 +46,7 @@ export async function GET(req: NextRequest) {
         province: "Sulawesi Selatan",
         displayName: "Jl. Galangan Kapal, Lrg. Permandian 1, Kaluku Bodoa, Kec. Tallo, Kota Makassar, Sulawesi Selatan 90211",
       },
-    });
+    }, { headers: { "Cache-Control": "public, max-age=86400, s-maxage=86400" } });
   }
 
   try {
@@ -60,13 +72,18 @@ export async function GET(req: NextRequest) {
     }
     const j: any = await res.json();
     const a = j?.address || {};
-    return NextResponse.json({
+    const payload = {
       result: {
         district: a.suburb || a.village || a.town || a.city_district || "",
         city: a.city || a.regency || a.county || "",
         province: a.state || "",
         displayName: j?.display_name || "",
       },
+    };
+    if (reverseCache.size >= 500) reverseCache.clear();
+    reverseCache.set(cacheKey, { data: payload, exp: Date.now() + GEO_CACHE_TTL_MS });
+    return NextResponse.json(payload, {
+      headers: { "Cache-Control": "public, max-age=86400, s-maxage=86400" },
     });
   } catch (e: any) {
     console.warn("Geocode reverse upstream gagal:", e?.message);

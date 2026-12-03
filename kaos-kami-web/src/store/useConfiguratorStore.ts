@@ -19,7 +19,16 @@ export type InteractionTool = "rotate" | "pan";
 export type DrawerPosition = "right" | "left";
 
 
-export type TestLabMode = "none" | "stretch" | "flashlight" | "windtunnel";
+export type TestLabMode =
+  | "none"
+  | "stretch"
+  | "flashlight"
+  | "windtunnel"
+  | "ghost_walk"
+  | "ghost_run"
+  | "fold"
+  | "stitch"
+  | "heatmap";
 export type SpecialInkEffect = "standard" | "reflective3m" | "glow" | "goldfoil" | "holographic";
 export type StretchDirection = "horizontal" | "vertical" | "biaxial";
 export type WindDirection = "front" | "side" | "up";
@@ -84,6 +93,7 @@ interface ConfiguratorState {
   cameraPreset: CameraViewPreset | null;
   activeViewSide: DecalTargetSide;
   isStudio3DReady: boolean;
+  studioLoadProgress: number;
 
   // Mode Tampilan Admin vs Pelanggan (Simulasi / Pratinjau Pembeli)
   adminViewMode: "admin" | "customer";
@@ -91,6 +101,7 @@ interface ConfiguratorState {
 
   // Actions
   setIsStudio3DReady: (ready: boolean) => void;
+  setStudioLoadProgress: (progress: number) => void;
   setActiveViewSide: (side: DecalTargetSide) => void;
   setViewMode: (mode: ViewMode) => void;
   setActivePhase: (phase: number) => void;
@@ -191,6 +202,8 @@ interface ConfiguratorState {
   // 3D Test Lab Suite (Uji Tarik, Senter 3D & 3M, Terowongan Angin)
   testLabMode: TestLabMode;
   setTestLabMode: (mode: TestLabMode) => void;
+  preLabTheme: StudioTheme | null;
+  resetClothLab: () => void;
   specialInkEffect: SpecialInkEffect;
   setSpecialInkEffect: (effect: SpecialInkEffect) => void;
   windTunnelSpeed: number;
@@ -199,6 +212,8 @@ interface ConfiguratorState {
   setWindDirection: (dir: WindDirection) => void;
   stretchIntensity: number;
   setStretchIntensity: (intensity: number) => void;
+  foldProgress: number;
+  setFoldProgress: (progress: number) => void;
   stretchDirection: StretchDirection;
   setStretchDirection: (dir: StretchDirection) => void;
   flashlightFocus: number;
@@ -224,6 +239,58 @@ interface ConfiguratorState {
   showMannequin: boolean;
   setShowMannequin: (v: boolean) => void;
   toggleShowMannequin: () => void;
+  mannequinGender: "male" | "female";
+  setMannequinGender: (g: "male" | "female") => void;
+  npcClip:
+    | "idle"
+    | "walk"
+    | "inspect"
+    | "relaxed"
+    | "jog"
+    | "sprint"
+    | "jump"
+    | "dance"
+    | "sit"
+    | "backrest"
+    | "crouch"
+    | "roll"
+    | "ragdoll";
+  setNpcClip: (
+    clip:
+      | "idle"
+      | "walk"
+      | "inspect"
+      | "relaxed"
+      | "jog"
+      | "sprint"
+      | "jump"
+      | "dance"
+      | "sit"
+      | "backrest"
+      | "crouch"
+      | "roll"
+      | "ragdoll"
+  ) => void;
+  mannequinSkin: "studio_clay" | "matte_obsidian" | "titanium" | "warm_sand";
+  setMannequinSkin: (s: "studio_clay" | "matte_obsidian" | "titanium" | "warm_sand") => void;
+  mannequinColorHex: string | null;
+  setMannequinColorHex: (hex: string | null) => void;
+  npcLayeringEnabled: boolean;
+  setNpcLayeringEnabled: (v: boolean) => void;
+  npcBodyMorphs: {
+    tall: number;
+    broadChest: number;
+    bellyWeight: number;
+    muscular: number;
+    slim: number;
+  };
+  setNpcBodyMorph: (key: "tall" | "broadChest" | "bellyWeight" | "muscular" | "slim", value: number) => void;
+  applyNpcBodyPreset: (preset: "standard" | "slim" | "broad" | "athletic" | "tall") => void;
+  resetNpcBodyMorphs: () => void;
+  ragdollImpulseNonce: number;
+  triggerRagdollPoke: () => void;
+  isArModalOpen: boolean;
+  setIsArModalOpen: (v: boolean) => void;
 }
 
 const LS_DESIGNS_V1 = "kaos_kami_saved_designs_v1";
@@ -336,10 +403,25 @@ export const useConfiguratorStore = create<ConfiguratorState>((set, get) => ({
   windTunnelSpeed: 35,
   windDirection: "front" as WindDirection,
   stretchIntensity: 0,
+  foldProgress: 0,
   stretchDirection: "horizontal" as StretchDirection,
   flashlightFocus: 0.45,
   isStretchDragging: false,
   showMannequin: false,
+  mannequinGender: "male" as const,
+  npcClip: "idle" as const,
+  mannequinSkin: "studio_clay" as const,
+  mannequinColorHex: null as string | null,
+  npcLayeringEnabled: true,
+  npcBodyMorphs: {
+    tall: 0,
+    broadChest: 0,
+    bellyWeight: 0,
+    muscular: 0,
+    slim: 0,
+  },
+  ragdollImpulseNonce: 0,
+  isArModalOpen: false,
 
 
   frontGraphicUrl: null,
@@ -354,6 +436,7 @@ export const useConfiguratorStore = create<ConfiguratorState>((set, get) => ({
   cameraPreset: null,
   activeViewSide: "front",
   isStudio3DReady: false,
+  studioLoadProgress: 15,
   adminViewMode: (typeof window !== "undefined" && (localStorage.getItem("kaoskami_admin_view_mode") as any)) || "admin",
   setAdminViewMode: (mode) => {
     try {
@@ -363,6 +446,13 @@ export const useConfiguratorStore = create<ConfiguratorState>((set, get) => ({
   },
 
   setIsStudio3DReady: (ready) => set({ isStudio3DReady: ready }),
+  setStudioLoadProgress: (progress) =>
+    set((state) => ({
+      studioLoadProgress: Math.max(
+        progress <= 20 ? progress : state.studioLoadProgress,
+        Math.min(100, Math.round(progress))
+      ),
+    })),
   setActiveViewSide: (side) => set({ activeViewSide: side }),
   setViewMode: (mode) => set({ viewMode: mode }),
   setActivePhase: (phase) => set({ activePhase: phase }),
@@ -381,6 +471,7 @@ export const useConfiguratorStore = create<ConfiguratorState>((set, get) => ({
     set({
       activeApparel: apparel,
       isStudio3DReady: false,
+      studioLoadProgress: 25,
       selectedSize: info.sizes[0] ?? "L",
       modelPosX: 0,
       modelPosY: 0,
@@ -812,11 +903,50 @@ export const useConfiguratorStore = create<ConfiguratorState>((set, get) => ({
   toggleExportModal: () => set((state) => ({ isExportModalOpen: !state.isExportModalOpen })),
   setAnimationPreset: (p) => set({ animationPreset: p }),
   setAnimationSpeed: (s) => set({ animationSpeed: s }),
-  setTestLabMode: (mode) => set({ testLabMode: mode }),
+  preLabTheme: null as StudioTheme | null,
+  setTestLabMode: (mode) =>
+    set((state) => {
+      let nextTheme = state.studioTheme;
+      let nextPreLab = state.preLabTheme;
+      if (mode === "flashlight") {
+        if (!nextPreLab && state.studioTheme !== "obsidian") {
+          nextPreLab = state.studioTheme;
+        } else if (!nextPreLab) {
+          nextPreLab = state.studioTheme;
+        }
+        nextTheme = "obsidian";
+      } else if (state.testLabMode === "flashlight" && state.preLabTheme) {
+        nextTheme = state.preLabTheme;
+        nextPreLab = null;
+      }
+      return {
+        testLabMode: mode,
+        foldProgress: mode === "fold" ? (state.foldProgress > 0.05 ? state.foldProgress : 1) : 0,
+        studioTheme: nextTheme,
+        preLabTheme: nextPreLab,
+      };
+    }),
+  resetClothLab: () =>
+    set((state) => ({
+      testLabMode: "none" as TestLabMode,
+      stretchIntensity: 0,
+      foldProgress: 0,
+      animationPreset: "static" as const,
+      animationSpeed: 1,
+      inspectMode: "none" as const,
+      showMannequin: false,
+      npcClip: "idle" as const,
+      lightingPreset: "studio" as LightingPreset,
+      isWireframe: false,
+      specialInkEffect: "none" as SpecialInkEffect,
+      studioTheme: state.preLabTheme ?? state.studioTheme,
+      preLabTheme: null,
+    })),
   setSpecialInkEffect: (effect) => set({ specialInkEffect: effect }),
   setWindTunnelSpeed: (speed) => set({ windTunnelSpeed: Math.max(0, Math.min(100, speed)) }),
   setWindDirection: (dir) => set({ windDirection: dir }),
   setStretchIntensity: (intensity) => set({ stretchIntensity: Math.max(0, Math.min(1, intensity)) }),
+  setFoldProgress: (progress) => set({ foldProgress: Math.max(0, Math.min(1, progress)) }),
   setStretchDirection: (dir) => set({ stretchDirection: dir }),
   setFlashlightFocus: (focus) => set({ flashlightFocus: Math.max(0.15, Math.min(0.85, focus)) }),
   setIsStretchDragging: (dragging) => set({ isStretchDragging: dragging }),
@@ -834,6 +964,32 @@ export const useConfiguratorStore = create<ConfiguratorState>((set, get) => ({
   setInspectMode: (m) => set({ inspectMode: m }),
   setShowMannequin: (v) => set({ showMannequin: v }),
   toggleShowMannequin: () => set((state) => ({ showMannequin: !state.showMannequin })),
+  setMannequinGender: (g) => set({ mannequinGender: g }),
+  setNpcClip: (clip) => set({ npcClip: clip }),
+  setMannequinSkin: (s) => set({ mannequinSkin: s, mannequinColorHex: null }),
+  setMannequinColorHex: (hex) => set({ mannequinColorHex: hex }),
+  setNpcLayeringEnabled: (v) => set({ npcLayeringEnabled: v }),
+  setNpcBodyMorph: (key, value) =>
+    set((s) => ({
+      npcBodyMorphs: {
+        ...s.npcBodyMorphs,
+        [key]: Math.max(0, Math.min(1, value)),
+      },
+    })),
+  applyNpcBodyPreset: (preset) => {
+    const map = {
+      standard: { tall: 0, broadChest: 0, bellyWeight: 0, muscular: 0, slim: 0 },
+      slim: { tall: 0.1, broadChest: 0, bellyWeight: 0, muscular: 0, slim: 0.85 },
+      broad: { tall: 0.25, broadChest: 0.78, bellyWeight: 0.52, muscular: 0.18, slim: 0 },
+      athletic: { tall: 0.35, broadChest: 0.55, bellyWeight: 0, muscular: 0.85, slim: 0.1 },
+      tall: { tall: 0.9, broadChest: 0.22, bellyWeight: 0.1, muscular: 0.25, slim: 0.2 },
+    } as const;
+    set({ npcBodyMorphs: { ...map[preset] } });
+  },
+  resetNpcBodyMorphs: () =>
+    set({ npcBodyMorphs: { tall: 0, broadChest: 0, bellyWeight: 0, muscular: 0, slim: 0 } }),
+  triggerRagdollPoke: () => set((state) => ({ ragdollImpulseNonce: state.ragdollImpulseNonce + 1 })),
+  setIsArModalOpen: (v) => set({ isArModalOpen: v }),
 
   applyLogoPreset: (posIndex?: LogoPresetIndex) => {
     const s = get();

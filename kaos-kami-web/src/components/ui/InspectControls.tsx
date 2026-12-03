@@ -1,10 +1,6 @@
 "use client";
 
 import React from "react";
-import {
-  ScanEye,
-  Crosshair,
-} from "lucide-react";
 import { useConfiguratorStore } from "@/store/useConfiguratorStore";
 import { useShallow } from "zustand/shallow";
 
@@ -20,12 +16,14 @@ export const InspectControls: React.FC = () => {
     setInspectMode,
     isRotating,
     setIsRotating,
+    showMannequin,
   } = useConfiguratorStore(
     useShallow((s) => ({
       inspectMode: s.inspectMode,
       setInspectMode: s.setInspectMode,
       isRotating: s.isRotating,
       setIsRotating: s.setIsRotating,
+      showMannequin: s.showMannequin,
     }))
   );
 
@@ -39,35 +37,17 @@ export const InspectControls: React.FC = () => {
   };
 
   const btn = (active: boolean) =>
-    `py-2.5 px-2 rounded-xl font-mono text-[10px] font-bold border transition-all flex flex-col items-center justify-center gap-1.5 text-center min-h-[58px] ${
+    `py-2.5 px-2.5 rounded-xl font-sans text-xs font-semibold border transition-[color,background-color,border-color,opacity,transform,box-shadow] flex flex-col items-center justify-center gap-1 text-center min-h-[58px] cursor-pointer ${
       active
-        ? "bg-brand-accent text-canvas border-brand-accent shadow-md scale-[1.02]"
-        : "bg-surface border-border-subtle text-text-muted hover:text-text-primary hover:border-border"
+        ? "bg-brand-accent text-white border-brand-accent shadow-sm"
+        : "bg-surface border-border-subtle text-text-primary hover:border-border-strong"
     }`;
 
-  const getModeLabel = () => {
-    switch (inspectMode) {
-      case "turntable":
-        return "TURNTABLE";
-      case "bleed":
-        return "CEK TEMBUS";
-      case "grid":
-        return "GRID SIMETRI";
-      case "none":
-      default:
-        return "MATI";
-    }
-  };
-
   return (
-    <div className="p-4 rounded-2xl glass-panel border border-border-subtle space-y-3 shadow-sm">
-      <div className="flex justify-between items-center pb-2 border-b border-border-subtle/60">
-        <span className="text-xs font-mono font-bold tracking-wider text-text-primary flex items-center gap-1.5">
-          <ScanEye size={15} className="text-brand-accent" />
-          <span>INSPEKSI DESAIN 3D</span>
-        </span>
-        <span className="text-[10px] font-sans font-bold uppercase px-2 py-0.5 rounded-full border border-border-subtle text-text-muted">
-          {getModeLabel()}
+    <div className="p-3.5 rounded-2xl bg-surface/80 border border-border-subtle space-y-2.5 shadow-sm">
+      <div className="flex justify-between items-center">
+        <span className="text-xs font-sans font-bold text-text-primary">
+          Alat Cek Posisi Sablon
         </span>
       </div>
 
@@ -78,18 +58,24 @@ export const InspectControls: React.FC = () => {
           aria-pressed={inspectMode === "bleed"}
           className={btn(inspectMode === "bleed")}
         >
-          <ScanEye size={15} />
-          <span>CEK TEMBUS</span>
+          <span>Kain Transparan</span>
+          <span className={`text-[10px] font-normal ${inspectMode === "bleed" ? "text-white/85" : "text-text-muted"}`}>
+            Cek posisi sablon tembus
+          </span>
         </button>
 
         <button
           type="button"
           onClick={() => pick("grid")}
+          disabled={showMannequin}
           aria-pressed={inspectMode === "grid"}
-          className={btn(inspectMode === "grid")}
+          title={showMannequin ? "Matikan manekin untuk memakai garis tengah" : "Tampilkan garis tengah"}
+          className={`${btn(inspectMode === "grid")} disabled:opacity-45 disabled:cursor-not-allowed`}
         >
-          <Crosshair size={15} />
-          <span>GRID SIMETRI</span>
+          <span>Garis Tengah</span>
+          <span className={`text-[10px] font-normal ${inspectMode === "grid" ? "text-white/85" : "text-text-muted"}`}>
+            {showMannequin ? "Khusus tanpa manekin" : "Bantu luruskan desain"}
+          </span>
         </button>
       </div>
     </div>

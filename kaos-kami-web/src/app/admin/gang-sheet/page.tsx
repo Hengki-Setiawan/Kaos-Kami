@@ -6,6 +6,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import {
   GANG_BIN_H_MM,
   GANG_BIN_W_MM,
@@ -155,7 +156,7 @@ function ModalPratinjauDesain({
   const qty = qtyDariItemInduk(task);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in duration-150">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-fadeIn">
       <div className="relative w-full max-w-xl rounded-2xl bg-surface border border-border-subtle shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
         {/* Header Modal */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-border-subtle bg-surface-elevated">
@@ -617,9 +618,9 @@ function ModalImporEcommerce({
     reader.readAsDataURL(file);
   };
 
-  // Ubah lebar dengan menjaga rasio aspek bila terkunci (Anti-Gepeng)
+  // Ubah lebar dengan menjaga rasio aspek bila terkunci (Anti-Gepeng, SSOT maks 35.0 cm)
   const handleLebarChange = (val: number) => {
-    const safeW = Math.min(30.0, Math.max(2, val));
+    const safeW = Math.min(35.0, Math.max(2, val));
     setLebarCm(safeW);
     if (isAspectLocked && rasioAspek > 0) {
       const calcH = Math.round((safeW / rasioAspek) * 10) / 10;
@@ -632,7 +633,7 @@ function ModalImporEcommerce({
     const safeH = Math.max(2, val);
     setTinggiCm(safeH);
     if (isAspectLocked && rasioAspek > 0) {
-      const calcW = Math.min(30.0, Math.max(2, Math.round((safeH * rasioAspek) * 10) / 10));
+      const calcW = Math.min(35.0, Math.max(2, Math.round((safeH * rasioAspek) * 10) / 10));
       setLebarCm(calcW);
     }
   };
@@ -744,7 +745,7 @@ function ModalImporEcommerce({
   }, [offlineVault, cariVault]);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/75 backdrop-blur-md animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/75 backdrop-blur-md animate-fadeIn">
       <div className="relative w-full max-w-5xl h-[720px] max-h-[92vh] rounded-3xl bg-surface border border-border-subtle shadow-2xl overflow-hidden flex flex-col">
         {/* Header Modal */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-border-subtle bg-surface-elevated shrink-0">
@@ -778,7 +779,7 @@ function ModalImporEcommerce({
           <button
             type="button"
             onClick={() => setTabSumber("ecommerce")}
-            className={`py-2 px-4 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer shrink-0 ${
+            className={`py-2 px-4 rounded-xl text-xs font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center gap-2 cursor-pointer shrink-0 ${
               tabSumber === "ecommerce"
                 ? "bg-amber-400 text-black shadow-sm font-black"
                 : "bg-surface-elevated text-text-muted hover:text-text-primary border border-border-subtle"
@@ -794,7 +795,7 @@ function ModalImporEcommerce({
           <button
             type="button"
             onClick={() => setTabSumber("catalog")}
-            className={`py-2 px-4 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer shrink-0 ${
+            className={`py-2 px-4 rounded-xl text-xs font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center gap-2 cursor-pointer shrink-0 ${
               tabSumber === "catalog"
                 ? "bg-amber-400 text-black shadow-sm font-black"
                 : "bg-surface-elevated text-text-muted hover:text-text-primary border border-border-subtle"
@@ -810,7 +811,7 @@ function ModalImporEcommerce({
           <button
             type="button"
             onClick={() => setTabSumber("offline")}
-            className={`py-2 px-4 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer shrink-0 ${
+            className={`py-2 px-4 rounded-xl text-xs font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center gap-2 cursor-pointer shrink-0 ${
               tabSumber === "offline"
                 ? "bg-amber-400 text-black shadow-sm font-black"
                 : "bg-surface-elevated text-text-muted hover:text-text-primary border border-border-subtle"
@@ -883,7 +884,7 @@ function ModalImporEcommerce({
                                 key={item.id}
                                 type="button"
                                 onClick={() => handlePilihEcommerce(order, item)}
-                                className={`w-full text-left p-2.5 rounded-xl border text-xs flex items-center justify-between transition-all cursor-pointer ${
+                                className={`w-full text-left p-2.5 rounded-xl border text-xs flex items-center justify-between transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer ${
                                   dipilih
                                     ? "bg-amber-400/15 border-amber-500 text-text-primary font-bold shadow-xs ring-1 ring-amber-500/30"
                                     : "bg-surface border-border-subtle hover:border-amber-400/50 text-text-secondary"
@@ -964,7 +965,7 @@ function ModalImporEcommerce({
                             key={product.id}
                             type="button"
                             onClick={() => handlePilihCatalog(product)}
-                            className={`p-3 rounded-2xl border text-left flex flex-col justify-between transition-all cursor-pointer ${
+                            className={`p-3 rounded-2xl border text-left flex flex-col justify-between transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer ${
                               dipilih
                                 ? "bg-amber-400/15 border-amber-500 shadow-sm ring-1 ring-amber-500/30"
                                 : "bg-surface-elevated border-border-subtle hover:border-amber-400/50"
@@ -1028,7 +1029,7 @@ function ModalImporEcommerce({
                     href="/studio?mode=gangsheet"
                     target="_blank"
                     rel="noreferrer"
-                    className="py-1.5 px-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-black font-black text-xs flex items-center gap-1.5 shrink-0 shadow-sm transition-all"
+                    className="py-1.5 px-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-black font-black text-xs flex items-center gap-1.5 shrink-0 shadow-sm transition-[color,background-color,border-color,opacity,transform,box-shadow]"
                   >
                     <span>Buka Studio 3D</span>
                     <ArrowUpRight size={13} />
@@ -1041,7 +1042,7 @@ function ModalImporEcommerce({
                     <button
                       type="button"
                       onClick={() => setModeUnggahOffline(false)}
-                      className={`py-1.5 px-3 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                      className={`py-1.5 px-3 rounded-xl text-xs font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer ${
                         !modeUnggahOffline
                           ? "bg-surface-elevated text-text-primary border border-amber-400/50 shadow-xs"
                           : "text-text-muted hover:text-text-primary"
@@ -1052,7 +1053,7 @@ function ModalImporEcommerce({
                     <button
                       type="button"
                       onClick={() => setModeUnggahOffline(true)}
-                      className={`py-1.5 px-3 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                      className={`py-1.5 px-3 rounded-xl text-xs font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center gap-1.5 cursor-pointer ${
                         modeUnggahOffline
                           ? "bg-surface-elevated text-text-primary border border-amber-400/50 shadow-xs"
                           : "text-text-muted hover:text-text-primary"
@@ -1071,7 +1072,7 @@ function ModalImporEcommerce({
                         placeholder="Cari desain..."
                         value={cariVault}
                         onChange={(e) => setCariVault(e.target.value)}
-                        className="w-full pl-7 pr-2.5 py-1 rounded-lg border border-border-subtle bg-surface-elevated text-[11px] text-text-primary focus:outline-none"
+                        className="w-full pl-7 pr-2.5 py-1 rounded-lg border border-border-subtle bg-surface-elevated text-[11px] text-text-primary focus-visible:outline-none focus:ring-2 focus:ring-brand-accent/30 focus:border-brand-accent"
                       />
                     </div>
                   )}
@@ -1146,7 +1147,7 @@ function ModalImporEcommerce({
                               });
                             }
                           }}
-                          className="w-full px-3 py-1.5 rounded-xl border border-border-subtle bg-surface text-xs text-text-primary focus:outline-none"
+                          className="w-full px-3 py-1.5 rounded-xl border border-border-subtle bg-surface text-xs text-text-primary focus-visible:outline-none focus:ring-2 focus:ring-brand-accent/30 focus:border-brand-accent"
                         />
                       </div>
 
@@ -1184,7 +1185,7 @@ function ModalImporEcommerce({
                         return (
                           <div
                             key={v.id}
-                            className={`p-3 rounded-2xl border flex flex-col justify-between transition-all ${
+                            className={`p-3 rounded-2xl border flex flex-col justify-between transition-[color,background-color,border-color,opacity,transform,box-shadow] ${
                               dipilih
                                 ? "bg-amber-400/15 border-amber-500 shadow-sm ring-1 ring-amber-500/30"
                                 : "bg-surface-elevated border-border-subtle hover:border-amber-400/50"
@@ -1293,7 +1294,7 @@ function ModalImporEcommerce({
                     <button
                       type="button"
                       onClick={() => setIsAspectLocked(!isAspectLocked)}
-                      className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-md flex items-center gap-1 transition-all cursor-pointer ${
+                      className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-md flex items-center gap-1 transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer ${
                         isAspectLocked
                           ? "bg-amber-400/20 text-amber-600 dark:text-amber-400 border border-amber-400/30"
                           : "bg-black/5 dark:bg-white/5 text-text-muted border border-border-subtle"
@@ -1309,7 +1310,7 @@ function ModalImporEcommerce({
                     <button
                       type="button"
                       onClick={() => pilihPreset(28.0, 35.0)}
-                      className={`p-2 rounded-xl border text-xs font-bold transition-all cursor-pointer text-center ${
+                      className={`p-2 rounded-xl border text-xs font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer text-center ${
                         lebarCm === 28.0
                           ? "bg-amber-400 text-black border-amber-500 font-black shadow-xs"
                           : "bg-surface border-border-subtle text-text-muted hover:text-text-primary"
@@ -1320,7 +1321,7 @@ function ModalImporEcommerce({
                     <button
                       type="button"
                       onClick={() => pilihPreset(21.0, 29.7)}
-                      className={`p-2 rounded-xl border text-xs font-bold transition-all cursor-pointer text-center ${
+                      className={`p-2 rounded-xl border text-xs font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer text-center ${
                         lebarCm === 21.0
                           ? "bg-amber-400 text-black border-amber-500 font-black shadow-xs"
                           : "bg-surface border-border-subtle text-text-muted hover:text-text-primary"
@@ -1331,7 +1332,7 @@ function ModalImporEcommerce({
                     <button
                       type="button"
                       onClick={() => pilihPreset(14.8, 21.0)}
-                      className={`p-2 rounded-xl border text-xs font-bold transition-all cursor-pointer text-center ${
+                      className={`p-2 rounded-xl border text-xs font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer text-center ${
                         lebarCm === 14.8
                           ? "bg-amber-400 text-black border-amber-500 font-black shadow-xs"
                           : "bg-surface border-border-subtle text-text-muted hover:text-text-primary"
@@ -1342,7 +1343,7 @@ function ModalImporEcommerce({
                     <button
                       type="button"
                       onClick={() => pilihPreset(10.0, 10.0)}
-                      className={`p-2 rounded-xl border text-xs font-bold transition-all cursor-pointer text-center ${
+                      className={`p-2 rounded-xl border text-xs font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer text-center ${
                         lebarCm === 10.0
                           ? "bg-amber-400 text-black border-amber-500 font-black shadow-xs"
                           : "bg-surface border-border-subtle text-text-muted hover:text-text-primary"
@@ -1357,13 +1358,13 @@ function ModalImporEcommerce({
                 <div className="grid grid-cols-2 gap-2.5">
                   <div>
                     <label className="text-[10px] font-bold uppercase text-text-muted block mb-1">
-                      Lebar (cm) — Max 30
+                      Lebar (cm) — Max 35
                     </label>
                     <input
                       type="number"
                       step="0.5"
                       min="2"
-                      max="30"
+                      max="35"
                       value={lebarCm}
                       onChange={(e) => handleLebarChange(Number(e.target.value))}
                       className="w-full px-3 py-2 rounded-xl border border-border-subtle bg-surface text-xs font-mono font-bold text-text-primary focus:outline-none focus:ring-1 focus:ring-amber-400"
@@ -1405,7 +1406,7 @@ function ModalImporEcommerce({
                         max="500"
                         value={jumlahKopi}
                         onChange={(e) => setJumlahKopi(Math.max(1, parseInt(e.target.value) || 1))}
-                        className="w-full text-center bg-transparent text-xs font-mono font-bold text-text-primary focus:outline-none"
+                        className="w-full text-center bg-transparent text-xs font-mono font-bold text-text-primary focus-visible:outline-none focus:ring-1 focus:ring-brand-accent/40 rounded"
                       />
                       <button
                         type="button"
@@ -1424,7 +1425,7 @@ function ModalImporEcommerce({
                     <select
                       value={posisiSablon}
                       onChange={(e) => setPosisiSablon(e.target.value as any)}
-                      className="w-full px-3 py-2 rounded-xl border border-border-subtle bg-surface text-xs text-text-primary font-bold focus:outline-none"
+                      className="w-full px-3 py-2 rounded-xl border border-border-subtle bg-surface text-xs text-text-primary font-bold focus-visible:outline-none focus:ring-2 focus:ring-brand-accent/30 focus:border-brand-accent"
                     >
                       <option value="front">Dada Depan</option>
                       <option value="back">Punggung</option>
@@ -1451,7 +1452,7 @@ function ModalImporEcommerce({
                   <button
                     type="button"
                     onClick={handleSimpanKeGangSheet}
-                    className="w-full py-3 px-4 rounded-2xl bg-amber-400 hover:bg-amber-300 text-black font-black text-xs flex items-center justify-center gap-2 shadow-md transition-all cursor-pointer"
+                    className="w-full py-3 px-4 rounded-2xl bg-amber-400 hover:bg-amber-300 text-black font-black text-xs flex items-center justify-center gap-2 shadow-md transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer"
                   >
                     <PlusCircle size={16} />
                     <span>+ Masukkan ke Lembar Gang Sheet</span>
@@ -2028,6 +2029,8 @@ export default function GangSheetBuilderPage() {
     setTimeout(() => setPesanSukses(null), 4000);
   }
 
+  const [confirmClearAllOpen, setConfirmClearAllOpen] = useState(false);
+
   function resetSemuaMeteran() {
     if (!hasil && !kotakEdit) return;
     setCentang({});
@@ -2127,11 +2130,26 @@ export default function GangSheetBuilderPage() {
       const data = await res.json().catch(() => null);
       if (!res.ok) throw new Error(data?.error || `Server ${res.status}`);
 
-      setPesanSukses(`✓ Berhasil memajukan ${ids.length} task ke Kanban Pilar 3 (Siap Sablon / Sedang Dicetak)!`);
+      const updatedCount = Number(data?.updatedCount ?? 0);
+      const failedList = Array.isArray(data?.failed) ? data.failed : [];
+      if (updatedCount === 0) {
+        const firstReason = failedList[0]?.reason || "Tidak ada task valid di database (task impor lokal harus dibuat sebagai order terlebih dahulu).";
+        throw new Error(firstReason);
+      }
+      if (failedList.length > 0) {
+        setPesanSukses(
+          `✓ ${updatedCount} task masuk Kanban Pilar 3. (${failedList.length} dilewati: ${failedList[0]?.reason || "tidak valid"})`
+        );
+      } else {
+        setPesanSukses(`✓ Berhasil memajukan ${updatedCount} task ke Kanban Pilar 3 (Siap Sablon / Sedang Dicetak)!`);
+      }
       // Bersihkan task yang berhasil dari centang
+      const failedSet = new Set(failedList.map((f: { taskId?: string }) => f.taskId));
       setCentang((prev) => {
         const next = { ...prev };
-        for (const id of ids) delete next[id];
+        for (const id of ids) {
+          if (!failedSet.has(id)) delete next[id];
+        }
         return next;
       });
       await muatTask();
@@ -2280,7 +2298,7 @@ export default function GangSheetBuilderPage() {
             <span>Gang Sheet DTF Maklon</span>
           </h1>
           <p className="text-xs text-text-muted mt-0.5">
-            Strip Packing Presisi · 100% Ukuran & Rasio Asli Pelanggan Terjaga · Integrasi Kanban Pilar 2
+            Strip Packing Presisi · 100% Ukuran &amp; Rasio Asli Pelanggan Terjaga · Sinkron Langsung dengan Kanban Produksi
           </p>
         </div>
 
@@ -2288,7 +2306,7 @@ export default function GangSheetBuilderPage() {
         <div className="flex items-center gap-2.5">
           <Link
             href="/admin/production"
-            className="px-3 py-1.5 rounded-xl border border-border-subtle bg-surface hover:bg-surface-elevated text-text-primary text-xs font-bold transition-all flex items-center gap-1.5 shadow-sm"
+            className="px-3 py-1.5 rounded-xl border border-border-subtle bg-surface hover:bg-surface-elevated text-text-primary text-xs font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center gap-1.5 shadow-sm"
           >
             <Printer size={14} />
             <span>Kanban Produksi</span>
@@ -2296,7 +2314,7 @@ export default function GangSheetBuilderPage() {
           <button
             onClick={() => void muatTask()}
             disabled={memuat}
-            className="p-2 rounded-xl border border-border-subtle bg-surface hover:bg-surface-elevated text-text-muted hover:text-text-primary text-xs transition-all disabled:opacity-50"
+            className="p-2 rounded-xl border border-border-subtle bg-surface hover:bg-surface-elevated text-text-muted hover:text-text-primary text-xs transition-[color,background-color,border-color,opacity,transform,box-shadow] disabled:opacity-50"
             title="Segarkan antrean"
           >
             <RefreshCw size={14} className={memuat ? "animate-spin" : ""} />
@@ -2338,7 +2356,7 @@ export default function GangSheetBuilderPage() {
         <button
           type="button"
           onClick={() => setMobileGangView("queue")}
-          className={`flex-1 py-2 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
+          className={`flex-1 py-2 px-3 rounded-xl text-xs font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center justify-center gap-2 cursor-pointer ${
             mobileGangView === "queue"
               ? "bg-amber-500 text-black shadow-xs font-black"
               : "text-text-muted hover:text-text-primary"
@@ -2350,7 +2368,7 @@ export default function GangSheetBuilderPage() {
         <button
           type="button"
           onClick={() => setMobileGangView("canvas")}
-          className={`flex-1 py-2 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 cursor-pointer ${
+          className={`flex-1 py-2 px-3 rounded-xl text-xs font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center justify-center gap-2 cursor-pointer ${
             mobileGangView === "canvas"
               ? "bg-amber-500 text-black shadow-xs font-black"
               : "text-text-muted hover:text-text-primary"
@@ -2370,7 +2388,7 @@ export default function GangSheetBuilderPage() {
             <button
               type="button"
               onClick={() => setModalImporEcommerce(true)}
-              className="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 hover:to-amber-300 text-black font-black text-xs flex items-center justify-center gap-2 shadow-md shadow-amber-500/15 transition-all cursor-pointer"
+              className="w-full py-2.5 px-3 rounded-xl bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 hover:to-amber-300 text-black font-black text-xs flex items-center justify-center gap-2 shadow-md shadow-amber-500/15 transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer"
             >
               <Package size={15} />
               <span>+ Impor Desain E-Commerce / Berkas Bebas (Tanpa Kanban)</span>
@@ -2381,7 +2399,7 @@ export default function GangSheetBuilderPage() {
               <button
                 type="button"
                 onClick={() => setTabAntrean("antrean")}
-                className={`flex-1 py-1.5 px-2 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
+                className={`flex-1 py-1.5 px-2 rounded-lg text-xs font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center justify-center gap-1.5 ${
                   tabAntrean === "antrean"
                     ? "bg-amber-400 text-black shadow-sm font-black"
                     : "text-text-muted hover:text-text-primary"
@@ -2395,7 +2413,7 @@ export default function GangSheetBuilderPage() {
               <button
                 type="button"
                 onClick={() => setTabAntrean("masuk")}
-                className={`flex-1 py-1.5 px-2 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
+                className={`flex-1 py-1.5 px-2 rounded-lg text-xs font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center justify-center gap-1.5 ${
                   tabAntrean === "masuk"
                     ? "bg-blue-600 text-white shadow-sm font-black"
                     : "text-text-muted hover:text-text-primary"
@@ -2409,7 +2427,7 @@ export default function GangSheetBuilderPage() {
               <button
                 type="button"
                 onClick={() => setTabAntrean("sudah")}
-                className={`flex-1 py-1.5 px-2 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
+                className={`flex-1 py-1.5 px-2 rounded-lg text-xs font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center justify-center gap-1.5 ${
                   tabAntrean === "sudah"
                     ? "bg-surface text-text-primary shadow-sm border border-border-subtle font-bold"
                     : "text-text-muted hover:text-text-primary"
@@ -2441,7 +2459,7 @@ export default function GangSheetBuilderPage() {
                   <button
                     type="button"
                     onClick={() => void masukkanKeAntreanGangSheet(desainMasukTasks.map((t) => t.id))}
-                    className="w-full py-2 px-3 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm transition-all cursor-pointer"
+                    className="w-full py-2 px-3 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer"
                   >
                     <Layers size={14} />
                     <span>+ Masukkan Semua ({desainMasukTasks.length}) ke Antrean Gang Sheet</span>
@@ -2636,7 +2654,7 @@ export default function GangSheetBuilderPage() {
                               <button
                                 type="button"
                                 onClick={() => void masukkanKeAntreanGangSheet([t.id])}
-                                className="px-2 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold text-[10px] flex items-center gap-1 shadow-sm transition-all whitespace-nowrap mx-auto cursor-pointer"
+                                className="px-2 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-bold text-[10px] flex items-center gap-1 shadow-sm transition-[color,background-color,border-color,opacity,transform,box-shadow] whitespace-nowrap mx-auto cursor-pointer"
                                 title="Masukkan desain pesanan ini ke Antrean Gang Sheet"
                               >
                                 <Layers size={11} />
@@ -2678,7 +2696,7 @@ export default function GangSheetBuilderPage() {
                   type="button"
                   onClick={susunOtomatis}
                   disabled={dipilihValid.length === 0}
-                  className="w-full py-3 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-40 text-black font-black text-sm uppercase tracking-wide flex items-center justify-center gap-2 shadow-sm transition-all cursor-pointer"
+                  className="w-full py-3 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-40 text-black font-black text-sm uppercase tracking-wide flex items-center justify-center gap-2 shadow-sm transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer"
                 >
                   <Sparkles size={16} />
                   <span>
@@ -2712,7 +2730,7 @@ export default function GangSheetBuilderPage() {
                           setBinAktif(i);
                           setTerpilih(null);
                         }}
-                        className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all ${
+                        className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] ${
                           binAktif === i
                             ? "bg-amber-400 text-black shadow-sm font-black"
                             : meterDiekspor.includes(i)
@@ -2735,7 +2753,7 @@ export default function GangSheetBuilderPage() {
                     <button
                       type="button"
                       onClick={() => handleBgChange("dark")}
-                      className={`px-2 py-1 rounded-md text-[11px] font-semibold flex items-center gap-1 transition-all ${
+                      className={`px-2 py-1 rounded-md text-[11px] font-semibold flex items-center gap-1 transition-[color,background-color,border-color,opacity,transform,box-shadow] ${
                         bgPratinjau === "dark"
                           ? "bg-neutral-800 text-white shadow-sm"
                           : "text-text-muted hover:text-text-primary"
@@ -2748,7 +2766,7 @@ export default function GangSheetBuilderPage() {
                     <button
                       type="button"
                       onClick={() => handleBgChange("light")}
-                      className={`px-2 py-1 rounded-md text-[11px] font-semibold flex items-center gap-1 transition-all ${
+                      className={`px-2 py-1 rounded-md text-[11px] font-semibold flex items-center gap-1 transition-[color,background-color,border-color,opacity,transform,box-shadow] ${
                         bgPratinjau === "light"
                           ? "bg-white text-neutral-900 shadow-sm border border-neutral-200"
                           : "text-text-muted hover:text-text-primary"
@@ -2761,7 +2779,7 @@ export default function GangSheetBuilderPage() {
                     <button
                       type="button"
                       onClick={() => handleBgChange("gray")}
-                      className={`px-2 py-1 rounded-md text-[11px] font-semibold flex items-center gap-1 transition-all ${
+                      className={`px-2 py-1 rounded-md text-[11px] font-semibold flex items-center gap-1 transition-[color,background-color,border-color,opacity,transform,box-shadow] ${
                         bgPratinjau === "gray"
                           ? "bg-zinc-500 text-white shadow-sm font-bold"
                           : "text-text-muted hover:text-text-primary"
@@ -2774,7 +2792,7 @@ export default function GangSheetBuilderPage() {
                     <button
                       type="button"
                       onClick={() => handleBgChange("checker")}
-                      className={`px-2 py-1 rounded-md text-[11px] font-semibold flex items-center gap-1 transition-all ${
+                      className={`px-2 py-1 rounded-md text-[11px] font-semibold flex items-center gap-1 transition-[color,background-color,border-color,opacity,transform,box-shadow] ${
                         bgPratinjau === "checker"
                           ? "bg-amber-400 text-black shadow-sm font-bold"
                           : "text-text-muted hover:text-text-primary"
@@ -2813,7 +2831,7 @@ export default function GangSheetBuilderPage() {
                       type="button"
                       onClick={mundurSusun}
                       disabled={indeksRiwayat <= 0}
-                      className="px-2 py-1 rounded-lg bg-black/5 dark:bg-white/5 border border-border-subtle text-text-muted hover:text-text-primary disabled:opacity-30 disabled:cursor-not-allowed flex items-center gap-1 text-[11px] font-bold transition-all"
+                      className="px-2 py-1 rounded-lg bg-black/5 dark:bg-white/5 border border-border-subtle text-text-muted hover:text-text-primary disabled:opacity-30 disabled:cursor-not-allowed flex items-center gap-1 text-[11px] font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow]"
                       title="Undo / Mundur (Ctrl+Z)"
                     >
                       <Undo2 size={13} />
@@ -2823,7 +2841,7 @@ export default function GangSheetBuilderPage() {
                       type="button"
                       onClick={majuSusun}
                       disabled={indeksRiwayat >= riwayatSusun.length - 1}
-                      className="px-2 py-1 rounded-lg bg-black/5 dark:bg-white/5 border border-border-subtle text-text-muted hover:text-text-primary disabled:opacity-30 disabled:cursor-not-allowed flex items-center gap-1 text-[11px] font-bold transition-all"
+                      className="px-2 py-1 rounded-lg bg-black/5 dark:bg-white/5 border border-border-subtle text-text-muted hover:text-text-primary disabled:opacity-30 disabled:cursor-not-allowed flex items-center gap-1 text-[11px] font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow]"
                       title="Redo / Maju (Ctrl+Y atau Ctrl+Shift+Z)"
                     >
                       <Redo2 size={13} />
@@ -2832,7 +2850,7 @@ export default function GangSheetBuilderPage() {
                     <button
                       type="button"
                       onClick={resetMeteranAktif}
-                      className="px-2.5 py-1 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-600 dark:text-red-400 border border-red-500/30 flex items-center gap-1 text-[11px] font-bold transition-all ml-1 shadow-sm cursor-pointer"
+                      className="px-2.5 py-1 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-600 dark:text-red-400 border border-red-500/30 flex items-center gap-1 text-[11px] font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] ml-1 shadow-sm cursor-pointer"
                       title={`Hapus lembar Meter ${binAktif + 1} dan kembalikan semua desainnya ke daftar antrean`}
                     >
                       <Trash2 size={13} />
@@ -2841,8 +2859,8 @@ export default function GangSheetBuilderPage() {
                     {kotakEdit && kotakEdit.length > 1 && (
                       <button
                         type="button"
-                        onClick={resetSemuaMeteran}
-                        className="px-2 py-1 rounded-lg bg-black/5 hover:bg-black/10 text-text-muted hover:text-red-600 dark:hover:text-red-400 border border-border-subtle flex items-center gap-1 text-[11px] font-semibold transition-all shadow-sm cursor-pointer"
+                        onClick={() => setConfirmClearAllOpen(true)}
+                        className="px-2 py-1 rounded-lg bg-black/5 hover:bg-black/10 text-text-muted hover:text-red-600 dark:hover:text-red-400 border border-border-subtle flex items-center gap-1 text-[11px] font-semibold transition-colors shadow-sm cursor-pointer"
                         title="Kosongkan seluruh meteran roll dan kembalikan semua desain ke daftar antrean"
                       >
                         <RotateCcw size={13} />
@@ -3105,7 +3123,7 @@ export default function GangSheetBuilderPage() {
                   <button
                     onClick={() => void eksporSemuaZip()}
                     disabled={mengeksporZip || !kotakEdit || kotakEdit.length === 0}
-                    className="py-2.5 px-3 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-40 text-black font-black text-xs flex items-center justify-center gap-1.5 shadow-sm transition-all"
+                    className="py-2.5 px-3 rounded-xl bg-amber-400 hover:bg-amber-300 disabled:opacity-40 text-black font-black text-xs flex items-center justify-center gap-1.5 shadow-sm transition-[color,background-color,border-color,opacity,transform,box-shadow]"
                   >
                     <Archive size={14} className={mengeksporZip ? "animate-spin" : ""} />
                     <span>{mengeksporZip ? "Mengemas ZIP..." : `Ekspor Semua (${kotakEdit?.length || 1} Mtr ZIP)`}</span>
@@ -3115,7 +3133,7 @@ export default function GangSheetBuilderPage() {
                   <button
                     onClick={() => void eksporPng()}
                     disabled={mengekspor || isiBinAktif.length === 0}
-                    className="py-2.5 px-3 rounded-xl bg-surface border border-border-subtle hover:bg-surface-elevated disabled:opacity-40 text-text-primary font-bold text-xs flex items-center justify-center gap-1.5 transition-all"
+                    className="py-2.5 px-3 rounded-xl bg-surface border border-border-subtle hover:bg-surface-elevated disabled:opacity-40 text-text-primary font-bold text-xs flex items-center justify-center gap-1.5 transition-[color,background-color,border-color,opacity,transform,box-shadow]"
                   >
                     <Download size={14} className={mengekspor ? "animate-spin" : ""} />
                     <span>{mengekspor ? "Menyimpan PNG..." : `Ekspor Meter ${binAktif + 1} (PNG+TXT)`}</span>
@@ -3126,7 +3144,7 @@ export default function GangSheetBuilderPage() {
                     type="button"
                     onClick={() => void majukanKeKanban()}
                     disabled={memajukanKanban || isiBinAktif.length === 0}
-                    className="py-2.5 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm transition-all cursor-pointer"
+                    className="py-2.5 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer"
                     title={`Majukan ${isiBinAktif.length} desain di Meter ${binAktif + 1} ke Kanban Pilar 3 (Siap Sablon / Sedang Dicetak)`}
                   >
                     <CheckCircle2 size={14} className={memajukanKanban ? "animate-spin" : ""} />
@@ -3201,6 +3219,19 @@ export default function GangSheetBuilderPage() {
           onImportItem={handleImportItemKeGangSheet}
         />
       )}
+
+      <ConfirmDialog
+        open={confirmClearAllOpen}
+        title="Kosongkan seluruh meteran gang sheet?"
+        message="Semua susunan pada seluruh roll meteran saat ini akan dibersihkan dan semua desain dikembalikan ke daftar antrean."
+        confirmLabel="Ya, Kosongkan Semua"
+        danger
+        onCancel={() => setConfirmClearAllOpen(false)}
+        onConfirm={() => {
+          setConfirmClearAllOpen(false);
+          resetSemuaMeteran();
+        }}
+      />
     </div>
   );
 }

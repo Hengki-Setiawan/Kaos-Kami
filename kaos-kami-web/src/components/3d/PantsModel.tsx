@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, Suspense } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useGLTF } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
@@ -16,6 +16,7 @@ import { surfaceZForApparel } from "@/lib/scaleCalibration";
 import { SilentModelFallback } from "@/components/ui/ModelErrorBoundary";
 import { extractApparelGeometry } from "@/lib/extractApparelGeometry";
 import { applyStretchToMaterial, ensureStretchWeights, sharedStretchUniforms } from "@/lib/3d/stretchDeform";
+import { syncMorphTargets, updateGarmentMorphTargets } from "@/lib/3d/clothMorphDriver";
 import { TshirtModel } from "./TshirtModel";
 
 // CELANA coming-soon (pola integrasi cap, Sep 2026).
@@ -97,6 +98,10 @@ const GltfPants: React.FC<{ path: string }> = ({ path }) => {
     return geo;
   }, [scene, path]);
 
+  useLayoutEffect(() => {
+    syncMorphTargets(meshRef.current);
+  }, [baseGeometry]);
+
   useEffect(() => {
     if (baseGeometry) invalidate();
   }, [invalidate, baseGeometry]);
@@ -111,8 +116,9 @@ const GltfPants: React.FC<{ path: string }> = ({ path }) => {
       materialFinish,
       windStrength,
       lowTier: tier === "low",
+      bakedAoMap: (baseGeometry?.userData?.bakedAoMap as THREE.Texture | undefined) ?? null,
     });
-  }, [selectedColor, isWireframe, materialFinish, windStrength, tier]);
+  }, [selectedColor, isWireframe, materialFinish, windStrength, tier, baseGeometry]);
 
   const geoTracker = useResourceTracker();
   const matTracker = useResourceTracker();
@@ -137,6 +143,13 @@ const GltfPants: React.FC<{ path: string }> = ({ path }) => {
     if ((material as any).userData?.shader?.uniforms?.uTime) {
       (material as any).userData.shader.uniforms.uTime.value += delta * animationSpeed;
     }
+    updateGarmentMorphTargets(
+      meshRef.current,
+      animationPreset,
+      animationSpeed,
+      state.clock.getElapsedTime(),
+      windStrength
+    );
     if (meshRef.current) {
       if (animationPreset === "walking") {
         const t = state.clock.getElapsedTime() * animationSpeed;
@@ -170,9 +183,5 @@ const GltfPants: React.FC<{ path: string }> = ({ path }) => {
 };
 
 export const PantsModel: React.FC = () => {
-  return (
-    <Suspense fallback={null}>
-      <GltfPants path={MODEL_PATH} />
-    </Suspense>
-  );
+  return <GltfPants path={MODEL_PATH} />;
 };

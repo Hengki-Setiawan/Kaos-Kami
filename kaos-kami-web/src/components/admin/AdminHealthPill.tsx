@@ -78,7 +78,7 @@ export function AdminHealthPill() {
       target="_blank"
       rel="noopener noreferrer"
       title="Buka /api/health (JSON mentah)"
-      className="hidden xl:inline-flex items-center gap-2 px-2 py-1 rounded-full bg-black/[0.03] dark:bg-white/[0.03] border border-border-subtle font-mono text-[10px] text-text-muted hover:text-text-primary hover:border-brand-accent/50 transition-all"
+      className="hidden xl:inline-flex items-center gap-2 px-2 py-1 rounded-full bg-black/[0.03] dark:bg-white/[0.03] border border-border-subtle font-mono text-[10px] text-text-muted hover:text-text-primary hover:border-brand-accent/50 transition-[color,background-color,border-color,opacity,transform,box-shadow]"
     >
       <span className="inline-flex items-center gap-1">
         <DotSpan s={db} label={dbLabel} />

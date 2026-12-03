@@ -16,14 +16,61 @@ export interface SendEmailResult {
   error?: string;
 }
 
+async function sendViaBrevo({ to, subject, html }: SendEmailParams): Promise<SendEmailResult> {
+  const brevoKey = process.env.BREVO_API_KEY;
+  if (!brevoKey) {
+    return { success: false, error: "BREVO_API_KEY kosong" };
+  }
+  const fromRaw = process.env.RESEND_FROM_EMAIL || "Kaos Kami <noreply@kaoskami.biz.id>";
+  const match = fromRaw.match(/^(.*)<([^>]+)>$/);
+  const senderName = (match?.[1] || "Kaos Kami").trim() || "Kaos Kami";
+  const senderEmail = (match?.[2] || fromRaw).trim();
+  try {
+    const res = await fetch("https://api.brevo.com/v3/smtp/email", {
+      method: "POST",
+      headers: {
+        "api-key": brevoKey,
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify({
+        sender: { name: senderName, email: senderEmail },
+        to: [{ email: to }],
+        subject,
+        htmlContent: html,
+      }),
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!res.ok) {
+      const errJson = await res.json().catch(() => ({}));
+      return { success: false, error: (errJson as any)?.message || `Brevo HTTP ${res.status}` };
+    }
+    return { success: true };
+  } catch (err: any) {
+    return { success: false, error: err?.message || "Gagal kirim via Brevo" };
+  }
+}
+
+export function isRealCustomerEmail(email?: string | null): email is string {
+  if (!email) return false;
+  const e = email.trim().toLowerCase();
+  if (!e.includes("@")) return false;
+  if (e.endsWith("@guest.kaoskami.local") || e.endsWith("@kaoskami.phone") || e.endsWith("@deleted.local")) {
+    return false;
+  }
+  return true;
+}
+
 /**
- * Kirim email via Resend REST API (Edge/Cloudflare Worker compatible)
- * Membutuhkan RESEND_API_KEY. Mock mode telah dinonaktifkan secara permanen.
+ * Kirim email via Resend REST API + fallback gratis Brevo (300/hari) bila kuota Resend penuh.
  */
 export async function sendEmail({ to, subject, html }: SendEmailParams): Promise<SendEmailResult> {
   const apiKey = process.env.RESEND_API_KEY;
 
   if (!apiKey) {
+    if (process.env.BREVO_API_KEY) {
+      return await sendViaBrevo({ to, subject, html });
+    }
     const errorMsg = "Layanan pengiriman email belum dikonfigurasi (RESEND_API_KEY kosong).";
     console.error(`[Email] ${errorMsg}`);
     return {
@@ -53,6 +100,10 @@ export async function sendEmail({ to, subject, html }: SendEmailParams): Promise
     if (!res.ok) {
       const errJson = await res.json().catch(() => ({}));
       let errorMsg = (errJson as any)?.message || `Resend API status: ${res.status}`;
+      if (process.env.BREVO_API_KEY && (res.status === 429 || res.status === 403 || res.status >= 500)) {
+        const brevoRes = await sendViaBrevo({ to, subject, html });
+        if (brevoRes.success) return brevoRes;
+      }
       
       // Berikan panduan ramah jika domain belum diverifikasi di Resend
       if (res.status === 403 && typeof errorMsg === "string" && errorMsg.includes("not verified")) {
@@ -67,6 +118,10 @@ export async function sendEmail({ to, subject, html }: SendEmailParams): Promise
 
     return { success: true };
   } catch (err: any) {
+    if (process.env.BREVO_API_KEY) {
+      const brevoRes = await sendViaBrevo({ to, subject, html });
+      if (brevoRes.success) return brevoRes;
+    }
     console.error("[Email] Exception sending email:", err);
     return { success: false, error: err?.message || "Gagal mengirim email verifikasi" };
   }
@@ -175,5 +230,32 @@ export async function sendEmailPasswordResetOtp(toEmail: string, otpCode: string
 
   const res = await sendEmail({ to: toEmail, subject, html });
   return res;
+}
+
+/** Kirim update status order gratis via Email (hanya ke email asli pelanggan, bukan dummy). */
+export async function sendOrderStatusEmail(
+  toEmail: string | null | undefined,
+  input: { orderNumber: string; recipientName?: string | null; heading: string; message: string; orderUrl?: string }
+): Promise<SendEmailResult> {
+  if (!isRealCustomerEmail(toEmail)) {
+    return { success: false, error: "skip-non-real-email" };
+  }
+  const safeName = (input.recipientName || "Pelanggan").replace(/[<>]/g, "");
+  const safeHeading = input.heading.replace(/[<>]/g, "");
+  const safeMsg = input.message.replace(/[<>]/g, "");
+  const html = `
+<div style="font-family:Arial,sans-serif;background:#0E0E10;color:#ECECED;padding:20px;">
+  <div style="max-width:520px;margin:0 auto;background:#18181B;border:1px solid #27272A;border-radius:14px;padding:24px;">
+    <div style="color:#FF6D00;font-weight:900;font-size:16px;letter-spacing:1px;">KAOS KAMI · MAKASSAR</div>
+    <h2 style="color:#FFF;font-size:18px;margin:14px 0 8px;">${safeHeading}</h2>
+    <p style="color:#A1A1AA;font-size:14px;line-height:1.6;">Halo <b>${safeName}</b>,<br/><br/>Pesanan <b>${input.orderNumber}</b>: ${safeMsg}</p>
+    ${input.orderUrl ? `<p style="margin-top:18px;"><a href="${input.orderUrl}" style="display:inline-block;background:#FF6D00;color:#FFF;text-decoration:none;padding:10px 18px;border-radius:10px;font-weight:700;font-size:13px;">Lihat Status &amp; Invoice</a></p>` : ""}
+  </div>
+</div>`.trim();
+  return sendEmail({
+    to: toEmail,
+    subject: `[Kaos Kami] ${safeHeading} — ${input.orderNumber}`,
+    html,
+  });
 }
 

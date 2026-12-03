@@ -281,12 +281,12 @@ export function StudioControlOverlay({
         </button>
       </div>
 
-      {/* F3 Test Lab BottomSheet */}
+      {/* Lab Simulasi 3D BottomSheet */}
       <BottomSheet
         open={testLabOpen}
         onOpenChange={setTestLabOpen}
-        title="3D Test Lab (Beta)"
-        description="Tahap uji coba (Beta): Uji simulasi tarik kain, senter inspeksi & terowongan angin."
+        title="Simulasi Bahan & Senter QC"
+        description="Uji elastisitas tarik kain, sudut senter inspeksi sablon & terpaan angin 3D."
       >
         <MobileTestLabControls />
       </BottomSheet>

@@ -28,6 +28,7 @@ export const metadata = {
   title: "Kontak & Lokasi Workshop · Kaos Kami Makassar",
   description:
     "Hubungi Kaos Kami Makassar. Alamat workshop konveksi sablon DTF, nomor telepon WhatsApp resmi, email layanan pelanggan, dan jam operasional.",
+  alternates: { canonical: "/kontak" },
 };
 
 export default function ContactPage() {
@@ -153,7 +154,7 @@ export default function ContactPage() {
                 href={shopWaLink("Halo Admin Kaos Kami, saya ingin konsultasi pesanan sablon DTF.")}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 hover:bg-emerald-500/20 text-emerald-400 text-xs font-bold transition-all"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 hover:bg-emerald-500/20 text-emerald-400 text-xs font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow]"
               >
                 <MessageSquare size={14} />
                 <span>Chat via WhatsApp Langsung</span>

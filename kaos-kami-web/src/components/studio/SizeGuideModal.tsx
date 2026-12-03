@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { X, Ruler, Check, Info, Layers, Maximize2, Sparkles } from "lucide-react";
+import { X, Ruler, Check, Info, Layers, Maximize2 } from "lucide-react";
 import {
   getApparelSizing,
   getSizeDimensions,
@@ -678,7 +678,7 @@ function DiagramLegend({
         <span
           onMouseEnter={() => onHoverMetric?.("head")}
           onMouseLeave={() => onHoverMetric?.(null)}
-          className={`px-2.5 py-1 rounded-lg border transition-all cursor-pointer ${
+          className={`px-2.5 py-1 rounded-lg border transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer ${
             activeMetric === "head"
               ? "bg-blue-500/20 border-blue-500 text-blue-400 font-bold"
               : "bg-neutral-900/40 border-neutral-800 text-blue-400"
@@ -689,7 +689,7 @@ function DiagramLegend({
         <span
           onMouseEnter={() => onHoverMetric?.("crown")}
           onMouseLeave={() => onHoverMetric?.(null)}
-          className={`px-2.5 py-1 rounded-lg border transition-all cursor-pointer ${
+          className={`px-2.5 py-1 rounded-lg border transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer ${
             activeMetric === "crown"
               ? "bg-emerald-500/20 border-emerald-500 text-emerald-400 font-bold"
               : "bg-neutral-900/40 border-neutral-800 text-emerald-400"
@@ -700,7 +700,7 @@ function DiagramLegend({
         <span
           onMouseEnter={() => onHoverMetric?.("visor")}
           onMouseLeave={() => onHoverMetric?.(null)}
-          className={`px-2.5 py-1 rounded-lg border transition-all cursor-pointer ${
+          className={`px-2.5 py-1 rounded-lg border transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer ${
             activeMetric === "visor"
               ? "bg-amber-500/20 border-amber-500 text-amber-400 font-bold"
               : "bg-neutral-900/40 border-neutral-800 text-amber-400"
@@ -717,7 +717,7 @@ function DiagramLegend({
         <span
           onMouseEnter={() => onHoverMetric?.("waist")}
           onMouseLeave={() => onHoverMetric?.(null)}
-          className={`px-2.5 py-1 rounded-lg border transition-all cursor-pointer ${
+          className={`px-2.5 py-1 rounded-lg border transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer ${
             activeMetric === "waist"
               ? "bg-blue-500/20 border-blue-500 text-blue-400 font-bold"
               : "bg-neutral-900/40 border-neutral-800 text-blue-400"
@@ -728,7 +728,7 @@ function DiagramLegend({
         <span
           onMouseEnter={() => onHoverMetric?.("length")}
           onMouseLeave={() => onHoverMetric?.(null)}
-          className={`px-2.5 py-1 rounded-lg border transition-all cursor-pointer ${
+          className={`px-2.5 py-1 rounded-lg border transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer ${
             activeMetric === "length"
               ? "bg-emerald-500/20 border-emerald-500 text-emerald-400 font-bold"
               : "bg-neutral-900/40 border-neutral-800 text-emerald-400"
@@ -740,7 +740,7 @@ function DiagramLegend({
           <span
             onMouseEnter={() => onHoverMetric?.("thigh")}
             onMouseLeave={() => onHoverMetric?.(null)}
-            className={`px-2.5 py-1 rounded-lg border transition-all cursor-pointer ${
+            className={`px-2.5 py-1 rounded-lg border transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer ${
               activeMetric === "thigh"
                 ? "bg-amber-500/20 border-amber-500 text-amber-400 font-bold"
                 : "bg-neutral-900/40 border-neutral-800 text-amber-400"
@@ -757,7 +757,7 @@ function DiagramLegend({
       <span
         onMouseEnter={() => onHoverMetric?.("chest")}
         onMouseLeave={() => onHoverMetric?.(null)}
-        className={`px-2.5 py-1 rounded-lg border transition-all cursor-pointer ${
+        className={`px-2.5 py-1 rounded-lg border transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer ${
           activeMetric === "chest"
             ? "bg-blue-500/20 border-blue-500 text-blue-400 font-bold"
             : "bg-neutral-900/40 border-neutral-800 text-blue-400"
@@ -768,7 +768,7 @@ function DiagramLegend({
       <span
         onMouseEnter={() => onHoverMetric?.("length")}
         onMouseLeave={() => onHoverMetric?.(null)}
-        className={`px-2.5 py-1 rounded-lg border transition-all cursor-pointer ${
+        className={`px-2.5 py-1 rounded-lg border transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer ${
           activeMetric === "length"
             ? "bg-emerald-500/20 border-emerald-500 text-emerald-400 font-bold"
             : "bg-neutral-900/40 border-neutral-800 text-emerald-400"
@@ -780,7 +780,7 @@ function DiagramLegend({
         <span
           onMouseEnter={() => onHoverMetric?.("shoulder")}
           onMouseLeave={() => onHoverMetric?.(null)}
-          className={`px-2.5 py-1 rounded-lg border transition-all cursor-pointer ${
+          className={`px-2.5 py-1 rounded-lg border transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer ${
             activeMetric === "shoulder"
               ? "bg-amber-500/20 border-amber-500 text-amber-400 font-bold"
               : "bg-neutral-900/40 border-neutral-800 text-amber-400"
@@ -793,7 +793,7 @@ function DiagramLegend({
         <span
           onMouseEnter={() => onHoverMetric?.("sleeve")}
           onMouseLeave={() => onHoverMetric?.(null)}
-          className={`px-2.5 py-1 rounded-lg border transition-all cursor-pointer ${
+          className={`px-2.5 py-1 rounded-lg border transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer ${
             activeMetric === "sleeve"
               ? "bg-sky-500/20 border-sky-400 text-sky-300 font-bold"
               : "bg-neutral-900/40 border-neutral-800 text-sky-400"
@@ -831,6 +831,15 @@ export function SizeGuideModal({
     if (selectedSize) setPreviewSize(selectedSize);
   }, [selectedSize]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
   const currentDims = getSizeDimensions(currentApparelSlug, previewSize);
@@ -855,31 +864,31 @@ export function SizeGuideModal({
   const guideBody = (
     <>
       {/* Header */}
-      <div className="flex items-center justify-between px-5 sm:px-6 py-3.5 sm:py-4 border-b border-neutral-800 bg-neutral-900/95 shrink-0">
+      <div className="flex items-center justify-between px-5 sm:px-6 py-3.5 sm:py-4 border-b border-border-subtle bg-surface/95 shrink-0">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-blue-500/10 border border-blue-500/20 text-blue-400 flex items-center justify-center shadow-sm">
+            <div className="w-9 h-9 rounded-xl bg-brand-accent/10 border border-brand-accent/25 text-brand-accent flex items-center justify-center shadow-sm">
               <Ruler size={18} />
             </div>
             <div>
-              <h2 id="size-guide-title" className="text-sm sm:text-base font-bold text-white tracking-tight uppercase">
+              <h2 id="size-guide-title" className="text-sm sm:text-base font-bold text-text-primary tracking-tight uppercase">
                 Panduan Ukuran Fisik &amp; Skala DTF
               </h2>
-              <p className="text-xs text-neutral-400 font-mono mt-0.5">
-                {spec.displayName} • Standar Konveksi Makassar ({spec.toleranceCm})
+              <p className="text-xs text-text-muted font-mono mt-0.5">
+                {spec.displayName} · Standar Konveksi Makassar ({spec.toleranceCm})
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-2.5">
             {/* Unit Toggle: CM vs INCH */}
-            <div className="flex items-center rounded-xl bg-neutral-950 border border-neutral-800 p-0.5 text-[11px] font-mono font-bold">
+            <div className="flex items-center rounded-xl bg-canvas border border-border-subtle p-0.5 text-[11px] font-mono font-bold">
               <button
                 type="button"
                 onClick={() => setUnitMode("cm")}
-                className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
+                className={`px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${
                   unitMode === "cm"
-                    ? "bg-blue-600 text-white shadow-sm"
-                    : "text-neutral-400 hover:text-white"
+                    ? "bg-brand-accent text-white shadow-sm"
+                    : "text-text-muted hover:text-text-primary"
                 }`}
               >
                 CM
@@ -887,10 +896,10 @@ export function SizeGuideModal({
               <button
                 type="button"
                 onClick={() => setUnitMode("inch")}
-                className={`px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
+                className={`px-2.5 py-1 rounded-lg transition-colors cursor-pointer ${
                   unitMode === "inch"
-                    ? "bg-blue-600 text-white shadow-sm"
-                    : "text-neutral-400 hover:text-white"
+                    ? "bg-brand-accent text-white shadow-sm"
+                    : "text-text-muted hover:text-text-primary"
                 }`}
               >
                 INCH
@@ -901,7 +910,7 @@ export function SizeGuideModal({
               type="button"
               onClick={onClose}
               aria-label="Tutup panduan ukuran"
-              className="w-8 h-8 rounded-full bg-neutral-800 border border-neutral-700/60 text-neutral-400 hover:text-white hover:bg-neutral-700 flex items-center justify-center transition-all cursor-pointer"
+              className="w-9 h-9 rounded-full bg-surface-elevated border border-border-subtle text-text-muted hover:text-text-primary hover:border-border-strong flex items-center justify-center transition-colors cursor-pointer"
             >
               <X size={16} />
             </button>
@@ -909,7 +918,7 @@ export function SizeGuideModal({
         </div>
 
         {/* Apparel Switcher Tabs (8 Apparels) */}
-        <div className="px-6 py-2.5 border-b border-neutral-800 bg-neutral-950/60 flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0">
+        <div className="px-6 py-2.5 border-b border-border-subtle bg-canvas/60 flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0">
           {APPAREL_TABS.map((tab) => {
             const isSelected = (currentApparelSlug || "").toLowerCase() === tab.slug;
             return (
@@ -917,10 +926,10 @@ export function SizeGuideModal({
                 key={tab.slug}
                 type="button"
                 onClick={() => setCurrentApparelSlug(tab.slug)}
-                className={`px-3 py-1.5 rounded-xl font-mono text-xs font-semibold whitespace-nowrap transition-all cursor-pointer ${
+                className={`px-3 py-1.5 rounded-xl font-mono text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
                   isSelected
-                    ? "bg-blue-600 text-white shadow-sm font-bold"
-                    : "bg-neutral-900 border border-neutral-800 text-neutral-400 hover:text-white hover:border-neutral-700"
+                    ? "bg-brand-accent text-white shadow-sm font-bold"
+                    : "bg-surface border border-border-subtle text-text-muted hover:text-text-primary hover:border-border-strong"
                 }`}
               >
                 {tab.label}
@@ -930,34 +939,34 @@ export function SizeGuideModal({
         </div>
 
         {/* Sub-Tabs: Garment Sizing vs DTF Print Scale */}
-        <div className="px-6 pt-3 pb-1 flex items-center gap-4 border-b border-neutral-800 shrink-0 bg-neutral-900/60">
+        <div className="px-6 pt-3 pb-1 flex items-center gap-4 border-b border-border-subtle shrink-0 bg-surface/60">
           <button
             type="button"
             onClick={() => setActiveGuideTab("garment")}
-            className={`pb-2.5 font-mono text-xs font-bold transition-all relative cursor-pointer ${
+            className={`pb-2.5 font-mono text-xs font-bold transition-colors relative cursor-pointer ${
               activeGuideTab === "garment"
-                ? "text-blue-400"
-                : "text-neutral-400 hover:text-white"
+                ? "text-brand-accent"
+                : "text-text-muted hover:text-text-primary"
             }`}
           >
             <span>DIMENSI PAKAIAN (SIZE CHART)</span>
             {activeGuideTab === "garment" && (
-              <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-blue-500 rounded-full" />
+              <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-brand-accent rounded-full" />
             )}
           </button>
 
           <button
             type="button"
             onClick={() => setActiveGuideTab("dtf")}
-            className={`pb-2.5 font-mono text-xs font-bold transition-all relative cursor-pointer ${
+            className={`pb-2.5 font-mono text-xs font-bold transition-colors relative cursor-pointer ${
               activeGuideTab === "dtf"
-                ? "text-blue-400"
-                : "text-neutral-400 hover:text-white"
+                ? "text-brand-accent"
+                : "text-text-muted hover:text-text-primary"
             }`}
           >
             <span>STANDAR UKURAN SABLON (DTF SCALE)</span>
             {activeGuideTab === "dtf" && (
-              <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-blue-500 rounded-full" />
+              <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-brand-accent rounded-full" />
             )}
           </button>
         </div>
@@ -967,12 +976,12 @@ export function SizeGuideModal({
           {activeGuideTab === "garment" ? (
             <>
               {/* Quick Size Switcher */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-2xl bg-neutral-950/60 border border-neutral-800">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-2xl bg-canvas/70 border border-border-subtle">
                 <div className="flex items-center gap-2">
-                  <span className="text-xs font-semibold text-neutral-400 uppercase tracking-wider">
+                  <span className="text-xs font-semibold text-text-muted uppercase tracking-wider">
                     PILIH UKURAN:
                   </span>
-                  <span className="text-xs font-mono font-bold text-blue-400 px-2 py-0.5 rounded-md bg-blue-500/10 border border-blue-500/20">
+                  <span className="text-xs font-mono font-bold text-brand-accent px-2 py-0.5 rounded-md bg-brand-accent/10 border border-brand-accent/20">
                     {previewSize}
                   </span>
                 </div>
@@ -987,10 +996,10 @@ export function SizeGuideModal({
                           setPreviewSize(sz);
                           onSelectSize(sz);
                         }}
-                        className={`px-3 py-1.5 rounded-xl font-mono text-xs font-bold transition-all cursor-pointer ${
+                        className={`px-3 py-1.5 rounded-xl font-mono text-xs font-bold transition-colors cursor-pointer ${
                           isActive
-                            ? "bg-blue-600 text-white shadow-sm"
-                            : "bg-neutral-900 border border-neutral-800 text-neutral-400 hover:text-white hover:border-neutral-700"
+                            ? "bg-brand-accent text-white shadow-sm"
+                            : "bg-surface border border-border-subtle text-text-muted hover:text-text-primary hover:border-border-strong"
                         }`}
                       >
                         {sz}
@@ -1003,8 +1012,8 @@ export function SizeGuideModal({
               {/* Visual Blueprint & Live Highlight Specs */}
               <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-stretch">
                 {/* Left: Vector Silhouette Blueprint (Technical Flat) */}
-                <div className="md:col-span-5 p-5 rounded-2xl bg-neutral-950/70 border border-neutral-800 flex flex-col items-center justify-between relative overflow-hidden">
-                  <div className="w-full flex items-center justify-between text-[11px] font-sans font-bold text-neutral-400 uppercase tracking-wider border-b border-neutral-800/60 pb-2">
+                <div className="md:col-span-5 p-5 rounded-2xl bg-neutral-950/90 border border-border-subtle flex flex-col items-center justify-between relative overflow-hidden">
+                  <div className="w-full flex items-center justify-between text-[11px] font-sans font-bold text-neutral-300 uppercase tracking-wider border-b border-white/10 pb-2">
                     <span>DIAGRAM FISIK ({previewSize})</span>
                     <span className="text-blue-400 font-mono text-[10px]">Scale 1:1 Presisi</span>
                   </div>
@@ -1036,10 +1045,10 @@ export function SizeGuideModal({
 
                 {/* Right: Dimension Table & Measurement Guide */}
                 <div className="md:col-span-7 flex flex-col justify-between space-y-4">
-                  <div className="overflow-x-auto rounded-2xl border border-neutral-800 bg-neutral-950/50">
+                  <div className="overflow-x-auto rounded-2xl border border-border-subtle bg-canvas/50">
                     <table className="w-full text-left font-mono text-xs border-collapse">
                       <thead>
-                        <tr className="bg-neutral-900 border-b border-neutral-800 text-[10px] text-neutral-400 uppercase tracking-wider">
+                        <tr className="bg-surface border-b border-border-subtle text-[10px] text-text-muted uppercase tracking-wider">
                           <th className="py-2.5 px-3">Size</th>
                           {spec.category === "tops" && (
                             <>
@@ -1146,7 +1155,7 @@ export function SizeGuideModal({
                           )}
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-neutral-800 text-[11px]">
+                      <tbody className="divide-y divide-border-subtle text-[11px]">
                         {spec.sizeList.map((sz) => {
                           const d = spec.dimensions[sz];
                           if (!d) return null;
@@ -1160,47 +1169,47 @@ export function SizeGuideModal({
                               }}
                               className={`transition-colors cursor-pointer ${
                                 isCurrent
-                                  ? "bg-blue-600/15 text-blue-300 font-bold"
-                                  : "hover:bg-neutral-800/50 text-neutral-300"
+                                  ? "bg-brand-accent/15 text-brand-accent font-bold"
+                                  : "hover:bg-surface-elevated text-text-primary"
                               }`}
                             >
                               <td className="py-2.5 px-3 font-bold flex items-center gap-1.5">
-                                {isCurrent && <Check size={12} className="text-blue-400 stroke-[3]" />}
+                                {isCurrent && <Check size={12} className="text-brand-accent stroke-[3]" />}
                                 <span>{sz}</span>
                               </td>
                               {spec.category === "tops" && (
                                 <>
-                                  <td className={`py-2.5 px-3 ${activeMetric === "chest" ? "bg-blue-500/10 text-blue-400 font-bold" : ""}`}>
+                                  <td className={`py-2.5 px-3 ${activeMetric === "chest" ? "bg-blue-500/10 text-blue-600 dark:text-blue-400 font-bold" : ""}`}>
                                     {formatVal(d.chestWidthCm)}
                                   </td>
-                                  <td className="py-2.5 px-3 text-neutral-500">{formatVal(d.chestCircumferenceCm)}</td>
-                                  <td className={`py-2.5 px-3 ${activeMetric === "length" ? "bg-emerald-500/10 text-emerald-400 font-bold" : ""}`}>
+                                  <td className="py-2.5 px-3 text-text-muted">{formatVal(d.chestCircumferenceCm)}</td>
+                                  <td className={`py-2.5 px-3 ${activeMetric === "length" ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-bold" : ""}`}>
                                     {formatVal(d.bodyLengthCm)}
                                   </td>
-                                  <td className="py-2.5 px-3 text-neutral-500">{formatVal(d.shoulderWidthCm)}</td>
-                                  <td className="py-2.5 px-3 text-sky-400 font-semibold">{formatVal(d.sleeveLengthCm)}</td>
+                                  <td className="py-2.5 px-3 text-text-muted">{formatVal(d.shoulderWidthCm)}</td>
+                                  <td className="py-2.5 px-3 text-sky-600 dark:text-sky-400 font-semibold">{formatVal(d.sleeveLengthCm)}</td>
                                 </>
                               )}
                               {spec.category === "bottoms" && (
                                 <>
-                                  <td className={`py-2.5 px-3 ${activeMetric === "waist" ? "bg-blue-500/10 text-blue-400 font-bold" : ""}`}>
+                                  <td className={`py-2.5 px-3 ${activeMetric === "waist" ? "bg-blue-500/10 text-blue-600 dark:text-blue-400 font-bold" : ""}`}>
                                     {formatRange(d.waistMinCm, d.waistMaxCm)}
                                   </td>
-                                  <td className={`py-2.5 px-3 ${activeMetric === "length" ? "bg-emerald-500/10 text-emerald-400 font-bold" : ""}`}>
+                                  <td className={`py-2.5 px-3 ${activeMetric === "length" ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-bold" : ""}`}>
                                     {formatVal(d.bodyLengthCm)}
                                   </td>
-                                  <td className="py-2.5 px-3 text-neutral-500">{formatVal(d.thighCircumferenceCm)}</td>
+                                  <td className="py-2.5 px-3 text-text-muted">{formatVal(d.thighCircumferenceCm)}</td>
                                 </>
                               )}
                               {spec.category === "headwear" && (
                                 <>
-                                  <td className={`py-2.5 px-3 ${activeMetric === "head" ? "bg-blue-500/10 text-blue-400 font-bold" : ""}`}>
+                                  <td className={`py-2.5 px-3 ${activeMetric === "head" ? "bg-blue-500/10 text-blue-600 dark:text-blue-400 font-bold" : ""}`}>
                                     {formatRange(d.headCircumferenceMinCm, d.headCircumferenceMaxCm)}
                                   </td>
-                                  <td className={`py-2.5 px-3 ${activeMetric === "crown" ? "bg-emerald-500/10 text-emerald-400 font-bold" : ""}`}>
+                                  <td className={`py-2.5 px-3 ${activeMetric === "crown" ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-bold" : ""}`}>
                                     {formatVal(d.crownHeightCm)}
                                   </td>
-                                  <td className="py-2.5 px-3 text-neutral-500">{formatVal(d.visorLengthCm)}</td>
+                                  <td className="py-2.5 px-3 text-text-muted">{formatVal(d.visorLengthCm)}</td>
                                 </>
                               )}
                             </tr>
@@ -1211,17 +1220,17 @@ export function SizeGuideModal({
                   </div>
 
                   {/* Cara Mengukur Pakaian Sendiri */}
-                  <div className="p-4 rounded-2xl bg-neutral-950/60 border border-neutral-800 space-y-2.5">
-                    <div className="flex items-center gap-2 text-xs font-mono font-bold text-white">
-                      <Info size={14} className="text-blue-400" />
+                  <div className="p-4 rounded-2xl bg-canvas/70 border border-border-subtle space-y-2.5">
+                    <div className="flex items-center gap-2 text-xs font-mono font-bold text-text-primary">
+                      <Info size={14} className="text-brand-accent" />
                       <span>CARA MENGUKUR PAKAIAN SENDIRI:</span>
                     </div>
-                    <div className="space-y-1.5 text-xs text-neutral-400 font-sans leading-relaxed">
+                    <div className="space-y-1.5 text-xs text-text-muted font-sans leading-relaxed">
                       {spec.measuringGuide.map((g, idx) => (
                         <div key={idx} className="flex items-start gap-1.5">
-                          <span className="font-mono font-bold text-blue-400 shrink-0">{idx + 1}.</span>
+                          <span className="font-mono font-bold text-brand-accent shrink-0">{idx + 1}.</span>
                           <span>
-                            <strong className="text-neutral-200">{g.point}:</strong> {g.description}
+                            <strong className="text-text-primary">{g.point}:</strong> {g.description}
                           </span>
                         </div>
                       ))}
@@ -1233,15 +1242,15 @@ export function SizeGuideModal({
           ) : (
             /* Tab DTF Print Scale Guide */
             <div className="space-y-6">
-              <div className="p-4 rounded-2xl bg-blue-500/10 border border-blue-500/20 flex items-start gap-3">
-                <Maximize2 size={18} className="text-blue-400 shrink-0 mt-0.5" />
+              <div className="p-4 rounded-2xl bg-brand-accent/10 border border-brand-accent/25 flex items-start gap-3">
+                <Maximize2 size={18} className="text-brand-accent shrink-0 mt-0.5" />
                 <div className="space-y-1 text-xs">
-                  <h4 className="font-sans font-bold text-white uppercase tracking-tight">
+                  <h3 className="font-sans font-bold text-text-primary uppercase tracking-tight">
                     Standar Kalibrasi DTF Kaos Kami (Presisi 1:1 Skala Centimeter)
-                  </h4>
-                  <p className="text-neutral-300 leading-relaxed font-sans">
+                  </h3>
+                  <p className="text-text-muted leading-relaxed font-sans">
                     Seluruh desain yang Anda tempel di 3D Studio ditampilkan dalam ukuran fisik asli centimeter dunia nyata.
-                    Lebar maksimum cetak dibatasi secara aman pada <strong>35.0 cm</strong> (batas DTF kami)
+                    Lebar maksimum cetak dibatasi secara aman pada <strong className="text-text-primary">35.0 cm</strong> (batas DTF kami)
                     agar sablon tidak terpotong jahitan samping dan tahan dicuci berulang kali.
                   </p>
                 </div>
@@ -1252,44 +1261,44 @@ export function SizeGuideModal({
                 {DTF_PRINT_TIERS.map((tier) => (
                   <div
                     key={tier.tier}
-                    className="p-4 rounded-2xl bg-neutral-950/70 border border-neutral-800 space-y-2 font-mono"
+                    className="p-4 rounded-2xl bg-canvas/70 border border-border-subtle space-y-2 font-mono"
                   >
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-blue-400 uppercase">
+                      <span className="text-xs font-bold text-brand-accent uppercase">
                         {tier.tier}
                       </span>
-                      <span className="text-xs font-bold text-white px-2 py-0.5 rounded-md bg-neutral-900 border border-neutral-700">
+                      <span className="text-xs font-bold text-text-primary px-2 py-0.5 rounded-md bg-surface border border-border-subtle">
                         {tier.sizeCm}
                       </span>
                     </div>
-                    <p className="text-xs text-neutral-300 font-sans leading-snug">
-                      <strong className="text-white">Penempatan:</strong> {tier.usage}
+                    <p className="text-xs text-text-primary/90 font-sans leading-snug">
+                      <strong className="text-text-primary">Penempatan:</strong> {tier.usage}
                     </p>
-                    <p className="text-[11px] text-neutral-400 font-sans leading-snug">
-                      <strong className="text-neutral-300">Saran Desain:</strong> {tier.recommended}
+                    <p className="text-[11px] text-text-muted font-sans leading-snug">
+                      <strong className="text-text-primary/80">Saran Desain:</strong> {tier.recommended}
                     </p>
                   </div>
                 ))}
               </div>
 
               {/* Jarak Kerah Standar */}
-              <div className="p-4 rounded-2xl bg-neutral-950/60 border border-neutral-800 space-y-2.5 font-mono text-xs">
-                <div className="flex items-center gap-2 font-bold text-white">
-                  <Layers size={14} className="text-blue-400" />
+              <div className="p-4 rounded-2xl bg-canvas/70 border border-border-subtle space-y-2.5 font-mono text-xs">
+                <div className="flex items-center gap-2 font-bold text-text-primary">
+                  <Layers size={14} className="text-brand-accent" />
                   <span>STANDAR POSISI DARI KERAH (COLLAR BASELINE):</span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1 text-[11px] font-sans">
-                  <div className="p-3 rounded-xl bg-neutral-900/80 border border-neutral-800">
-                    <span className="font-mono font-bold text-white block">Saku Dada Kiri</span>
-                    <span className="text-neutral-400">7.0 - 9.0 cm dari kerah</span>
+                  <div className="p-3 rounded-xl bg-surface border border-border-subtle">
+                    <span className="font-mono font-bold text-text-primary block">Saku Dada Kiri</span>
+                    <span className="text-text-muted">7.0 - 9.0 cm dari kerah</span>
                   </div>
-                  <div className="p-3 rounded-xl bg-neutral-900/80 border border-neutral-800">
-                    <span className="font-mono font-bold text-white block">Dada Tengah (A4/A3)</span>
-                    <span className="text-neutral-400">5.0 - 7.5 cm dari kerah</span>
+                  <div className="p-3 rounded-xl bg-surface border border-border-subtle">
+                    <span className="font-mono font-bold text-text-primary block">Dada Tengah (A4/A3)</span>
+                    <span className="text-text-muted">5.0 - 7.5 cm dari kerah</span>
                   </div>
-                  <div className="p-3 rounded-xl bg-neutral-900/80 border border-neutral-800">
-                    <span className="font-mono font-bold text-white block">Punggung Belakang</span>
-                    <span className="text-neutral-400">10.0 - 12.0 cm dari kerah</span>
+                  <div className="p-3 rounded-xl bg-surface border border-border-subtle">
+                    <span className="font-mono font-bold text-text-primary block">Punggung Belakang</span>
+                    <span className="text-text-muted">10.0 - 12.0 cm dari kerah</span>
                   </div>
                 </div>
               </div>
@@ -1298,14 +1307,14 @@ export function SizeGuideModal({
         </div>
 
         {/* Panel Footer */}
-        <div className="px-5 sm:px-6 py-3 border-t border-neutral-800 bg-neutral-950/90 flex items-center justify-between shrink-0">
-          <span className="text-xs font-mono text-neutral-400">
-            Ukuran aktif: <strong className="text-blue-400">{previewSize}</strong> ({spec.displayName.split(" ")[0]})
+        <div className="px-5 sm:px-6 py-3 border-t border-border-subtle bg-surface/95 flex items-center justify-between shrink-0">
+          <span className="text-xs font-mono text-text-muted">
+            Ukuran aktif: <strong className="text-brand-accent">{previewSize}</strong> ({spec.displayName.split(" ")[0]})
           </span>
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-sans text-xs font-bold active:scale-95 transition-all cursor-pointer shadow-sm"
+            className="px-4 py-2 rounded-xl bg-brand-accent hover:brightness-110 text-white font-sans text-xs font-bold active:scale-[0.97] transition-[filter,transform] cursor-pointer shadow-sm"
           >
             TERAPKAN &amp; KEMBALI
           </button>
@@ -1315,30 +1324,30 @@ export function SizeGuideModal({
 
   return (
     <>
-      {/* DESKTOP (md+): DOCKED SIDE PANEL NEXT TO APPAREL DRAWER — 3D CANVAS IS 100% VISIBLE & ACTIVE */}
+      {/* DESKTOP (lg+): DOCKED SIDE PANEL NEXT TO APPAREL DRAWER — 3D CANVAS STAYS VISIBLE */}
       <aside
         aria-label="Panduan Ukuran Fisik"
-        className={`fixed top-[68px] bottom-4 z-[95] w-full max-w-[460px] hidden md:flex flex-col transition-all duration-300 ease-out pointer-events-auto ${
+        className={`fixed top-[68px] bottom-4 z-[95] w-full max-w-[460px] hidden lg:flex flex-col transition-[opacity,transform] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] pointer-events-auto ${
           drawerPosition === "right"
             ? "right-[calc(385px+1.5rem)]"
             : "left-[calc(385px+1.5rem)]"
         }`}
       >
-        <div className="w-full h-full flex flex-col rounded-3xl bg-neutral-900/95 backdrop-blur-2xl border border-neutral-800 shadow-[0_25px_60px_-15px_rgba(0,0,0,0.5)] overflow-hidden font-sans text-neutral-100 animate-in slide-in-from-left-4 duration-200">
+        <div className="w-full h-full flex flex-col rounded-3xl bg-surface/95 backdrop-blur-2xl border border-border-subtle shadow-[0_25px_60px_-15px_rgba(0,0,0,0.35)] overflow-hidden font-sans text-text-primary dialog-spring-in">
           {guideBody}
         </div>
       </aside>
 
-      {/* MOBILE (<md): SMOOTH BOTTOM SHEET OVERLAY */}
+      {/* MOBILE & TABLET PORTRAIT (<lg): BOTTOM SHEET ON HP, CENTERED DIALOG ON TABLET */}
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="size-guide-title"
-        className="md:hidden fixed inset-0 z-[120] flex items-end justify-center bg-black/80 backdrop-blur-md animate-fadeIn"
+        className="lg:hidden fixed inset-0 z-[120] flex items-end md:items-center justify-center md:p-6 bg-black/75 backdrop-blur-md animate-fadeIn"
         onClick={onClose}
       >
         <div
-          className="relative w-full max-h-[88vh] flex flex-col rounded-t-3xl bg-neutral-900 border-t border-neutral-800 shadow-2xl overflow-hidden font-sans text-neutral-100"
+          className="relative w-full md:max-w-2xl max-h-[88dvh] flex flex-col rounded-t-3xl md:rounded-3xl bg-surface border-t md:border border-border-subtle shadow-2xl overflow-hidden font-sans text-text-primary"
           onClick={(e) => e.stopPropagation()}
         >
           {guideBody}

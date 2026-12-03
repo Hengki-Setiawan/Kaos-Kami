@@ -316,6 +316,92 @@ export const mobileApiClient = {
   },
 
   /**
+   * Mulai Google OAuth resmi Better Auth (POST /api/auth/sign-in/social)
+   * lalu arahkan ke HTTPS bridge (/api/mobile/auth/bridge) yang menukar sesi
+   * menjadi one-time token dan memanggil kaoskami://auth/callback?ott=...
+   */
+  startGoogleOAuth: async (): Promise<{ ok: boolean; url?: string; error?: string }> => {
+    try {
+      const response: HttpResponse = await CapacitorHttp.post({
+        url: `${BASE_API_URL}/api/auth/sign-in/social`,
+        headers: { 'Content-Type': 'application/json' },
+        data: {
+          provider: 'google',
+          callbackURL: `${BASE_API_URL}/api/mobile/auth/bridge`,
+          disableRedirect: true,
+        },
+        ...HTTP_TIMEOUT,
+      });
+      const data = (response.data ?? {}) as { url?: string; message?: string; error?: string };
+      if (response.status >= 200 && response.status < 300 && data.url) {
+        return { ok: true, url: data.url };
+      }
+      return { ok: false, error: data.message || data.error || `Gagal memulai Google OAuth (${response.status})` };
+    } catch (err: any) {
+      return { ok: false, error: err?.message || 'Jaringan bermasalah' };
+    }
+  },
+
+  /** Tukar one-time token dari /api/mobile/auth/bridge menjadi cookie sesi HttpOnly native. */
+  verifyOneTimeToken: async (token: string): Promise<{ ok: boolean; user?: { id: string; name: string; email: string; role: string }; error?: string }> => {
+    try {
+      const response: HttpResponse = await CapacitorHttp.post({
+        url: `${BASE_API_URL}/api/auth/one-time-token/verify`,
+        headers: { 'Content-Type': 'application/json' },
+        data: { token },
+        ...HTTP_TIMEOUT,
+      });
+      const data = (response.data ?? {}) as { user?: { id?: string; name?: string; email?: string; role?: string }; message?: string; error?: string };
+      if (response.status >= 200 && response.status < 300 && data.user?.id) {
+        const u = {
+          id: String(data.user.id),
+          name: String(data.user.name || ''),
+          email: String(data.user.email || ''),
+          role: String(data.user.role || 'CUSTOMER'),
+        };
+        try {
+          localStorage.setItem('kaoskami_user_id', u.id);
+          localStorage.setItem('kaoskami_auth_session_cache', JSON.stringify({ user: u }));
+        } catch {}
+        return { ok: true, user: u };
+      }
+      return { ok: false, error: data.message || data.error || `Token login tidak valid (${response.status})` };
+    } catch (err: any) {
+      return { ok: false, error: err?.message || 'Jaringan bermasalah' };
+    }
+  },
+
+  /** Login akun customer (Email / Username / No. WA + Password) ke native CookieJar. */
+  customerSignIn: async (identifier: string, password: string): Promise<{ ok: boolean; user?: { id: string; name: string; email: string; role: string }; error?: string }> => {
+    const authRes = await mobileApiClient.adminSignIn(identifier, password);
+    if (!authRes.ok) return { ok: false, error: authRes.error };
+    const sessionUser = await mobileApiClient.getAdminSession();
+    if (!sessionUser?.id) {
+      return { ok: false, error: 'Login diterima tetapi sesi cookie gagal terbaca. Pastikan koneksi HTTPS stabil.' };
+    }
+    try {
+      localStorage.setItem('kaoskami_auth_session_cache', JSON.stringify({ user: sessionUser }));
+    } catch {}
+    return { ok: true, user: sessionUser };
+  },
+
+  /** Ambil riwayat pesanan server akun login dari Turso (/api/mobile/orders). */
+  getMyOrders: async (): Promise<{ ok: boolean; orders?: any[]; status?: number }> => {
+    try {
+      const response: HttpResponse = await CapacitorHttp.get({
+        url: `${BASE_API_URL}/api/mobile/orders`,
+        ...HTTP_TIMEOUT,
+      });
+      if (response.status === 200 && response.data?.success && Array.isArray(response.data?.orders)) {
+        return { ok: true, orders: response.data.orders, status: 200 };
+      }
+      return { ok: false, status: response.status };
+    } catch {
+      return { ok: false, status: 0 };
+    }
+  },
+
+  /**
    * Tab read-only revenue: GET /api/admin/reports (ADMIN/SUPER_ADMIN saja).
    * 401 = belum login, 403 = staf produksi (omset sensitif). Null = tak-ada-data.
    */
@@ -384,15 +470,26 @@ export const mobileApiClient = {
    */
   uploadQcPhoto: async (
     blob: Blob,
-    filename: string,
+    _filename: string,
   ): Promise<{ ok: boolean; url?: string; error?: string; status?: number }> => {
     try {
-      const form = new FormData();
-      form.append('file', new File([blob], filename, { type: blob.type || 'image/png' }));
-      const res = await fetch(`${BASE_API_URL}/api/upload/r2`, { method: 'POST', body: form });
-      const data = (await res.json().catch(() => null)) as { success?: boolean; url?: string; error?: string } | null;
-      if (res.ok && data?.success && data?.url) return { ok: true, url: data.url, status: res.status };
-      return { ok: false, error: data?.error || `Upload gagal (${res.status})`, status: res.status };
+      const imageBase64 = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.onerror = () => reject(new Error('Gagal membaca foto QC'));
+        reader.readAsDataURL(blob);
+      });
+      const response: HttpResponse = await CapacitorHttp.post({
+        url: `${BASE_API_URL}/api/upload/r2`,
+        headers: { 'Content-Type': 'application/json' },
+        data: { imageBase64, kind: 'qc' },
+        ...HTTP_TIMEOUT,
+      });
+      const data = (response.data ?? null) as { success?: boolean; url?: string; error?: string } | null;
+      if (response.status >= 200 && response.status < 300 && data?.success && data?.url) {
+        return { ok: true, url: data.url, status: response.status };
+      }
+      return { ok: false, error: data?.error || `Upload gagal (${response.status})`, status: response.status };
     } catch (err: any) {
       return { ok: false, error: err?.message || 'Jaringan bermasalah' };
     }

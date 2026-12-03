@@ -30,11 +30,21 @@ interface PdfOrder {
  * Props fleksibel: terima `order` (dipakai invoice page) ATAU fetch ringan
  * `/api/mobile/orders/[id]/status` + item ringkas bila hanya orderId.
  */
-export function InvoicePdfButton({ order, orderId }: { order?: PdfOrder; orderId?: string }) {
+export function InvoicePdfButton({
+  order,
+  orderId,
+  className,
+}: {
+  order?: PdfOrder;
+  orderId?: string;
+  className?: string;
+}) {
   const [busy, setBusy] = useState(false);
+  const [pdfError, setPdfError] = useState<string | null>(null);
 
   const build = async () => {
     setBusy(true);
+    setPdfError(null);
     try {
       let o = order;
       if (!o && orderId) {
@@ -60,7 +70,7 @@ export function InvoicePdfButton({ order, orderId }: { order?: PdfOrder; orderId
             : [],
         };
       }
-      if (!o) throw new Error("Data invoice kosong");
+      if (!o || typeof window === "undefined") throw new Error("Data invoice kosong");
       const { jsPDF } = await import("jspdf");
       const doc = new jsPDF({ unit: "mm", format: "a5" });
       const idr = (n: number | null | undefined) => `Rp ${(Number(n) || 0).toLocaleString("id-ID")}`;
@@ -118,23 +128,32 @@ export function InvoicePdfButton({ order, orderId }: { order?: PdfOrder; orderId
       doc.text(`TOTAL: ${idr(o.totalIdr)}`, 10, y + 2);
       doc.save(`KK-${o.orderNumber}.pdf`);
     } catch (e: any) {
-      try {
-        alert(e?.message || "Gagal membuat PDF");
-      } catch {}
+      setPdfError(e?.message || "Gagal membuat PDF");
+      setTimeout(() => setPdfError(null), 5000);
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <button
-      type="button"
-      onClick={() => void build()}
-      disabled={busy}
-      className="px-3.5 py-1.5 rounded-xl bg-surface border border-border-subtle hover:border-brand-accent text-text-primary font-bold hover:text-brand-accent transition-all flex items-center gap-1.5 text-xs disabled:opacity-50"
-    >
-      <FileDown size={13} className="text-brand-accent" />
-      <span>{busy ? "MEMBUAT PDF…" : "UNDUH PDF"}</span>
-    </button>
+    <div className="inline-flex flex-col items-start gap-1">
+      <button
+        type="button"
+        onClick={() => void build()}
+        disabled={busy}
+        className={
+          className ||
+          "h-10 px-4 rounded-xl bg-surface border border-border-subtle hover:border-brand-accent text-text-primary font-sans font-semibold hover:text-brand-accent transition-colors flex items-center justify-center gap-1.5 text-xs disabled:opacity-50 cursor-pointer"
+        }
+      >
+        <FileDown size={13} className="text-brand-accent" />
+        <span>{busy ? "Membuat PDF…" : "Unduh PDF"}</span>
+      </button>
+      {pdfError && (
+        <span role="alert" className="text-[11px] font-sans font-semibold text-rose-600 dark:text-rose-400">
+          {pdfError}
+        </span>
+      )}
+    </div>
   );
 }

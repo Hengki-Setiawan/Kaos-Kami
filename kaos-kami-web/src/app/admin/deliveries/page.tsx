@@ -21,9 +21,13 @@ import {
   Copy,
   History,
 } from "lucide-react";
+import dynamicImport from "next/dynamic";
 import { ThermalShippingLabelModal } from "@/components/admin/ThermalShippingLabelModal";
 import { ActivityHistoryModal } from "@/components/admin/ActivityHistoryModal";
-import { OrderMiniLeafletMap } from "@/components/maps/OrderMiniLeafletMap";
+const OrderMiniLeafletMap = dynamicImport(
+  () => import("@/components/maps/OrderMiniLeafletMap").then((m) => m.OrderMiniLeafletMap),
+  { ssr: false }
+);
 
 export const dynamic = "force-dynamic";
 
@@ -153,9 +157,8 @@ export default function AdminDeliveriesPage() {
       }
       setAlertState({
         type: "success",
-        text: `Sukses konsolidasi: ${orderIds.length} pesanan berhasil diperbarui ke ${nextStatus}${
-          trackingNo ? ` (Resi: ${trackingNo})` : ""
-        }`,
+        text: `Sukses konsolidasi: ${orderIds.length} pesanan berhasil diperbarui ke ${nextStatus}${trackingNo ? ` (Resi: ${trackingNo})` : ""
+          }`,
       });
       await fetchOrders();
     } catch (e: any) {
@@ -178,8 +181,8 @@ export default function AdminDeliveriesPage() {
     activeTab === "makassar"
       ? makassarOrders
       : activeTab === "expedition"
-      ? expeditionOrders
-      : pickupOrders;
+        ? expeditionOrders
+        : pickupOrders;
 
   return (
     <div className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-7xl mx-auto font-sans">
@@ -202,7 +205,7 @@ export default function AdminDeliveriesPage() {
           <button
             type="button"
             onClick={() => setShowHistoryModal(true)}
-            className="px-4 py-2.5 rounded-xl bg-surface border border-border-subtle hover:border-brand-accent/50 text-text-primary text-xs font-bold flex items-center justify-center gap-2 transition-all shadow-xs cursor-pointer"
+            className="px-4 py-2.5 rounded-xl bg-surface border border-border-subtle hover:border-brand-accent/50 text-text-primary text-xs font-bold flex items-center justify-center gap-2 transition-[color,background-color,border-color,opacity,transform,box-shadow] shadow-xs cursor-pointer"
             title="Lihat Log Riwayat Status Pesanan & Pengiriman"
           >
             <History size={14} className="text-brand-accent" />
@@ -211,7 +214,7 @@ export default function AdminDeliveriesPage() {
           <button
             onClick={() => void fetchOrders()}
             disabled={loading}
-            className="px-4 py-2.5 rounded-xl bg-surface border border-border-subtle hover:border-brand-accent/50 text-text-primary text-xs font-bold flex items-center justify-center gap-2 transition-all shadow-xs cursor-pointer"
+            className="px-4 py-2.5 rounded-xl bg-surface border border-border-subtle hover:border-brand-accent/50 text-text-primary text-xs font-bold flex items-center justify-center gap-2 transition-[color,background-color,border-color,opacity,transform,box-shadow] shadow-xs cursor-pointer"
           >
             <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
             <span>Segarkan Data</span>
@@ -221,10 +224,11 @@ export default function AdminDeliveriesPage() {
 
       {alertState && (
         <div
+          role="alert"
           className={`p-4 rounded-xl text-xs font-bold flex items-center gap-2.5 ${
             alertState.type === "success"
-              ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"
-              : "bg-rose-500/10 text-rose-400 border border-rose-500/20"
+              ? "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25"
+              : "bg-rose-500/12 text-rose-700 dark:text-rose-300 border border-rose-500/25"
           }`}
         >
           {alertState.type === "success" ? <CheckCircle2 size={16} /> : <AlertCircle size={16} />}
@@ -236,11 +240,10 @@ export default function AdminDeliveriesPage() {
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <button
           onClick={() => setActiveTab("makassar")}
-          className={`p-4 rounded-2xl border text-left transition-all ${
-            activeTab === "makassar"
-              ? "bg-brand-accent/10 border-brand-accent text-brand-accent shadow-[0_0_20px_rgba(37,99,235,0.15)]"
-              : "bg-surface border-border-subtle text-text-muted hover:border-border-strong"
-          }`}
+          className={`p-4 rounded-2xl border text-left transition-[color,background-color,border-color,opacity,transform,box-shadow] ${activeTab === "makassar"
+            ? "bg-brand-accent/10 border-brand-accent text-brand-accent shadow-sm"
+            : "bg-surface border-border-subtle text-text-muted hover:border-border-strong"
+            }`}
         >
           <div className="flex items-center justify-between mb-1">
             <span className="text-[10px] font-bold uppercase tracking-wider">Kurir Internal</span>
@@ -259,11 +262,10 @@ export default function AdminDeliveriesPage() {
 
         <button
           onClick={() => setActiveTab("expedition")}
-          className={`p-4 rounded-2xl border text-left transition-all ${
-            activeTab === "expedition"
-              ? "bg-brand-accent/10 border-brand-accent text-brand-accent shadow-[0_0_20px_rgba(37,99,235,0.15)]"
-              : "bg-surface border-border-subtle text-text-muted hover:border-border-strong"
-          }`}
+          className={`p-4 rounded-2xl border text-left transition-[color,background-color,border-color,opacity,transform,box-shadow] ${activeTab === "expedition"
+            ? "bg-brand-accent/10 border-brand-accent text-brand-accent shadow-sm"
+            : "bg-surface border-border-subtle text-text-muted hover:border-border-strong"
+            }`}
         >
           <div className="flex items-center justify-between mb-1">
             <span className="text-[10px] font-bold uppercase tracking-wider">Ekspedisi Nasional</span>
@@ -282,11 +284,10 @@ export default function AdminDeliveriesPage() {
 
         <button
           onClick={() => setActiveTab("pickup")}
-          className={`p-4 rounded-2xl border text-left transition-all ${
-            activeTab === "pickup"
-              ? "bg-brand-accent/10 border-brand-accent text-brand-accent shadow-[0_0_20px_rgba(37,99,235,0.15)]"
-              : "bg-surface border-border-subtle text-text-muted hover:border-border-strong"
-          }`}
+          className={`p-4 rounded-2xl border text-left transition-[color,background-color,border-color,opacity,transform,box-shadow] ${activeTab === "pickup"
+            ? "bg-brand-accent/10 border-brand-accent text-brand-accent shadow-sm"
+            : "bg-surface border-border-subtle text-text-muted hover:border-border-strong"
+            }`}
         >
           <div className="flex items-center justify-between mb-1">
             <span className="text-[10px] font-bold uppercase tracking-wider">Ambil di Workshop</span>
@@ -336,22 +337,22 @@ export default function AdminDeliveriesPage() {
               const fullAddress =
                 addrObj
                   ? [
-                      fullAddrStr,
-                      addrObj.district && !fullAddrStr.toLowerCase().includes(addrObj.district.toLowerCase())
-                        ? `Kec. ${addrObj.district}`
-                        : null,
-                      addrObj.city && !fullAddrStr.toLowerCase().includes(addrObj.city.toLowerCase())
-                        ? addrObj.city
-                        : null,
-                      addrObj.postalCode && !fullAddrStr.includes(addrObj.postalCode)
-                        ? addrObj.postalCode
-                        : null,
-                    ]
-                      .filter(Boolean)
-                      .join(", ")
+                    fullAddrStr,
+                    addrObj.district && !fullAddrStr.toLowerCase().includes(addrObj.district.toLowerCase())
+                      ? `Kec. ${addrObj.district}`
+                      : null,
+                    addrObj.city && !fullAddrStr.toLowerCase().includes(addrObj.city.toLowerCase())
+                      ? addrObj.city
+                      : null,
+                    addrObj.postalCode && !fullAddrStr.includes(addrObj.postalCode)
+                      ? addrObj.postalCode
+                      : null,
+                  ]
+                    .filter(Boolean)
+                    .join(", ")
                   : typeof order.shippingAddress === "string" && order.shippingAddress.trim()
-                  ? order.shippingAddress
-                  : "Alamat tidak dicantumkan";
+                    ? order.shippingAddress
+                    : "Alamat tidak dicantumkan";
 
               const combinedNotes = `${order.courierNotes || ""} ${(typeof order.shippingAddress === "object" ? order.shippingAddress?.notes : "") || ""}`;
               const gpsMatch =
@@ -396,7 +397,7 @@ export default function AdminDeliveriesPage() {
               return (
                 <div
                   key={order.id}
-                  className="p-5 rounded-2xl bg-surface border border-border-subtle hover:border-brand-accent/40 transition-all flex flex-col justify-between space-y-4 shadow-sm"
+                  className="p-5 rounded-2xl bg-surface border border-border-subtle hover:border-brand-accent/40 transition-[color,background-color,border-color,opacity,transform,box-shadow] flex flex-col justify-between space-y-4 shadow-sm"
                 >
                   <div className="space-y-3">
                     {/* Header Card */}
@@ -444,9 +445,9 @@ export default function AdminDeliveriesPage() {
                       </div>
 
                       {order.courierNotes && (
-                        <div className="p-2.5 rounded-xl bg-canvas border border-border-subtle text-[11px] text-amber-600 dark:text-amber-300">
+                        <div className="p-2.5 rounded-xl bg-canvas border border-border-subtle text-[11px] text-amber-700 dark:text-amber-300">
                           <span className="font-bold block text-[10px] uppercase text-text-muted">Catatan Pengantaran:</span>
-                          {order.courierNotes}
+                          {order.courierNotes.replace(/\[TIER:[^\]]*\]\s*/g, "").trim() || "—"}
                         </div>
                       )}
 
@@ -470,7 +471,16 @@ export default function AdminDeliveriesPage() {
                           orderNumber={order.orderNumber}
                           recipientName={recipientName}
                           addressText={fullAddress}
-                          notes={order.courierNotes}
+                          notes={
+                            [
+                              order.courierNotes,
+                              typeof order.shippingAddress === "object" && order.shippingAddress
+                                ? order.shippingAddress.notes
+                                : null,
+                            ]
+                              .filter(Boolean)
+                              .join(" ") || null
+                          }
                           deliveryMethod={order.deliveryMethod}
                           heightClass="h-36"
                         />
@@ -504,11 +514,10 @@ export default function AdminDeliveriesPage() {
                         href={googleMapsUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className={`px-3 py-2 rounded-xl border font-bold text-xs flex items-center justify-center gap-1.5 transition-all ${
-                          hasGpsLock
-                            ? "bg-brand-accent/20 border-brand-accent/40 text-brand-accent hover:bg-brand-accent hover:text-canvas"
-                            : "bg-blue-500/15 border-blue-500/30 text-blue-600 dark:text-blue-300 hover:bg-blue-500/25"
-                        }`}
+                        className={`px-3 py-2 rounded-xl border font-bold text-xs flex items-center justify-center gap-1.5 transition-[color,background-color,border-color,opacity,transform,box-shadow] ${hasGpsLock
+                          ? "bg-brand-accent/20 border-brand-accent/40 text-brand-accent hover:bg-brand-accent hover:text-canvas"
+                          : "bg-blue-500/15 border-blue-500/30 text-blue-600 dark:text-blue-300 hover:bg-blue-500/25"
+                          }`}
                       >
                         <Navigation size={13} className={hasGpsLock ? "text-brand-accent group-hover:text-canvas" : ""} />
                         <span>{hasGpsLock ? "Rute GPS Terkunci" : "Buka Google Maps"}</span>
@@ -519,7 +528,7 @@ export default function AdminDeliveriesPage() {
                           href={waUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="px-3 py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-600 dark:text-emerald-300 font-bold text-xs flex items-center justify-center gap-1.5 hover:bg-emerald-500/25 transition-all"
+                          className="px-3 py-2 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-600 dark:text-emerald-300 font-bold text-xs flex items-center justify-center gap-1.5 hover:bg-emerald-500/25 transition-[color,background-color,border-color,opacity,transform,box-shadow]"
                         >
                           <MessageSquare size={13} />
                           <span>Chat WhatsApp</span>
@@ -539,7 +548,7 @@ export default function AdminDeliveriesPage() {
                             <button
                               onClick={() => void updateStatus(order.id, "SHIPPED")}
                               disabled={busyId === order.id}
-                              className="w-full py-2.5 rounded-xl bg-brand-accent text-white font-bold uppercase tracking-wider text-xs hover:brightness-110 disabled:opacity-50 transition-all flex items-center justify-center gap-2 cursor-pointer shadow-xs"
+                              className="w-full py-2.5 rounded-xl bg-brand-accent text-white font-bold uppercase tracking-wider text-xs hover:brightness-110 disabled:opacity-50 transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center justify-center gap-2 cursor-pointer shadow-xs"
                             >
                               <Truck size={14} />
                               <span>{busyId === order.id ? "Memproses..." : "Mulai Berangkat (SHIPPED)"}</span>
@@ -548,7 +557,7 @@ export default function AdminDeliveriesPage() {
                             <button
                               onClick={() => void updateStatus(order.id, "DELIVERED")}
                               disabled={busyId === order.id}
-                              className="w-full py-2.5 rounded-xl bg-emerald-600 text-white font-bold uppercase tracking-wider text-xs hover:brightness-110 disabled:opacity-50 transition-all flex items-center justify-center gap-2 cursor-pointer shadow-xs"
+                              className="w-full py-2.5 rounded-xl bg-emerald-600 text-white font-bold uppercase tracking-wider text-xs hover:brightness-110 disabled:opacity-50 transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center justify-center gap-2 cursor-pointer shadow-xs"
                             >
                               <CheckCircle size={14} />
                               <span>{busyId === order.id ? "Menyelesaikan..." : "Paket Sudah Diterima (DELIVERED)"}</span>
@@ -567,7 +576,7 @@ export default function AdminDeliveriesPage() {
                                 order.status === "READY_TO_SHIP" ? "SHIPPED" : "DELIVERED"
                               );
                             }}
-                            className="w-full py-1.5 px-3 rounded-xl bg-blue-500/15 border border-blue-500/30 text-blue-600 dark:text-blue-300 font-bold text-[11px] hover:bg-blue-500/25 transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                            className="w-full py-1.5 px-3 rounded-xl bg-blue-500/15 border border-blue-500/30 text-blue-600 dark:text-blue-300 font-bold text-[11px] hover:bg-blue-500/25 transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center justify-center gap-1.5 cursor-pointer"
                           >
                             <Link2 size={12} />
                             <span>
@@ -611,7 +620,8 @@ export default function AdminDeliveriesPage() {
                             onClick={() => {
                               const resi = trackingInputs[order.id] || order.trackingNumber || "";
                               if (!resi.trim()) {
-                                alert("Nomor resi wajib diisi");
+                                setAlertState({ type: "error", text: "Nomor resi wajib diisi sebelum menyimpan pengiriman." });
+                                window.scrollTo({ top: 0, behavior: "smooth" });
                                 return;
                               }
                               void updateStatus(order.id, "SHIPPED", resi.trim());
@@ -623,6 +633,18 @@ export default function AdminDeliveriesPage() {
                           </button>
                         </div>
 
+                        {order.status === "SHIPPED" && (
+                          <button
+                            type="button"
+                            onClick={() => void updateStatus(order.id, "DELIVERED")}
+                            disabled={busyId === order.id}
+                            className="w-full py-2 rounded-xl bg-emerald-600 text-white font-bold uppercase tracking-wider text-xs hover:brightness-110 disabled:opacity-50 transition-[filter] flex items-center justify-center gap-2 cursor-pointer shadow-xs"
+                          >
+                            <CheckCircle size={14} />
+                            <span>{busyId === order.id ? "Memproses..." : "Tandai Diterima (DELIVERED)"}</span>
+                          </button>
+                        )}
+
                         {relatedOrders.length > 0 && (
                           <button
                             type="button"
@@ -630,13 +652,14 @@ export default function AdminDeliveriesPage() {
                             onClick={() => {
                               const resi = trackingInputs[order.id] || order.trackingNumber || "";
                               if (!resi.trim()) {
-                                alert("Ketik nomor resi terlebih dahulu pada kolom di atas!");
+                                setAlertState({ type: "error", text: "Ketik nomor resi terlebih dahulu pada kolom resi di atas!" });
+                                window.scrollTo({ top: 0, behavior: "smooth" });
                                 return;
                               }
                               const allIds = [order.id, ...relatedOrders.map((ro) => ro.id)];
                               void updateStatusBatch(allIds, "SHIPPED", resi.trim());
                             }}
-                            className="w-full py-1.5 px-3 rounded-xl bg-blue-500/15 border border-blue-500/30 text-blue-600 dark:text-blue-300 font-bold text-[11px] hover:bg-blue-500/25 transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
+                            className="w-full py-1.5 px-3 rounded-xl bg-blue-500/15 border border-blue-500/30 text-blue-600 dark:text-blue-300 font-bold text-[11px] hover:bg-blue-500/25 transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
                           >
                             <Link2 size={12} />
                             <span>
@@ -653,7 +676,7 @@ export default function AdminDeliveriesPage() {
                         <button
                           onClick={() => void updateStatus(order.id, "DELIVERED")}
                           disabled={busyId === order.id}
-                          className="w-full py-2.5 rounded-xl bg-emerald-600 text-white font-bold uppercase tracking-wider text-xs hover:brightness-110 disabled:opacity-50 transition-all flex items-center justify-center gap-2 cursor-pointer shadow-xs"
+                          className="w-full py-2.5 rounded-xl bg-emerald-600 text-white font-bold uppercase tracking-wider text-xs hover:brightness-110 disabled:opacity-50 transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center justify-center gap-2 cursor-pointer shadow-xs"
                         >
                           <CheckCircle size={14} />
                           <span>{busyId === order.id ? "Memproses..." : "Sudah Diambil"}</span>
@@ -667,7 +690,7 @@ export default function AdminDeliveriesPage() {
                               const allIds = [order.id, ...relatedOrders.map((ro) => ro.id)];
                               void updateStatusBatch(allIds, "DELIVERED");
                             }}
-                            className="w-full py-1.5 px-3 rounded-xl bg-blue-500/15 border border-blue-500/30 text-blue-600 dark:text-blue-300 font-bold text-[11px] hover:bg-blue-500/25 transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                            className="w-full py-1.5 px-3 rounded-xl bg-blue-500/15 border border-blue-500/30 text-blue-600 dark:text-blue-300 font-bold text-[11px] hover:bg-blue-500/25 transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center justify-center gap-1.5 cursor-pointer"
                           >
                             <Link2 size={12} />
                             <span>Ambil Semua Sekaligus ({relatedOrders.length + 1} Pesanan)</span>
@@ -680,7 +703,7 @@ export default function AdminDeliveriesPage() {
                     <button
                       type="button"
                       onClick={() => setLabelModalOrder(order)}
-                      className="w-full py-2 rounded-xl bg-surface border border-border-subtle hover:border-brand-accent/50 text-text-primary text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-xs"
+                      className="w-full py-2 rounded-xl bg-surface border border-border-subtle hover:border-brand-accent/50 text-text-primary text-xs font-bold flex items-center justify-center gap-1.5 transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer shadow-xs"
                     >
                       <Printer size={13} className="text-brand-accent" />
                       <span>Cetak Resi (80mm Thermal / Bluetooth / 100×150)</span>

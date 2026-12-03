@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { X } from "lucide-react";
 
 // URL unduhan APK rilis (SSOT lib/shop.ts — JANGAN hardcode ganda).
 import { APK_DOWNLOAD_URL as APK_URL } from "@/lib/shop";
@@ -63,7 +64,7 @@ export function AppDownloadBanner() {
       className="fixed bottom-0 left-0 right-0 z-50 px-3"
       style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}
     >
-      <div className="mx-auto max-w-xl rounded-full border border-white/15 dark:border-white/10 bg-surface/90 dark:bg-black/80 backdrop-blur-2xl p-2.5 sm:p-3 px-4 flex items-center gap-3 shadow-[0_12px_40px_rgba(0,0,0,0.5)]">
+      <div className="mx-auto max-w-xl rounded-full border border-border-strong bg-surface/95 backdrop-blur-2xl p-2 sm:p-2.5 px-3.5 sm:px-4 flex items-center gap-3 shadow-lg">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src="/brand/logo-white-clean.png"
@@ -78,12 +79,7 @@ export function AppDownloadBanner() {
         />
         <div className="flex-1 min-w-0">
           <p className="font-bold text-text-primary text-xs sm:text-sm leading-tight flex items-center gap-1.5 truncate">
-            <span>{isIOS ? "Kaos Kami di iPhone" : "Buka di Aplikasi"}</span>
-            {!isIOS && (
-              <span className="text-[9px] font-mono px-1.5 py-0.2 rounded-full bg-amber-500/15 text-amber-500 border border-amber-500/30 font-bold shrink-0">
-                BETA
-              </span>
-            )}
+            <span>{isIOS ? "Kaos Kami di iPhone" : "Buka di Aplikasi Android"}</span>
           </p>
           <p className="font-sans text-[11px] text-text-muted leading-tight mt-0.5 truncate hidden sm:block">
             {isIOS
@@ -94,17 +90,18 @@ export function AppDownloadBanner() {
         {!isIOS && apkOk && (
           <a
             href={APK_URL}
-            className="shrink-0 px-3.5 py-1.5 rounded-full bg-brand-accent text-canvas font-bold text-xs uppercase tracking-wider active:scale-95 transition-transform shadow-xs"
+            className="shrink-0 px-3.5 py-2 rounded-full bg-brand-accent text-white font-bold text-xs uppercase tracking-wider active:scale-[0.97] transition-transform shadow-xs"
           >
             Unduh
           </a>
         )}
         <button
+          type="button"
           onClick={dismiss}
-          aria-label="Tutup"
-          className="shrink-0 w-7 h-7 rounded-full text-text-muted hover:text-text-primary hover:bg-black/5 dark:hover:bg-white/10 transition-colors text-base flex items-center justify-center leading-none"
+          aria-label="Tutup banner aplikasi"
+          className="shrink-0 w-9 h-9 rounded-full text-text-muted hover:text-text-primary hover:bg-surface-elevated transition-colors flex items-center justify-center"
         >
-          ×
+          <X size={16} />
         </button>
       </div>
     </div>

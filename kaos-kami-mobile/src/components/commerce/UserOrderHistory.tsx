@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { Package, Clock, ExternalLink, RefreshCw, ChevronRight, CheckCircle2, Truck, Printer } from 'lucide-react';
 import { GlassCard, Badge, HapticButton } from '@/components/ui';
 import { haptic } from '@/lib/bridge/haptics';
+import { mobileApiClient } from '@/lib/api/mobileApiClient';
 
 export interface LocalOrderEntry {
   id: string;
@@ -55,23 +56,47 @@ export function UserOrderHistory({
 }) {
   const [orders, setOrders] = useState<LocalOrderEntry[]>([]);
 
-  const loadHistory = () => {
+  const loadHistory = async () => {
     try {
       const raw = localStorage.getItem('kaoskami_order_history');
       if (raw) {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed)) {
           setOrders(parsed);
-          return;
         }
+      }
+    } catch {}
+
+    // Prioritaskan riwayat nyata dari Turso saat akun login (/api/mobile/orders).
+    try {
+      const remote = await mobileApiClient.getMyOrders();
+      if (remote.ok && Array.isArray(remote.orders) && remote.orders.length > 0) {
+        const mapped: LocalOrderEntry[] = remote.orders.map((o: any) => ({
+          id: String(o.id),
+          orderNumber: String(o.orderNumber || o.id),
+          totalIdr: Number(o.totalIdr || 0),
+          itemCount: Array.isArray(o.items)
+            ? o.items.reduce((acc: number, it: any) => acc + Number(it?.quantity || 0), 0) || 1
+            : 1,
+          deliveryMethod: String(o.deliveryMethod || 'PICKUP'),
+          status: String(o.status || 'DESIGN_REVIEW'),
+          createdAt: String(o.createdAt || new Date().toISOString()),
+          reviewNote: typeof o.reviewNote === 'string' ? o.reviewNote : null,
+        }));
+        setOrders(mapped);
+        try {
+          localStorage.setItem('kaoskami_order_history', JSON.stringify(mapped.slice(0, 30)));
+        } catch {}
+        return;
       }
     } catch {}
 
     // Fallback jujur: order aktif yg belum masuk history ditandai LOKAL
     // (total/status tak dikarang — diklik untuk muat status server).
     try {
+      const hasAny = Boolean(localStorage.getItem('kaoskami_order_history'));
       const activeOid = localStorage.getItem('kaoskami_active_order');
-      if (activeOid) {
+      if (!hasAny && activeOid) {
         setOrders([
           {
             id: activeOid,
@@ -88,7 +113,7 @@ export function UserOrderHistory({
   };
 
   useEffect(() => {
-    loadHistory();
+    void loadHistory();
   }, []);
 
   if (orders.length === 0) {
@@ -125,7 +150,7 @@ export function UserOrderHistory({
         <button
           onClick={() => {
             haptic.tap();
-            loadHistory();
+            void loadHistory();
           }}
           className="text-[11px] text-zinc-400 hover:text-white flex items-center gap-1"
         >

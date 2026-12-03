@@ -14,18 +14,43 @@ interface NotifItem {
 
 const SEEN_KEY = "kaoskami_notif_seen";
 
+const NOTIF_STATUS_LABEL: Record<string, string> = {
+  DESIGN_REVIEW: "Pengecekan Desain",
+  PENDING_PAYMENT: "Menunggu Bayar",
+  PAYMENT_CONFIRMED: "Pembayaran Lunas",
+  IN_PRODUCTION_QUEUE: "Antrean Cetak",
+  PRINTING: "Sedang Dicetak",
+  PRESSING: "Sedang Disablon",
+  QUALITY_CHECK: "Pengecekan Kualitas",
+  PACKAGING: "Sedang Dikemas",
+  READY_TO_SHIP: "Siap Diambil / Dikirim",
+  SHIPPED: "Dalam Pengiriman",
+  DELIVERED: "Sudah Sampai",
+  COMPLETED: "Selesai",
+  CANCELLED: "Dibatalkan",
+  REFUNDED: "Dana Dikembalikan",
+  CHAT_MESSAGE: "Pesan Baru",
+};
+
 /** U14+I8: daftar notifikasi status order milik sendiri + badge belum-dibaca. */
-export function NotificationList() {
-  const [items, setItems] = useState<NotifItem[]>([]);
-  const [loading, setLoading] = useState(true);
+export function NotificationList({
+  initialItems,
+}: {
+  initialItems?: NotifItem[] | null;
+}) {
+  const hasInitial = Array.isArray(initialItems);
+  const [items, setItems] = useState<NotifItem[]>(hasInitial ? initialItems : []);
+  const [loading, setLoading] = useState(!hasInitial);
   const [err, setErr] = useState<string | null>(null);
   const [seenAt, setSeenAt] = useState<number>(0);
 
   const load = useCallback(async () => {
     setLoading(true);
     setErr(null);
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 25000);
     try {
-      const res = await fetch("/api/notifications", { cache: "no-store" });
+      const res = await fetch("/api/notifications", { cache: "no-store", signal: ctrl.signal });
       const data = await res.json().catch(() => null);
       if (!res.ok || !data?.success) throw new Error(data?.error || "Gagal memuat notifikasi");
       setItems(Array.isArray(data.items) ? data.items : []);
@@ -33,15 +58,22 @@ export function NotificationList() {
         setSeenAt(Number(localStorage.getItem(SEEN_KEY) || 0));
       } catch {}
     } catch (e: any) {
-      setErr(e?.message || "Gagal memuat notifikasi");
+      setErr(e?.name === "AbortError" ? "Koneksi lambat, coba klik Segarkan." : e?.message || "Gagal memuat notifikasi");
     } finally {
+      clearTimeout(timer);
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
+    if (hasInitial) {
+      try {
+        setSeenAt(Number(localStorage.getItem(SEEN_KEY) || 0));
+      } catch {}
+      return;
+    }
     void load();
-  }, [load]);
+  }, [hasInitial, load]);
 
   const markRead = () => {
     try {
@@ -103,7 +135,8 @@ export function NotificationList() {
               >
                 <div className="min-w-0">
                   <p className="text-xs font-bold text-text-primary">
-                    {n.orderNumber} · {n.status.replace(/_/g, " ")}
+                    {n.orderNumber ? `${n.orderNumber} · ` : ""}
+                    {NOTIF_STATUS_LABEL[n.status] || n.status.replace(/_/g, " ")}
                     {fresh && <span className="ml-2 text-[9px] text-brand-accent">BARU</span>}
                   </p>
                   {n.note && <p className="text-[11px] text-text-muted mt-0.5 break-words">{n.note}</p>}

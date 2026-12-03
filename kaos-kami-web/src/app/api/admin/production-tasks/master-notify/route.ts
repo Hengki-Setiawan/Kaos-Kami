@@ -6,7 +6,7 @@ import { db } from "@/lib/db";
 import { siteUrl } from "@/lib/siteUrl";
 import { Order, OrderStatusEvent, ProductionTask } from "@/lib/drizzle-schema";
 import { isTerminalStatus, type Role } from "@/lib/orders/machine";
-import { headers } from "next/headers";
+import { getAuthenticatedUser } from "@/lib/security/authGuard";
 import { checkRateLimitAsync, getClientIp, rateLimitHeaders } from "@/lib/security/rateLimiter";
 import {
   buildMasterNotifyNote,
@@ -39,19 +39,16 @@ export async function POST(req: NextRequest) {
     let isAdmin = false;
     let actorRole: Role = "PRODUCTION_STAFF";
     try {
-      const { auth } = await import("@/lib/auth");
-      const hdrs = await headers();
-      const session = await auth.api.getSession({ headers: hdrs as any });
-      const role = (session?.user as { role?: string } | undefined)?.role;
-      if (!session?.user) {
+      const user = await getAuthenticatedUser();
+      if (!user) {
         return NextResponse.json({ error: "Unauthorized: silakan login" }, { status: 401 });
       }
-      if (!["ADMIN", "SUPER_ADMIN", "PRODUCTION_STAFF"].includes(role ?? "")) {
+      if (!["ADMIN", "SUPER_ADMIN", "PRODUCTION_STAFF"].includes(user.role)) {
         return NextResponse.json({ error: "Forbidden: khusus tim workshop" }, { status: 403 });
       }
-      actorUserId = (session?.user as { id?: string } | undefined)?.id || null;
-      isAdmin = role === "ADMIN" || role === "SUPER_ADMIN";
-      actorRole = ((role as Role) ?? "PRODUCTION_STAFF");
+      actorUserId = user.id;
+      isAdmin = user.role === "ADMIN" || user.role === "SUPER_ADMIN";
+      actorRole = user.role as Role;
       void actorRole;
     } catch {
       return NextResponse.json({ error: "Unauthorized: silakan login" }, { status: 401 });

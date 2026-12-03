@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, Suspense } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useGLTF } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
@@ -16,6 +16,7 @@ import { surfaceZForApparel } from "@/lib/scaleCalibration";
 import { SilentModelFallback } from "@/components/ui/ModelErrorBoundary";
 import { extractApparelGeometry } from "@/lib/extractApparelGeometry";
 import { applyStretchToMaterial, sharedStretchUniforms } from "@/lib/3d/stretchDeform";
+import { syncMorphTargets, updateGarmentMorphTargets } from "@/lib/3d/clothMorphDriver";
 
 // FASE 13 (keputusan owner: mesh aktif DIGANTI): kaos → tee-basic.glb
 // (basic_t-shirt Sketchfab; draco -18% bila decoder ada). Rantai fallback
@@ -144,8 +145,9 @@ const GltfTeeNew: React.FC<{ path: string }> = ({ path }) => {
       materialFinish,
       windStrength,
       lowTier: tier === "low",
+      bakedAoMap: (baseGeometry?.userData?.bakedAoMap as THREE.Texture | undefined) ?? null,
     });
-  }, [selectedColor, isWireframe, activeColorMode, materialFinish, windStrength, tier]);
+  }, [selectedColor, isWireframe, activeColorMode, materialFinish, windStrength, tier, baseGeometry]);
 
   // Dispose via ResourceTracker (audit #6–#9): SEMUA generasi coloredGeometry
   // adalah clone milik sendiri (cache GLB tak pernah disentuh — lihat atas),
@@ -157,6 +159,10 @@ const GltfTeeNew: React.FC<{ path: string }> = ({ path }) => {
   useTrackedResource(geoTracker, coloredGeometry);
   useTrackedResource(matTracker, material);
 
+  useLayoutEffect(() => {
+    syncMorphTargets(meshRef.current);
+  }, [coloredGeometry, baseGeometry]);
+
   useEffect(() => {
     // Multi-part color update
     if (activeColorMode === "multi-part" && Object.keys(partColors).length > 0) {
@@ -165,32 +171,52 @@ const GltfTeeNew: React.FC<{ path: string }> = ({ path }) => {
     }
   }, [material, activeColorMode, partColors]);
 
+  const targetColorRef = useRef(new THREE.Color(selectedColor));
   useFrame((state, delta) => {
     if (activeColorMode !== "multi-part") {
-      easing.dampC(material.color, new THREE.Color(selectedColor), 0.25, delta);
+      targetColorRef.current.set(selectedColor);
+      easing.dampC(material.color, targetColorRef.current, 0.25, delta);
     } else {
       // In multi-part, material stays white — vertex colors carry part colors, so keep white
-      easing.dampC(material.color, new THREE.Color(0xffffff), 0.25, delta);
+      targetColorRef.current.setHex(0xffffff);
+      easing.dampC(material.color, targetColorRef.current, 0.25, delta);
     }
     // Wind uTime update
     if ((material as any).userData?.shader?.uniforms?.uTime) {
       (material as any).userData.shader.uniforms.uTime.value += delta * animationSpeed;
     }
-    // Animation presets: wind via shader, walking via bob, knit via quick reveal, static none
+    // Animation presets: wind via shader + Blender ClothBreeze morph target
+    updateGarmentMorphTargets(
+      meshRef.current,
+      animationPreset,
+      animationSpeed,
+      state.clock.getElapsedTime(),
+      windStrength
+    );
     if (meshRef.current) {
+      const basePosX = viewMode === "story" ? 0 : modelPosX;
+      const basePosY = viewMode === "story" ? -0.05 : modelPosY - 0.05;
+      const baseScale = viewMode === "story" ? 1.0 : modelScale;
       if (animationPreset === "walking") {
         const t = state.clock.getElapsedTime() * animationSpeed;
-        meshRef.current.position.y = Math.sin(t * 2.2) * 0.025;
+        meshRef.current.position.set(basePosX, basePosY + Math.sin(t * 2.2) * 0.025, 0);
         meshRef.current.rotation.z = Math.sin(t * 1.6) * 0.04;
+        meshRef.current.scale.set(baseScale, baseScale, baseScale);
       } else if (animationPreset === "knit") {
         const prog = Math.min(1, (state.clock.getElapsedTime() % 3) / 2);
-        // subtle scale reveal for knit
-        const s = 0.9 + prog * 0.1;
+        const s = baseScale * (0.9 + prog * 0.1);
+        meshRef.current.position.set(basePosX, basePosY, 0);
+        meshRef.current.rotation.z = 0;
         meshRef.current.scale.set(s, s, s);
       } else if (animationPreset === "wind") {
         const t = state.clock.getElapsedTime() * animationSpeed;
         meshRef.current.rotation.z = Math.sin(t * 1.8) * 0.02 * windStrength;
-        meshRef.current.position.x = (viewMode === "story" ? 0 : modelPosX) + Math.sin(t * 1.3) * 0.015 * windStrength;
+        meshRef.current.position.set(basePosX + Math.sin(t * 1.3) * 0.015 * windStrength, basePosY, 0);
+        meshRef.current.scale.set(baseScale, baseScale, baseScale);
+      } else {
+        meshRef.current.position.set(basePosX, basePosY, 0);
+        meshRef.current.rotation.z = 0;
+        meshRef.current.scale.set(baseScale, baseScale, baseScale);
       }
     }
   });
@@ -325,13 +351,18 @@ const GltfTeeLegacy: React.FC = () => {
       materialFinish,
       windStrength,
       lowTier: tier === "low",
+      bakedAoMap: (baseGeometry?.userData?.bakedAoMap as THREE.Texture | undefined) ?? null,
     });
-  }, [selectedColor, isWireframe, activeColorMode, materialFinish, windStrength, tier]);
+  }, [selectedColor, isWireframe, activeColorMode, materialFinish, windStrength, tier, baseGeometry]);
 
   const geoTracker = useResourceTracker();
   const matTracker = useResourceTracker();
   useTrackedResource(geoTracker, coloredGeometry);
   useTrackedResource(matTracker, material);
+
+  useLayoutEffect(() => {
+    syncMorphTargets(meshRef.current);
+  }, [coloredGeometry, baseGeometry]);
 
   useEffect(() => {
     if (activeColorMode === "multi-part" && Object.keys(partColors).length > 0) {
@@ -405,10 +436,8 @@ const GltfTeeLegacy: React.FC = () => {
 
 export const TshirtModel: React.FC = () => {
   return (
-    <Suspense fallback={null}>
-      <SilentModelFallback fallback={<GltfTeeLegacy />}>
-        <GltfTeeNew path={MODEL_PATH_NEW} />
-      </SilentModelFallback>
-    </Suspense>
+    <SilentModelFallback fallback={<GltfTeeLegacy />}>
+      <GltfTeeNew path={MODEL_PATH_NEW} />
+    </SilentModelFallback>
   );
 };

@@ -4,19 +4,16 @@ import { eq } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { db } from "@/lib/db";
 import { ProductVariant, ApparelCategory } from "@/lib/drizzle-schema";
-import { headers } from "next/headers";
+import { getAuthenticatedUser } from "@/lib/security/authGuard";
 import { checkRateLimitAsync, getClientIp, rateLimitHeaders } from "@/lib/security/rateLimiter";
 
 async function assertAdminSession() {
-  const { auth } = await import("@/lib/auth");
-  const hdrs = await headers();
-  const session = await auth.api.getSession({ headers: hdrs as any });
-  const role = (session?.user as any)?.role;
-  if (!session?.user) throw new Error("Unauthorized");
-  if (!["ADMIN", "SUPER_ADMIN"].includes(role)) {
+  const user = await getAuthenticatedUser();
+  if (!user) throw new Error("Unauthorized");
+  if (!["ADMIN", "SUPER_ADMIN"].includes(user.role)) {
     throw new Error("Forbidden: khusus admin");
   }
-  return session.user;
+  return user;
 }
 
 // Floor harga disamakan dengan POST: Rp 1.000 (batas bawah DTF/sablon).

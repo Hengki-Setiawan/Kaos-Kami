@@ -57,7 +57,7 @@ export const EditorialLookbook: React.FC = () => {
         {looks.map((look, i) => (
           <div
             key={look.caption}
-            className="group relative aspect-[3/4] overflow-hidden rounded-2xl border border-border-subtle bg-surface hover:border-brand-accent/50 transition-all duration-500 shadow-lg"
+            className="group relative aspect-[3/4] overflow-hidden rounded-2xl border border-border-subtle bg-surface hover:border-brand-accent/50 transition-[color,background-color,border-color,opacity,transform,box-shadow] duration-500 shadow-lg"
           >
             <LookbookImage
               src={look.src}

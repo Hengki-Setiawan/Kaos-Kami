@@ -7,6 +7,7 @@ import { PrintButton } from "@/components/ui/PrintButton";
 import { DECAL_SIDE_LABELS } from "@/lib/constants";
 import { maskName, maskPhone } from "@/lib/mask";
 import { FlatWorkshopBlueprintViewer } from "@/components/admin/FlatWorkshopBlueprintViewer";
+import { requirePageRoles } from "@/lib/security/authGuard";
 
 interface JobTicketPageProps {
   params: Promise<{ id: string }>;
@@ -15,12 +16,19 @@ interface JobTicketPageProps {
 export const revalidate = 0;
 
 export default async function JobTicketPage({ params }: JobTicketPageProps) {
+  await requirePageRoles(["ADMIN", "SUPER_ADMIN", "PRODUCTION_STAFF"]);
   const { id } = await params;
   const order = await db.query.Order.findFirst({
     where: (t, { eq }) => eq(t.id, id),
     with: {
       items: true,
-      user: true,
+      user: {
+        columns: {
+          id: true,
+          name: true,
+          phoneNumber: true,
+        },
+      },
       shippingAddress: true,
       productionTasks: true,
     },

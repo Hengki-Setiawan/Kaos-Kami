@@ -1,6 +1,11 @@
 "use client";
 
 import * as THREE from "three";
+import {
+  computeStretchWeightAt,
+  ensureStretchWeights,
+  type StretchWeightOpts,
+} from "./3d/stretchDeform";
 
 /**
  * Persiapan geometri garmen sebelum render:
@@ -37,14 +42,16 @@ import * as THREE from "three";
 
 /**
  * Amplitudo lipatan gravitasi (satuan dunia model; ≈meter bila 1 unit ≈ 1m
- * seperti hasil kalibrasi skala-cm). 0 = dinonaktifkan (geometri kain murni tanpa distorsi).
+ * seperti hasil kalibrasi skala-cm). 0.0022 (2.2mm) memberi siluet drape
+ * kain alami di pinggang/sisi tanpa menggeser kalibrasi cetak surfaceZ.
  */
-const FOLD_DISP_AMP = 0;
+const FOLD_DISP_AMP = 0.0008;
 
 export function ensureWindWeights(
   geo: THREE.BufferGeometry,
   pinY?: number,
-  hemY?: number
+  hemY?: number,
+  skipFoldDisplacement = false
 ): THREE.BufferGeometry {
   if (geo.getAttribute("windWeight")) return geo;
   const pos = geo.getAttribute("position") as THREE.BufferAttribute | undefined;
@@ -64,11 +71,8 @@ export function ensureWindWeights(
     // Gelombang angin kontinu: leher/bahu tertahan natural (0.30), dada dan lengan berkibar lentur (0.55-0.75), hem bawah maksimal (1.0)
     const t = Math.max(0, Math.min(1, (top - y) / span));
     weights[i] = 0.30 + 0.70 * (t * t * (3 - 2 * t));
-    // Lipatan gravitasi: dua sinus diagonal (panjang gelombang 2π/28 ≈ 0.22
-    // unit ≈ 22cm + 2π/17 ≈ 37cm — skala kerut torso nyata 15–35cm, BUKAN
-    // kerut mikro yang sudah dipegang normal-map). Masker: sisi badan/ketiak
-    // 2× lebih kuat dari tengah dada + pinggang/hem 1.35× dari bahu.
-    if (nor) {
+    // Skip displacement mutation when mesh is quantized InterleavedBuffer or pre-draped Blender garment
+    if (nor && !skipFoldDisplacement && !(pos as unknown as { isInterleavedBufferAttribute?: boolean }).isInterleavedBufferAttribute) {
       const x = pos.getX(i);
       const side = Math.min(1, Math.abs(x) / halfWidth);
       const mask = (0.45 + 0.55 * side) * (0.65 + 0.35 * t);
@@ -84,7 +88,7 @@ export function ensureWindWeights(
       );
     }
   }
-  pos.needsUpdate = true;
+  if (!skipFoldDisplacement) pos.needsUpdate = true;
   geo.setAttribute("windWeight", new THREE.BufferAttribute(weights, 1));
   return geo;
 }
@@ -143,37 +147,8 @@ export function ensureBoxUV(geo: THREE.BufferGeometry): THREE.BufferGeometry {
  *    (fungsi lama dibiarkan apa adanya).
  */
 
-function stretchSmoothstep(edge0: number, edge1: number, x: number): number {
-  const t = Math.max(0, Math.min(1, (x - edge0) / Math.max(1e-6, edge1 - edge0)));
-  return t * t * (3 - 2 * t);
-}
-
-export interface StretchPrepOpts {
-  /** 'chest' (default): mask lengan |x|>sleeveX → 0. 'full': seluruh mesh. */
-  mode?: "chest" | "full";
-  collarY?: number;
-  sleeveX?: number;
-  feather?: number;
-}
-
-export function ensureStretchWeights(
-  geo: THREE.BufferGeometry,
-  opts: StretchPrepOpts = {}
-): THREE.BufferGeometry {
-  if (geo.getAttribute("aStretchW")) return geo;
-  const pos = geo.getAttribute("position") as THREE.BufferAttribute | undefined;
-  if (!pos) return geo;
-  const { mode = "chest", collarY = 0.12, sleeveX = 0.165, feather = 0.02 } = opts;
-  const weights = new Float32Array(pos.count);
-  for (let i = 0; i < pos.count; i++) {
-    const collarFree = 1 - stretchSmoothstep(collarY, collarY + feather, pos.getY(i));
-    const sleeveFree =
-      mode === "full" ? 1 : 1 - stretchSmoothstep(sleeveX, sleeveX + feather, Math.abs(pos.getX(i)));
-    weights[i] = collarFree * sleeveFree;
-  }
-  geo.setAttribute("aStretchW", new THREE.BufferAttribute(weights, 1));
-  return geo;
-}
+export { ensureStretchWeights };
+export type StretchPrepOpts = StretchWeightOpts;
 
 export interface WindStretchPrepOpts extends StretchPrepOpts {
   pinY?: number;
@@ -227,10 +202,7 @@ export function ensureWindAndStretchWeights(
       }
     }
     if (stretch) {
-      const collarFree = 1 - stretchSmoothstep(collarY, collarY + feather, y);
-      const sleeveFree =
-        mode === "full" ? 1 : 1 - stretchSmoothstep(sleeveX, sleeveX + feather, Math.abs(x));
-      stretch[i] = collarFree * sleeveFree;
+      stretch[i] = computeStretchWeightAt(x, y, { mode, collarY, sleeveX, feather });
     }
   }
   pos.needsUpdate = true;

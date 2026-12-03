@@ -56,19 +56,26 @@ export const User = sqliteTable(
   (t) => [index("User_phoneNumber_idx").on(t.phoneNumber)],
 );
 
-export const Session = sqliteTable("Session", {
-  id: text("id").primaryKey(),
-  userId: text("userId").notNull(),
-  token: text("token").notNull().unique(),
-  expiresAt: isoDateTime("expiresAt").notNull(),
-  ipAddress: text("ipAddress"),
-  userAgent: text("userAgent"),
-  createdAt: isoDateTime("createdAt").notNull().$defaultFn(() => new Date()),
-  updatedAt: isoDateTime("updatedAt")
-    .notNull()
-    .$defaultFn(() => new Date())
-    .$onUpdate(() => new Date()),
-});
+export const Session = sqliteTable(
+  "Session",
+  {
+    id: text("id").primaryKey(),
+    userId: text("userId").notNull(),
+    token: text("token").notNull().unique(),
+    expiresAt: isoDateTime("expiresAt").notNull(),
+    ipAddress: text("ipAddress"),
+    userAgent: text("userAgent"),
+    createdAt: isoDateTime("createdAt").notNull().$defaultFn(() => new Date()),
+    updatedAt: isoDateTime("updatedAt")
+      .notNull()
+      .$defaultFn(() => new Date())
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [
+    index("Session_userId_idx").on(t.userId),
+    index("Session_expiresAt_idx").on(t.expiresAt),
+  ],
+);
 
 export const Account = sqliteTable(
   "Account",
@@ -93,7 +100,10 @@ export const Account = sqliteTable(
       .$defaultFn(() => new Date())
       .$onUpdate(() => new Date()),
   },
-  (t) => [uniqueIndex("Account_providerId_accountId_key").on(t.providerId, t.accountId)],
+  (t) => [
+    uniqueIndex("Account_providerId_accountId_key").on(t.providerId, t.accountId),
+    index("Account_userId_idx").on(t.userId),
+  ],
 );
 
 export const Verification = sqliteTable(
@@ -109,28 +119,35 @@ export const Verification = sqliteTable(
       .$defaultFn(() => new Date())
       .$onUpdate(() => new Date()),
   },
-  (t) => [uniqueIndex("Verification_identifier_key").on(t.identifier)],
+  (t) => [
+    uniqueIndex("Verification_identifier_key").on(t.identifier),
+    index("Verification_expiresAt_idx").on(t.expiresAt),
+  ],
 );
 
-export const Address = sqliteTable("Address", {
-  id: text("id").primaryKey(),
-  userId: text("userId").notNull(),
-  label: text("label").notNull(),
-  recipientName: text("recipientName").notNull(),
-  phoneNumber: text("phoneNumber").notNull(),
-  province: text("province").default("Sulawesi Selatan"),
-  city: text("city").default("Makassar"),
-  district: text("district"),
-  postalCode: text("postalCode"),
-  fullAddress: text("fullAddress").notNull(),
-  notes: text("notes"),
-  isDefault: integer("isDefault", { mode: "boolean" }).notNull().default(false),
-  createdAt: isoDateTime("createdAt").notNull().$defaultFn(() => new Date()),
-  updatedAt: isoDateTime("updatedAt")
-    .notNull()
-    .$defaultFn(() => new Date())
-    .$onUpdate(() => new Date()),
-});
+export const Address = sqliteTable(
+  "Address",
+  {
+    id: text("id").primaryKey(),
+    userId: text("userId").notNull(),
+    label: text("label").notNull(),
+    recipientName: text("recipientName").notNull(),
+    phoneNumber: text("phoneNumber").notNull(),
+    province: text("province").default("Sulawesi Selatan"),
+    city: text("city").default("Makassar"),
+    district: text("district"),
+    postalCode: text("postalCode"),
+    fullAddress: text("fullAddress").notNull(),
+    notes: text("notes"),
+    isDefault: integer("isDefault", { mode: "boolean" }).notNull().default(false),
+    createdAt: isoDateTime("createdAt").notNull().$defaultFn(() => new Date()),
+    updatedAt: isoDateTime("updatedAt")
+      .notNull()
+      .$defaultFn(() => new Date())
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [index("Address_userId_idx").on(t.userId)],
+);
 
 // ------------------------------------------------------------------
 // PRODUCT CATALOG
@@ -276,7 +293,10 @@ export const Design = sqliteTable(
       .$defaultFn(() => new Date())
       .$onUpdate(() => new Date()),
   },
-  (t) => [index("Design_userId_idx").on(t.userId)],
+  (t) => [
+    index("Design_userId_idx").on(t.userId),
+    index("Design_userId_status_idx").on(t.userId, t.status),
+  ],
 );
 
 // ------------------------------------------------------------------
@@ -292,15 +312,19 @@ export const Cart = sqliteTable("Cart", {
     .$onUpdate(() => new Date()),
 });
 
-export const CartItem = sqliteTable("CartItem", {
-  id: text("id").primaryKey(),
-  cartId: text("cartId").notNull(),
-  productVariantId: text("productVariantId"),
-  designId: text("designId"),
-  quantity: integer("quantity").notNull().default(1),
-  unitPriceIdr: integer("unitPriceIdr").notNull(),
-  createdAt: isoDateTime("createdAt").notNull().$defaultFn(() => new Date()),
-});
+export const CartItem = sqliteTable(
+  "CartItem",
+  {
+    id: text("id").primaryKey(),
+    cartId: text("cartId").notNull(),
+    productVariantId: text("productVariantId"),
+    designId: text("designId"),
+    quantity: integer("quantity").notNull().default(1),
+    unitPriceIdr: integer("unitPriceIdr").notNull(),
+    createdAt: isoDateTime("createdAt").notNull().$defaultFn(() => new Date()),
+  },
+  (t) => [index("CartItem_cartId_idx").on(t.cartId)],
+);
 
 // ------------------------------------------------------------------
 // ORDER & PRODUCTION WORKFLOW
@@ -335,53 +359,71 @@ export const Order = sqliteTable(
       .$defaultFn(() => new Date())
       .$onUpdate(() => new Date()),
   },
-  (t) => [index("Order_userId_idx").on(t.userId), index("Order_status_idx").on(t.status)],
+  (t) => [
+    index("Order_userId_idx").on(t.userId),
+    index("Order_status_idx").on(t.status),
+    index("Order_createdAt_idx").on(t.createdAt),
+    index("Order_status_createdAt_idx").on(t.status, t.createdAt),
+    index("Order_userId_createdAt_idx").on(t.userId, t.createdAt),
+  ],
 );
 
-export const OrderItem = sqliteTable("OrderItem", {
-  id: text("id").primaryKey(),
-  orderId: text("orderId").notNull(),
-  productVariantId: text("productVariantId"),
-  designId: text("designId"),
-  quantity: integer("quantity").notNull(),
-  unitPriceIdr: integer("unitPriceIdr").notNull(),
-  lineTotalIdr: integer("lineTotalIdr").notNull(),
-  snapshotName: text("snapshotName").notNull(),
-  snapshotImageUrl: text("snapshotImageUrl"),
-  snapshotSize: text("snapshotSize").notNull(),
-  snapshotColorName: text("snapshotColorName").notNull(),
-});
+export const OrderItem = sqliteTable(
+  "OrderItem",
+  {
+    id: text("id").primaryKey(),
+    orderId: text("orderId").notNull(),
+    productVariantId: text("productVariantId"),
+    designId: text("designId"),
+    quantity: integer("quantity").notNull(),
+    unitPriceIdr: integer("unitPriceIdr").notNull(),
+    lineTotalIdr: integer("lineTotalIdr").notNull(),
+    snapshotName: text("snapshotName").notNull(),
+    snapshotImageUrl: text("snapshotImageUrl"),
+    snapshotSize: text("snapshotSize").notNull(),
+    snapshotColorName: text("snapshotColorName").notNull(),
+  },
+  (t) => [index("OrderItem_orderId_idx").on(t.orderId)],
+);
 
-export const OrderStatusEvent = sqliteTable("OrderStatusEvent", {
-  id: text("id").primaryKey(),
-  orderId: text("orderId").notNull(),
-  status: text("status").notNull(),
-  note: text("note"),
-  actorUserId: text("actorUserId"),
-  createdAt: isoDateTime("createdAt").notNull().$defaultFn(() => new Date()),
-});
+export const OrderStatusEvent = sqliteTable(
+  "OrderStatusEvent",
+  {
+    id: text("id").primaryKey(),
+    orderId: text("orderId").notNull(),
+    status: text("status").notNull(),
+    note: text("note"),
+    actorUserId: text("actorUserId"),
+    createdAt: isoDateTime("createdAt").notNull().$defaultFn(() => new Date()),
+  },
+  (t) => [index("OrderStatusEvent_orderId_idx").on(t.orderId)],
+);
 
 // ------------------------------------------------------------------
 // PAYMENT
 // ------------------------------------------------------------------
 
-export const Payment = sqliteTable("Payment", {
-  id: text("id").primaryKey(),
-  orderId: text("orderId").notNull().unique(),
-  provider: text("provider").notNull().default("IPAYMU"),
-  providerRef: text("providerRef").notNull(),
-  method: text("method"),
-  amountIdr: integer("amountIdr").notNull(),
-  status: text("status").notNull().default("PENDING"),
-  rawWebhookPayload: text("rawWebhookPayload"),
-  paidAt: isoDateTime("paidAt"),
-  expiresAt: isoDateTime("expiresAt"),
-  createdAt: isoDateTime("createdAt").notNull().$defaultFn(() => new Date()),
-  updatedAt: isoDateTime("updatedAt")
-    .notNull()
-    .$defaultFn(() => new Date())
-    .$onUpdate(() => new Date()),
-});
+export const Payment = sqliteTable(
+  "Payment",
+  {
+    id: text("id").primaryKey(),
+    orderId: text("orderId").notNull().unique(),
+    provider: text("provider").notNull().default("IPAYMU"),
+    providerRef: text("providerRef").notNull(),
+    method: text("method"),
+    amountIdr: integer("amountIdr").notNull(),
+    status: text("status").notNull().default("PENDING"),
+    rawWebhookPayload: text("rawWebhookPayload"),
+    paidAt: isoDateTime("paidAt"),
+    expiresAt: isoDateTime("expiresAt"),
+    createdAt: isoDateTime("createdAt").notNull().$defaultFn(() => new Date()),
+    updatedAt: isoDateTime("updatedAt")
+      .notNull()
+      .$defaultFn(() => new Date())
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [index("Payment_status_idx").on(t.status)],
+);
 
 // ------------------------------------------------------------------
 // PRODUCTION TASK

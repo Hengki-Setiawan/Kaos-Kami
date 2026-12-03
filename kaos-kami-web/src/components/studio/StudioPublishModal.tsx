@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import Link from "next/link";
 import Image from "next/image";
 import { useSearchParams } from "next/navigation";
-import { Sparkles, X, Check, AlertCircle, ShoppingBag, Box, ArrowRight, Loader2, RefreshCw, Save } from "lucide-react";
+import { UploadCloud, X, Check, AlertCircle, ShoppingBag, Box, ArrowRight, Loader2, RefreshCw, Save } from "lucide-react";
 import { useConfiguratorStore } from "@/store/useConfiguratorStore";
 import { useSession } from "@/lib/auth-client";
 import { APPAREL_CATALOG } from "@/lib/constants";
@@ -289,17 +289,17 @@ export function StudioPublishModal() {
         <button
           onClick={handleOpen}
           type="button"
-          className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-canvas font-sans font-bold text-xs uppercase tracking-wider flex items-center gap-1.5 shadow-lg hover:brightness-110 active:scale-95 transition-all border border-amber-400/40"
+          className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-canvas font-sans font-bold text-xs uppercase tracking-wider flex items-center gap-1.5 shadow-lg hover:brightness-110 active:scale-95 transition-[color,background-color,border-color,opacity,transform,box-shadow] border border-amber-400/40"
           title={editCatalogId ? "Perbarui hasil mockup 3D ini ke etalase produk distro" : "Pajang hasil desain 3D ini ke etalase toko"}
         >
-          {editCatalogId ? <Save size={14} className="text-canvas" /> : <Sparkles size={14} className="animate-spin text-canvas" style={{ animationDuration: "4s" }} />}
+          {editCatalogId ? <Save size={14} className="text-canvas" /> : <UploadCloud size={14} className="text-canvas" />}
           <span>{editCatalogId ? "PERBARUI KE ETALASE" : "PAJANG DI ETALASE"}</span>
         </button>
       )}
 
       {isOpen && isAdmin && mounted && createPortal(
         <div
-          className={`fixed inset-0 ${Z_CLASS_CONFIRM} overflow-y-auto bg-black/80 backdrop-blur-md p-3 sm:p-6 flex min-h-full items-start sm:items-center justify-center animate-in fade-in duration-200`}
+          className={`fixed inset-0 ${Z_CLASS_CONFIRM} overflow-y-auto bg-black/80 backdrop-blur-md p-3 sm:p-6 flex min-h-full items-start sm:items-center justify-center animate-fadeIn`}
           onClick={() => {
             if (!busy) {
               setAutoCloseSeconds(null);
@@ -340,7 +340,7 @@ export function StudioPublishModal() {
 
             {publishedVariant ? (
               /* Success State */
-              <div className="py-6 text-center space-y-4 animate-in fade-in">
+              <div className="py-6 text-center space-y-4 animate-fadeIn">
                 <div className="w-14 h-14 mx-auto rounded-full bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
                   <Check size={28} />
                 </div>
@@ -378,7 +378,7 @@ export function StudioPublishModal() {
                       <button
                         type="button"
                         onClick={handleFinishAndClose}
-                        className="w-full sm:w-auto py-3 px-8 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg transition-all active:scale-95 cursor-pointer"
+                        className="w-full sm:w-auto py-3 px-8 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:brightness-110 text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-lg transition-[color,background-color,border-color,opacity,transform,box-shadow] active:scale-95 cursor-pointer"
                       >
                         <Check size={16} />
                         <span>✓ SELESAI & KEMBALI KE ADMIN CATALOG</span>
@@ -386,7 +386,7 @@ export function StudioPublishModal() {
 
                       {autoCloseSeconds !== null && (
                         <div className="flex items-center gap-2 text-[11px] text-text-muted">
-                          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+                          <span className="w-2 h-2 rounded-full bg-emerald-400" />
                           <span>
                             Otomatis menutup studio dalam <strong className="text-brand-accent font-mono text-xs">{autoCloseSeconds}</strong> detik...
                           </span>
@@ -544,7 +544,7 @@ export function StudioPublishModal() {
                         key={sz}
                         type="button"
                         onClick={() => setChosenSize(sz)}
-                        className={`flex-1 py-2 rounded-xl font-bold text-xs border transition-all ${
+                        className={`flex-1 py-2 rounded-xl font-bold text-xs border transition-[color,background-color,border-color,opacity,transform,box-shadow] ${
                           chosenSize === sz
                             ? "bg-brand-accent text-canvas border-brand-accent shadow-sm"
                             : "bg-canvas border-border-subtle text-text-primary hover:border-brand-accent/50"
@@ -576,7 +576,7 @@ export function StudioPublishModal() {
                   <button
                     type="submit"
                     disabled={busy}
-                    className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-canvas font-bold text-xs uppercase tracking-wider hover:brightness-110 active:scale-[0.98] transition-all flex items-center justify-center gap-2 shadow-lg disabled:opacity-50"
+                    className="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-canvas font-bold text-xs uppercase tracking-wider hover:brightness-110 active:scale-[0.98] transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center justify-center gap-2 shadow-lg disabled:opacity-50"
                   >
                     {busy ? (
                       <>
@@ -590,7 +590,7 @@ export function StudioPublishModal() {
                       </>
                     ) : (
                       <>
-                        <Sparkles size={14} />
+                        <UploadCloud size={14} />
                         <span>TERBITKAN SEKARANG KE ETALASE TOKO</span>
                       </>
                     )}

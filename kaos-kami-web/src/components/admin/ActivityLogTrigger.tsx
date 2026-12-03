@@ -26,7 +26,7 @@ export function ActivityLogTrigger() {
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="w-full py-2.5 px-4 rounded-xl bg-surface border border-border-subtle hover:border-brand-accent text-text-primary font-bold text-xs flex items-center justify-center gap-2 transition-all shadow-xs cursor-pointer"
+          className="w-full py-2.5 px-4 rounded-xl bg-surface border border-border-subtle hover:border-brand-accent text-text-primary font-bold text-xs flex items-center justify-center gap-2 transition-[color,background-color,border-color,opacity,transform,box-shadow] shadow-xs cursor-pointer"
         >
           <History size={14} className="text-brand-accent" />
           <span>Buka Log Riwayat Aktivitas Lengkap →</span>

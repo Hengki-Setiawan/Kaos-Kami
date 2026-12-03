@@ -3,6 +3,7 @@ import { asc, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { CatalogProduct } from "@/lib/drizzle-schema";
 import { safeJsonArray } from "@/lib/json";
+import { DEFAULT_CATALOG_STOCK, catalogStockKey, loadAllCatalogStockMap } from "@/lib/catalogStock";
 import { checkRateLimitAsync, getClientIp, rateLimitHeaders } from "@/lib/security/rateLimiter";
 
 export const dynamic = "force-dynamic";
@@ -18,6 +19,27 @@ export async function GET(req: NextRequest) {
     const categoryId = searchParams.get("categoryId");
     const color = searchParams.get("color");
     const size = searchParams.get("size");
+    const mode = searchParams.get("mode");
+
+    const isFresh = mode === "studio" || searchParams.get("fresh") === "1";
+    const cacheHeaders = isFresh
+      ? { "Cache-Control": "no-store, no-cache, must-revalidate" }
+      : { "Cache-Control": "public, max-age=15, s-maxage=45, stale-while-revalidate=120" };
+
+    // 0. Mode Studio 3D: baca stok bahan baku kaos polos (ProductVariant, isPreDesigned = false)
+    // persilangan kategori × warna × ukuran dari inventaris workshop.
+    if (mode === "studio") {
+      const studioBlanks = await db.query.ProductVariant.findMany({
+        where: (t, { and, eq }) => and(eq(t.isActive, true), eq(t.isPreDesigned, false)),
+        orderBy: (t, { asc: ascc }) => [ascc(t.categoryId), ascc(t.colorName), ascc(t.size)],
+        limit: 1000,
+        with: { category: { columns: { slug: true, name: true } } },
+      });
+      return NextResponse.json(
+        { success: true, variants: studioBlanks },
+        { headers: cacheHeaders }
+      );
+    }
 
     // 1. Cek koleksi CatalogProduct (distro e-commerce pakaian siap jadi Kaos Kami)
     const catalogProducts = await db
@@ -27,7 +49,8 @@ export async function GET(req: NextRequest) {
       .orderBy(asc(CatalogProduct.sortOrder));
 
     if (catalogProducts.length > 0) {
-      const sizeOrder: Record<string, number> = { S: 1, M: 2, L: 3, XL: 4, XXL: 5 };
+      const catStockMap = await loadAllCatalogStockMap();
+      const sizeOrder: Record<string, number> = { XS: 0, S: 1, M: 2, L: 3, XL: 4, XXL: 5, XXXL: 6, "3XL": 6, "4XL": 7 };
       const distroVariants = catalogProducts
         .filter((cp) => {
           if (categoryId && cp.apparelSlug !== categoryId) return false;
@@ -36,34 +59,6 @@ export async function GET(req: NextRequest) {
         .map((cp) => {
           const rawSizes = (safeJsonArray(cp.sizes) as string[]) || ["M", "L"];
           const images = (safeJsonArray(cp.images) as string[]) || [];
-          const colorName =
-            cp.slug.includes("orange") || cp.slug.includes("oranye") ? "Oranye" :
-            cp.slug.includes("black") || cp.slug.includes("hitam") ? "Hitam" :
-            cp.slug.includes("olive") || cp.slug.includes("hijau") ? "Hijau Olive" :
-            cp.slug.includes("ecru") || cp.slug.includes("white") ? "Putih Ecru" :
-            cp.slug.includes("navy") ? "Navy" :
-            cp.slug.includes("ash") || cp.slug.includes("grey") ? "Abu Misty" : "Hitam";
-
-          const colorHex =
-            cp.slug.includes("orange") || cp.slug.includes("oranye") ? "#E65100" :
-            cp.slug.includes("black") || cp.slug.includes("hitam") ? "#121214" :
-            cp.slug.includes("olive") || cp.slug.includes("hijau") ? "#3B4435" :
-            cp.slug.includes("ecru") || cp.slug.includes("white") ? "#EFECE6" :
-            cp.slug.includes("navy") ? "#1A237E" :
-            cp.slug.includes("ash") || cp.slug.includes("grey") ? "#B0B3B8" : "#121214";
-
-          const sizes = rawSizes
-            .map((sz) => ({
-              size: sz,
-              priceIdr: cp.basePriceIdr,
-              stockQty: 25,
-              variantId: `${cp.id}_${sz}`,
-              sku: `${cp.slug}-${sz}`,
-            }))
-            .sort((a, b) => (sizeOrder[a.size] || 99) - (sizeOrder[b.size] || 99));
-
-          const totalStock = sizes.reduce((acc, s) => acc + (s.stockQty || 0), 0);
-
           let parsedMockup3D: any = null;
           try {
             if (cp.tags) {
@@ -74,20 +69,74 @@ export async function GET(req: NextRequest) {
             }
           } catch {}
 
+          const sizePrices: Record<string, number> =
+            parsedMockup3D?.sizePrices && typeof parsedMockup3D.sizePrices === "object"
+              ? parsedMockup3D.sizePrices
+              : {};
+
+          const colorName =
+            (typeof parsedMockup3D?.colorName === "string" && parsedMockup3D.colorName) ||
+            (cp.slug.includes("orange") || cp.slug.includes("oranye") ? "Oranye" :
+            cp.slug.includes("black") || cp.slug.includes("hitam") ? "Hitam" :
+            cp.slug.includes("olive") || cp.slug.includes("hijau") ? "Hijau Olive" :
+            cp.slug.includes("ecru") || cp.slug.includes("white") || cp.slug.includes("putih") ? "Putih Cotton" :
+            cp.slug.includes("navy") ? "Navy" :
+            cp.slug.includes("ash") || cp.slug.includes("grey") ? "Abu Misty" : "Hitam");
+
+          const colorHex =
+            cp.slug.includes("orange") || cp.slug.includes("oranye") ? "#E65100" :
+            cp.slug.includes("black") || cp.slug.includes("hitam") ? "#121214" :
+            cp.slug.includes("olive") || cp.slug.includes("hijau") ? "#3B4435" :
+            cp.slug.includes("ecru") || cp.slug.includes("white") || cp.slug.includes("putih") ? "#EFECE6" :
+            cp.slug.includes("navy") ? "#1A237E" :
+            cp.slug.includes("ash") || cp.slug.includes("grey") ? "#B0B3B8" : "#121214";
+
+          const sizes = rawSizes
+            .map((sz) => {
+              const normSz = sz.trim().toUpperCase();
+              const sk = catalogStockKey(cp.id, normSz);
+              const qty = catStockMap.has(sk) ? (catStockMap.get(sk) ?? 0) : DEFAULT_CATALOG_STOCK;
+              const customPrice = Number(sizePrices[normSz]);
+              const resolvedPrice =
+                Number.isFinite(customPrice) && customPrice >= 1000 ? Math.floor(customPrice) : cp.basePriceIdr;
+              return {
+                size: normSz,
+                priceIdr: resolvedPrice,
+                stockQty: qty,
+                variantId: `${cp.id}_${normSz}`,
+                sku: `${cp.slug}-${normSz}`,
+              };
+            })
+            .sort((a, b) => (sizeOrder[a.size] ?? 99) - (sizeOrder[b.size] ?? 99));
+
+          const inStockSizes = sizes.filter((s) => s.stockQty > 0);
+          const defaultOpt =
+            inStockSizes.find((s) => s.size === "L") ||
+            inStockSizes.find((s) => s.size === "M") ||
+            inStockSizes[0] ||
+            sizes[0];
+          const totalStock = sizes.reduce((acc, s) => acc + (s.stockQty || 0), 0);
+
           const effectiveColorHex = parsedMockup3D?.colorHex || colorHex;
+          const shopeeUrl = typeof parsedMockup3D?.shopeeUrl === "string" ? parsedMockup3D.shopeeUrl : null;
+          const shopeeProductId =
+            typeof parsedMockup3D?.shopeeProductId === "string" ? parsedMockup3D.shopeeProductId : null;
 
           return {
             id: cp.id,
             name: cp.name,
-            priceIdr: cp.basePriceIdr,
+            priceIdr: defaultOpt?.priceIdr ?? cp.basePriceIdr,
             colorName,
             colorHex: effectiveColorHex,
-            size: rawSizes.includes("L") ? "L" : rawSizes.includes("M") ? "M" : rawSizes[0] || "M",
+            size: defaultOpt?.size || rawSizes[0] || "M",
             stockQty: totalStock,
             images: images.length > 0 ? images : ["/products/tshirt-orange-makassar.jpg"],
             isPreDesigned: true,
+            isFeatured: Boolean(cp.isFeatured),
             tagline: cp.tagline,
             description: cp.description,
+            shopeeUrl,
+            shopeeProductId,
             tags: safeJsonArray(cp.tags),
             mockup3D: {
               colorHex: effectiveColorHex,
@@ -107,7 +156,7 @@ export async function GET(req: NextRequest) {
 
       return NextResponse.json(
         { success: true, variants: distroVariants },
-        { headers: { "Cache-Control": "no-store, no-cache, must-revalidate" } }
+        { headers: cacheHeaders }
       );
     }
 
@@ -161,7 +210,7 @@ export async function GET(req: NextRequest) {
       };
     });
 
-    return NextResponse.json({ success: true, variants: enriched });
+    return NextResponse.json({ success: true, variants: enriched }, { headers: cacheHeaders });
   } catch (e: any) {
     console.error("Catalog variants error:", e?.message);
     return NextResponse.json({ error: "Gagal memuat katalog" }, { status: 500 });

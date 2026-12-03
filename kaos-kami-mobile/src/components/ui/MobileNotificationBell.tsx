@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import { Bell, CheckCheck, MessageSquare, Package, ChevronRight, X, Sparkles } from "lucide-react";
+import { CapacitorHttp } from "@capacitor/core";
 import { API_BASE_URL } from "@/lib/api/mobileApiClient";
 import { haptic } from "@/lib/bridge/haptics";
 import { Z_CLASS_MODAL } from "@/lib/zIndex";
@@ -21,20 +22,45 @@ export function MobileNotificationBell() {
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [unreadCount, setUnreadCount] = useState<number>(0);
 
-  // Ambil notifikasi dari server / local cache
+  // Ambil notifikasi dari server (kontrak: { success, items } + cookie sesi Better Auth)
   useEffect(() => {
     let alive = true;
     const fetchNotifications = async () => {
       try {
-        const uid = localStorage.getItem("kaoskami_user_id");
-        const activeOrder = localStorage.getItem("kaoskami_active_order");
-
-        const res = await fetch(`${API_BASE_URL}/api/notifications?userId=${uid || ""}&activeOrder=${activeOrder || ""}`);
-        if (res.ok) {
-          const data = await res.json();
-          if (alive && data.notifications) {
-            setNotifications(data.notifications);
-            setUnreadCount(data.unreadCount ?? data.notifications.filter((n: NotificationItem) => !n.read).length);
+        const res = await CapacitorHttp.get({
+          url: `${API_BASE_URL}/api/notifications`,
+          headers: { Accept: "application/json", "Cache-Control": "no-store" },
+          connectTimeout: 10000,
+          readTimeout: 15000,
+        });
+        if (res.status >= 200 && res.status < 300) {
+          const data = res.data;
+          const rawItems = Array.isArray(data?.items)
+            ? data.items
+            : Array.isArray(data?.notifications)
+              ? data.notifications
+              : null;
+          if (alive && rawItems) {
+            const mapped: NotificationItem[] = rawItems.map((n: any) => {
+              const rawType = String(n.type || "SYSTEM").toUpperCase();
+              const normType: "ORDER" | "CHAT" | "SYSTEM" =
+                rawType === "ORDER" ? "ORDER" : rawType === "CHAT" ? "CHAT" : "SYSTEM";
+              return {
+                id: String(n.id),
+                title: String(n.title || "Notifikasi Kaos Kami"),
+                message: String(n.message || n.note || ""),
+                type: normType,
+                read: Boolean(n.isRead ?? n.read ?? (normType === "ORDER")),
+                createdAt: String(n.createdAt || new Date().toISOString()),
+                orderNumber: n.orderNumber || undefined,
+              };
+            });
+            setNotifications(mapped);
+            setUnreadCount(
+              typeof data?.unreadCount === "number"
+                ? data.unreadCount
+                : mapped.filter((n) => !n.read).length
+            );
             return;
           }
         }
@@ -71,6 +97,13 @@ export function MobileNotificationBell() {
     haptic.selection();
     setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
     setUnreadCount(0);
+    void CapacitorHttp.post({
+      url: `${API_BASE_URL}/api/notifications`,
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      data: { markAllRead: true },
+      connectTimeout: 8000,
+      readTimeout: 10000,
+    }).catch(() => {});
   };
 
   const handleItemClick = (item: NotificationItem) => {

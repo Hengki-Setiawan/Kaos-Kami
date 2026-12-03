@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { Address, Order, User } from "@/lib/drizzle-schema";
 import { and, desc, eq, inArray, or, sql, type SQLWrapper } from "drizzle-orm";
-import { headers } from "next/headers";
+import { getAuthenticatedUser } from "@/lib/security/authGuard";
 import { checkRateLimitAsync, getClientIp, rateLimitHeaders } from "@/lib/security/rateLimiter";
 
 import { maskPhone as maskPhoneLib } from "@/lib/mask";
@@ -46,13 +46,11 @@ async function requireAdmin(req: NextRequest) {
     return { error: NextResponse.json({ error: "Rate limited" }, { status: 429, headers: rateLimitHeaders(rl, 10) }) };
   }
   try {
-    const { auth } = await import("@/lib/auth");
-    const session = await auth.api.getSession({ headers: (await headers()) as any });
-    const role = (session?.user as any)?.role;
-    if (!session?.user || !["ADMIN", "SUPER_ADMIN", "PRODUCTION_STAFF"].includes(role)) {
+    const user = await getAuthenticatedUser();
+    if (!user || !["ADMIN", "SUPER_ADMIN", "PRODUCTION_STAFF"].includes(user.role)) {
       return { error: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) };
     }
-    return { role: role as string };
+    return { role: user.role };
   } catch {
     return { error: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) };
   }

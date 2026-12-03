@@ -240,7 +240,7 @@ export function AdminBell({ pollMs = 60000 }: { pollMs?: number }) {
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-label={summary === null ? "Notifikasi (memuat…)" : `Notifikasi (${needs} perlu review)`}
-        className="relative p-2.5 rounded-xl bg-surface border border-border-subtle hover:border-brand-accent text-text-primary transition-all cursor-pointer"
+        className="relative p-2.5 rounded-xl bg-surface border border-border-subtle hover:border-brand-accent text-text-primary transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer"
       >
         <Bell size={17} className={needs > 0 ? "text-amber-500" : ""} />
         {summary === null ? (
@@ -249,7 +249,7 @@ export function AdminBell({ pollMs = 60000 }: { pollMs?: number }) {
           </span>
         ) : (
           needs > 0 && (
-            <span className="absolute -top-1.5 -right-1.5 min-w-[20px] h-5 px-1 rounded-full text-[10px] font-black bg-rose-500 text-white border border-rose-300 flex items-center justify-center animate-pulse">
+            <span className="absolute -top-1.5 -right-1.5 min-w-[20px] h-5 px-1 rounded-full text-[10px] font-black bg-rose-500 text-white border border-rose-300 flex items-center justify-center">
               {needs > 99 ? "99+" : needs}
             </span>
           )
@@ -262,7 +262,7 @@ export function AdminBell({ pollMs = 60000 }: { pollMs?: number }) {
             className="fixed inset-0 z-[60] bg-black/10 backdrop-blur-[0.5px]"
             onClick={() => setOpen(false)}
           />
-          <div className="absolute left-0 sm:left-auto sm:right-0 mt-2 w-80 max-w-[90vw] z-[70] rounded-2xl bg-surface border border-border-subtle shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+          <div className="absolute left-0 sm:left-auto sm:right-0 mt-2 w-80 max-w-[90vw] z-[70] rounded-2xl bg-surface border border-border-subtle shadow-2xl overflow-hidden dialog-spring-in">
             <div className="px-4 py-3 bg-black/5 dark:bg-white/5 border-b border-border-subtle flex items-center justify-between">
               <span className="font-bold text-xs text-text-primary">Notifikasi Workshop</span>
               {fallbackRingkas && (

@@ -17,13 +17,20 @@ export async function withBusyRetry<T>(
     } catch (err: any) {
       lastError = err;
       const msg = String(err?.message || "").toLowerCase();
-      const isBusy =
-        msg.includes("sqlite_busy") ||
-        msg.includes("database is locked") ||
-        msg.includes("busy") ||
-        msg.includes("cannot start a transaction within a transaction");
+      const causeMsg = String(err?.cause?.message || err?.cause?.code || "").toLowerCase();
+      const combined = `${msg} ${causeMsg}`;
+      const isRetryable =
+        combined.includes("sqlite_busy") ||
+        combined.includes("database is locked") ||
+        combined.includes("busy") ||
+        combined.includes("cannot start a transaction within a transaction") ||
+        combined.includes("connect timeout") ||
+        combined.includes("und_err_connect_timeout") ||
+        combined.includes("etimedout") ||
+        combined.includes("econnreset") ||
+        combined.includes("fetch failed");
 
-      if (!isBusy || attempt === maxRetries - 1) {
+      if (!isRetryable || attempt === maxRetries - 1) {
         throw err;
       }
 

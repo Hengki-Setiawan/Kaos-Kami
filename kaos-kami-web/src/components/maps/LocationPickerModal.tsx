@@ -236,12 +236,32 @@ export const LocationPickerModal: React.FC<LocationPickerModalProps> = ({
     const timer = setTimeout(async () => {
       setIsSearching(true);
       try {
-        const res = await fetch(`/api/geocode/search?q=${encodeURIComponent(searchQuery.trim())}`);
+        const q = searchQuery.trim();
+        const res = await fetch(`/api/geocode/search?q=${encodeURIComponent(q)}`);
         const data = await res.json().catch(() => null);
-        if (data?.results && Array.isArray(data.results)) {
+        if (res.ok && data?.results && Array.isArray(data.results)) {
           setSearchResults(data.results);
         } else {
-          setSearchResults([]);
+          // Fallback langsung dari IP browser pengguna bila proxy server terkena limit Nominatim
+          const direct = await fetch(
+            `https://nominatim.openstreetmap.org/search?format=jsonv2&q=${encodeURIComponent(q)}&countrycodes=id&limit=5&addressdetails=1&accept-language=id`
+          );
+          const items = direct.ok ? await direct.json().catch(() => []) : [];
+          setSearchResults(
+            Array.isArray(items)
+              ? items.map((item: any) => {
+                  const a = item.address || {};
+                  return {
+                    lat: parseFloat(item.lat),
+                    lon: parseFloat(item.lon),
+                    displayName: item.display_name || "",
+                    district: a.suburb || a.village || a.town || a.city_district || "",
+                    city: a.city || a.regency || a.county || "",
+                    province: a.state || "",
+                  };
+                })
+              : []
+          );
         }
       } catch {
         setSearchResults([]);
@@ -346,7 +366,7 @@ export const LocationPickerModal: React.FC<LocationPickerModalProps> = ({
                 onFocus={() => setSearchFocused(true)}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Cari jalan, kelurahan, perumahan, atau gedung di Indonesia..."
-                className="w-full pl-10 pr-9 py-2.5 rounded-2xl bg-surface/95 border border-border-strong text-xs font-sans text-text-primary placeholder:text-text-muted shadow-lg backdrop-blur-md focus:outline-none focus:border-brand-accent transition-all"
+                className="w-full pl-10 pr-9 py-2.5 rounded-2xl bg-surface/95 border border-border-strong text-xs font-sans text-text-primary placeholder:text-text-muted shadow-lg backdrop-blur-md focus:outline-none focus:border-brand-accent transition-[color,background-color,border-color,opacity,transform,box-shadow]"
               />
               {isSearching ? (
                 <Loader2 size={14} className="absolute right-3.5 text-brand-accent animate-spin" />
@@ -394,7 +414,7 @@ export const LocationPickerModal: React.FC<LocationPickerModalProps> = ({
             type="button"
             onClick={handleGetDeviceLocation}
             disabled={gpsLoading}
-            className="px-3.5 py-2.5 rounded-2xl bg-surface/95 border border-brand-accent/40 text-brand-accent hover:bg-brand-accent hover:text-white text-xs font-bold font-sans shadow-lg backdrop-blur-md transition-all flex items-center justify-center gap-2 shrink-0 disabled:opacity-60 cursor-pointer active:scale-95"
+            className="px-3.5 py-2.5 rounded-2xl bg-surface/95 border border-brand-accent/40 text-brand-accent hover:bg-brand-accent hover:text-white text-xs font-bold font-sans shadow-lg backdrop-blur-md transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center justify-center gap-2 shrink-0 disabled:opacity-60 cursor-pointer active:scale-95"
             title="Deteksi lokasi fisik perangkat Anda saat ini"
           >
             {gpsLoading ? (
@@ -408,10 +428,10 @@ export const LocationPickerModal: React.FC<LocationPickerModalProps> = ({
 
         {/* Error Callout Banner */}
         {errorMsg && (
-          <div className="absolute top-32 left-4 right-4 z-30 p-2.5 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs flex items-center gap-2 animate-fadeIn shadow-md">
-            <AlertCircle size={15} className="shrink-0 text-rose-400" />
+          <div className="absolute top-32 left-4 right-4 z-30 p-2.5 rounded-xl bg-rose-500/15 border border-rose-500/35 text-rose-700 dark:text-rose-300 text-xs flex items-center gap-2 animate-fadeIn shadow-md">
+            <AlertCircle size={15} className="shrink-0 text-rose-600 dark:text-rose-400" />
             <span className="flex-1 text-[11px]">{errorMsg}</span>
-            <button type="button" onClick={() => setErrorMsg(null)} className="p-0.5 text-rose-400 hover:text-white">
+            <button type="button" onClick={() => setErrorMsg(null)} aria-label="Tutup pesan error" className="p-1 text-rose-600 dark:text-rose-400 hover:text-text-primary">
               <X size={13} />
             </button>
           </div>
@@ -444,7 +464,7 @@ export const LocationPickerModal: React.FC<LocationPickerModalProps> = ({
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2.5 rounded-xl bg-surface-elevated hover:bg-border-subtle border border-border-subtle text-xs font-semibold text-text-muted hover:text-text-primary transition-all cursor-pointer"
+                className="px-4 py-2.5 rounded-xl bg-surface-elevated hover:bg-border-subtle border border-border-subtle text-xs font-semibold text-text-muted hover:text-text-primary transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer"
               >
                 Batal
               </button>
@@ -452,7 +472,7 @@ export const LocationPickerModal: React.FC<LocationPickerModalProps> = ({
                 type="button"
                 onClick={handleConfirmLocation}
                 disabled={isLoadingAddress}
-                className="px-5 py-2.5 rounded-xl bg-brand-accent hover:opacity-95 text-canvas text-xs font-bold font-sans transition-all flex items-center gap-1.5 shadow-md hover:shadow-lg disabled:opacity-60 cursor-pointer active:scale-95"
+                className="px-5 py-2.5 rounded-xl bg-brand-accent hover:opacity-95 text-canvas text-xs font-bold font-sans transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center gap-1.5 shadow-md hover:shadow-lg disabled:opacity-60 cursor-pointer active:scale-95"
               >
                 <Check size={15} />
                 <span>Gunakan Titik Ini</span>

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, Suspense } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useGLTF } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
@@ -16,6 +16,7 @@ import { surfaceZForApparel } from "@/lib/scaleCalibration";
 import { SilentModelFallback } from "@/components/ui/ModelErrorBoundary";
 import { extractApparelGeometry } from "@/lib/extractApparelGeometry";
 import { applyStretchToMaterial, sharedStretchUniforms } from "@/lib/3d/stretchDeform";
+import { syncMorphTargets, updateGarmentMorphTargets } from "@/lib/3d/clothMorphDriver";
 import { HoodieModel } from "./HoodieModel";
 
 // FASE 13 — crewneck akhirnya punya mesh SENDIRI (sweater.glb, sweater_pack
@@ -143,13 +144,18 @@ const GltfCrewneckNew: React.FC<{ path: string }> = ({ path }) => {
       materialFinish,
       windStrength,
       lowTier: tier === "low",
+      bakedAoMap: (baseGeometry?.userData?.bakedAoMap as THREE.Texture | undefined) ?? null,
     });
-  }, [selectedColor, isWireframe, activeColorMode, materialFinish, windStrength, tier]);
+  }, [selectedColor, isWireframe, activeColorMode, materialFinish, windStrength, tier, baseGeometry]);
 
   const geoTracker = useResourceTracker();
   const matTracker = useResourceTracker();
   useTrackedResource(geoTracker, coloredGeometry);
   useTrackedResource(matTracker, material);
+
+  useLayoutEffect(() => {
+    syncMorphTargets(meshRef.current);
+  }, [coloredGeometry, baseGeometry]);
 
   useEffect(() => {
     if (activeColorMode === "multi-part" && Object.keys(partColors).length > 0) {
@@ -167,15 +173,28 @@ const GltfCrewneckNew: React.FC<{ path: string }> = ({ path }) => {
     if ((material as any).userData?.shader?.uniforms?.uTime) {
       (material as any).userData.shader.uniforms.uTime.value += delta * animationSpeed;
     }
+    updateGarmentMorphTargets(
+      meshRef.current,
+      animationPreset,
+      animationSpeed,
+      state.clock.getElapsedTime(),
+      windStrength
+    );
     if (meshRef.current) {
+      const basePosY = viewMode === "story" ? -0.05 : modelPosY - 0.05;
+      const baseScale = viewMode === "story" ? 1.0 : modelScale;
       if (animationPreset === "walking") {
         const t = state.clock.getElapsedTime() * animationSpeed;
-        meshRef.current.position.y = Math.sin(t * 2.2) * 0.025;
+        meshRef.current.position.y = basePosY + Math.sin(t * 2.2) * 0.025;
         meshRef.current.rotation.z = Math.sin(t * 1.6) * 0.04;
       } else if (animationPreset === "knit") {
         const prog = Math.min(1, (state.clock.getElapsedTime() % 3) / 2);
-        const s = 0.9 + prog * 0.1;
+        const s = baseScale * (0.9 + prog * 0.1);
         meshRef.current.scale.set(s, s, s);
+      } else {
+        meshRef.current.position.y = basePosY;
+        meshRef.current.rotation.z = 0;
+        meshRef.current.scale.set(baseScale, baseScale, baseScale);
       }
     }
   });
@@ -218,9 +237,5 @@ const GltfCrewneckNew: React.FC<{ path: string }> = ({ path }) => {
 };
 
 export const CrewneckModel: React.FC = () => {
-  return (
-    <Suspense fallback={null}>
-      <GltfCrewneckNew path={MODEL_PATH_NEW} />
-    </Suspense>
-  );
+  return <GltfCrewneckNew path={MODEL_PATH_NEW} />;
 };

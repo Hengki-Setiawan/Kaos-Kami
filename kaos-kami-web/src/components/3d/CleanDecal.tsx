@@ -2,7 +2,7 @@
 
 import React, { forwardRef, useImperativeHandle, useLayoutEffect, useRef } from "react";
 import * as THREE from "three";
-import { applyProps } from "@react-three/fiber";
+import { applyProps, useThree } from "@react-three/fiber";
 import { DecalGeometry } from "three-stdlib";
 
 function isArray(vec: any): vec is any[] {
@@ -66,8 +66,8 @@ export function filterDecalBackfaces(
     if (targetSide === "right_sleeve" && avgX < 0.165) {
       continue;
     }
-    // 3. Sablon dada / punggung tidak boleh bocor melompat ke lengan luar
-    if ((targetSide === "front" || targetSide === "back") && Math.abs(avgX) > 0.22 && avgY < 0.05) {
+    // 3. Sablon dada / punggung tidak boleh bocor melompat ke lengan luar (hanya blokir di luar radius dada |x| > 0.265)
+    if ((targetSide === "front" || targetSide === "back") && Math.abs(avgX) > 0.265 && avgY < 0.05) {
       continue;
     }
 
@@ -133,6 +133,7 @@ export const CleanDecal = forwardRef<THREE.Mesh, CleanDecalProps>(function Clean
 ) {
   // Infer side if not explicitly provided. Allows decals to be correctly filtered based on mesh metadata.
   const inferredSide = targetSide ?? (mesh?.current?.userData?.side as string) ?? "front";
+  const invalidate = useThree((s) => s.invalidate);
 
   const ref = useRef<THREE.Mesh>(null!);
   useImperativeHandle(forwardRef, () => ref.current);
@@ -212,22 +213,24 @@ export const CleanDecal = forwardRef<THREE.Mesh, CleanDecalProps>(function Clean
     );
 
     // Apply strict backface culling with spatial isolation guard.
-    // Lengan silindris membutuhkan threshold -0.35 agar kelengkungan manset/ujung lengan tidak terpotong (arc cutout).
+    // Threshold optimal: cukup membungkus lengkungan dada/lengan tanpa memotong sablon maupun melar ke belakang.
     const isSleeve = inferredSide === "left_sleeve" || inferredSide === "right_sleeve";
     target.geometry = filterDecalBackfaces(
       rawGeometry,
       state.current.position,
       state.current.rotation,
-      isSleeve ? -0.35 : 0.05,
+      isSleeve ? -0.14 : -0.02,
       inferredSide
     );
 
     parent.matrixWorld = matrixWorld;
+    invalidate();
 
     return () => {
       target.geometry?.dispose();
+      invalidate();
     };
-  }, [mesh, inferredSide, ...vecToArray(position), ...vecToArray(scale), ...vecToArray(rotation)]);
+  }, [mesh, inferredSide, invalidate, ...vecToArray(position), ...vecToArray(scale), ...vecToArray(rotation)]);
 
   return (
     <mesh

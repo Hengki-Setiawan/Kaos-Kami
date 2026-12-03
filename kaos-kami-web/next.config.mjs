@@ -57,7 +57,7 @@ const nextConfig = {
       "style-src 'self' 'unsafe-inline'",
       "img-src 'self' data: blob: https:",
       "font-src 'self' data:",
-      "connect-src 'self' blob: data: https://challenges.cloudflare.com https://kaoskami.biz.id https://*.r2.dev https://www.gstatic.com https://www.google-analytics.com https://analytics.google.com https://*.google-analytics.com https://www.googletagmanager.com https://cloudflareinsights.com",
+      "connect-src 'self' blob: data: https://challenges.cloudflare.com https://kaoskami.biz.id https://*.r2.dev https://www.gstatic.com https://www.google.com https://www.google-analytics.com https://analytics.google.com https://*.google-analytics.com https://www.googletagmanager.com https://cloudflareinsights.com",
       "frame-src 'self' https://challenges.cloudflare.com https://www.openstreetmap.org",
       "object-src 'none'",
       "base-uri 'self'",
@@ -94,9 +94,9 @@ const nextConfig = {
           },
           {
             // geolocation=(self): tombol GPS checkout/web butuh izin lokasi.
-            // camera+microphone tetap mati (upload pakai file input).
+            // geolocation=(self) untuk pin lokasi kurir Makassar; camera=(self) untuk Kamera AR / Try-On 3D.
             key: "Permissions-Policy",
-            value: "camera=(), microphone=(), geolocation=(self)",
+            value: "camera=(self), microphone=(), geolocation=(self)",
           },
           {
             // P1: paksa HTTPS 2 tahun + subdomain. Header ini hanya bermakna
@@ -152,10 +152,11 @@ const nextConfig = {
   // Paksa SEMUA impor "@libsql/client" (termasuk dari dalam drizzle-orm)
   // ke build /web (fetch-only). Tanpa ini, kondisi "node"/CJS me-resolve
   // ke build native → require("@libsql/linux-x64-musl") → 500 di workerd.
-  webpack: (config, { dev }) => {
+  webpack: (config, { dev, isServer }) => {
     config.resolve.alias = {
       ...config.resolve.alias,
       "@libsql/client$": "@libsql/client/web",
+      ...(isServer ? { jspdf: false } : {}),
     };
     if (dev) {
       config.watchOptions = {

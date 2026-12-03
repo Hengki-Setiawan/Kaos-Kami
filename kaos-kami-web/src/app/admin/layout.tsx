@@ -3,6 +3,7 @@ import Link from "next/link";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
+import { resolveFreshRole } from "@/lib/security/authGuard";
 import { AdminNav } from "@/components/admin/AdminNav";
 import { AdminBell } from "@/components/admin/AdminBell";
 import { AdminBreadcrumbs } from "@/components/admin/AdminBreadcrumbs";
@@ -31,27 +32,19 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   let role: string | null = null;
   try {
     const session = await auth.api.getSession({ headers: await headers() });
-    role = (session?.user as any)?.role || null;
+    role = session?.user?.id
+      ? await resolveFreshRole(session.user.id, (session.user as any)?.role)
+      : null;
 
-    // DEV OVERRIDE: Di localhost dev mode, izinkan Super Admin jika sesi valid.
-    // Jika user adalah CUSTOMER atau GUEST (belum login / session null), tolak akses admin.
-    if (isDevOrTest()) {
-      if (role && role !== "CUSTOMER") {
-        role = "SUPER_ADMIN";
-      }
-    }
-
+    // DEV OVERRIDE: Hormati role dev spesifik dari getSession (termasuk COURIER / PRODUCTION_STAFF)
+    // tanpa memaksanya naik menjadi SUPER_ADMIN. Tolak GUEST/CUSTOMER.
     if (!role || !["ADMIN", "SUPER_ADMIN", "PRODUCTION_STAFF", "COURIER"].includes(role)) {
       redirect("/?denied=admin");
     }
   } catch (e: any) {
     if (e?.digest?.startsWith?.("NEXT_REDIRECT") || e?.message === "NEXT_REDIRECT") throw e;
-    if (isDevOrTest()) {
-      role = "SUPER_ADMIN";
-    } else {
-      console.error("AdminLayout auth check failed — akses ditolak:", (e as any)?.message);
-      redirect("/?denied=admin");
-    }
+    console.error("AdminLayout auth check failed — akses ditolak:", (e as any)?.message);
+    redirect("/?denied=admin");
   }
 
   return (

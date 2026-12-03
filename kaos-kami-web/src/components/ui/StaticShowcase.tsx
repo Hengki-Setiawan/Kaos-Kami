@@ -70,7 +70,7 @@ export const StaticShowcase: React.FC = () => {
                 onClick={() => setSelectedColor(c)}
                 style={{ backgroundColor: c.hex }}
                 aria-label={c.name}
-                className={`w-10 h-10 rounded-full border-2 transition-all flex items-center justify-center ${
+                className={`w-10 h-10 rounded-full border-2 transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center justify-center ${
                   selectedColor.id === c.id ? "border-brand-accent scale-110 shadow-lg" : "border-border-subtle"
                 }`}
               >
@@ -89,7 +89,7 @@ export const StaticShowcase: React.FC = () => {
               <button
                 key={size}
                 onClick={() => setSelectedSize(size as ProductSize)}
-                className={`py-3 rounded-full font-mono text-xs font-bold border transition-all ${
+                className={`py-3 rounded-full font-mono text-xs font-bold border transition-[color,background-color,border-color,opacity,transform,box-shadow] ${
                   selectedSize === size
                     ? "bg-text-primary text-canvas border-text-primary shadow-sm"
                     : "bg-surface/80 dark:bg-white/5 border-border-subtle text-text-muted hover:text-text-primary"
@@ -104,7 +104,7 @@ export const StaticShowcase: React.FC = () => {
         {/* Tombol hidup: lanjut ke katalog/studio (audit #18 — sebelumnya mati). */}
         <Link
           href="/catalog"
-          className="block text-center w-full py-4 rounded-xl bg-brand-accent text-canvas font-sans font-bold text-sm uppercase tracking-wider hover:brightness-110 active:scale-[0.98] transition-all shadow-[0_0_20px_rgba(37,99,235,0.3)]"
+          className="block text-center w-full py-4 rounded-xl bg-brand-accent text-canvas font-sans font-bold text-sm uppercase tracking-wider hover:brightness-110 active:scale-[0.98] transition-[color,background-color,border-color,opacity,transform,box-shadow] shadow-sm"
         >
           BELI MULAI IDR {totalPrice.toLocaleString("id-ID")} · BUKA KATALOG
         </Link>

@@ -2,11 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Sparkles, X } from "lucide-react";
+import { CheckCircle2, X } from "lucide-react";
 import { useConfiguratorStore } from "@/store/useConfiguratorStore";
 import { fetchJson } from "@/lib/fetchJson";
 import { PRODUCT_COLORS, type ApparelType, type DecalTargetSide } from "@/lib/constants";
-import { clampDecalXY, maxDecalScaleUnits, REAL_WORLD_PRINT_LIMITS } from "@/lib/scaleCalibration";
+import { APPAREL_PHYSICAL_SPECS, clampDecalXY, maxDecalScaleUnits, REAL_WORLD_PRINT_LIMITS } from "@/lib/scaleCalibration";
 
 // Coming-soon (cap/pants/shorts) ikut dimuat apa adanya agar desain yang
 // disimpan dari dashboard bisa dibuka kembali di mesh yang benar (dulu
@@ -79,15 +79,22 @@ export function StudioDesignLoader() {
       st.setSelectedColor(cleanHex, colorLabel);
     }
 
-    // 3. Muat decal sablon mockup (depan & belakang)
-    const newDecals: any[] = [];
-    const sizeScaleMap: Record<string, number> = {
-      A6: 0.12,
-      A5: 0.18,
-      A4: 0.26,
-      A3: 0.35,
+    // 3. Muat decal sablon mockup (skala dinormalisasi terhadap meshMultiplier agar A4 ~21cm & A3 ~33cm)
+    const resolvedApparel =
+      (apparelParam && (VALID_APPARELS as readonly string[]).includes(apparelParam)
+        ? apparelParam
+        : st.activeApparel) || "tshirt";
+    const spec = APPAREL_PHYSICAL_SPECS[resolvedApparel] || APPAREL_PHYSICAL_SPECS.tshirt;
+    const mult = spec?.meshMultiplier || 202.0;
+    const targetCmMap: Record<string, number> = {
+      A6: 10.5,
+      A5: 14.8,
+      A4: 21.0,
+      A3: 33.0,
     };
-    const scale = sizeScaleMap[printSizeParam?.toUpperCase() || "A4"] || 0.26;
+    const newDecals: any[] = [];
+    const targetWcm = targetCmMap[printSizeParam?.toUpperCase() || "A4"] || 21.0;
+    const scale = Math.min(0.45, Math.max(0.05, Number((targetWcm / mult).toFixed(4))));
 
     const frontY = apparelParam === "hoodie" ? -0.04 : -0.02;
 
@@ -230,8 +237,8 @@ export function StudioDesignLoader() {
 
   if (!notice) return null;
   return (
-    <div className="fixed top-20 right-4 sm:right-6 z-40 max-w-sm px-4 py-3 rounded-2xl bg-surface/95 backdrop-blur-xl border border-brand-accent/40 text-text-primary font-sans text-xs shadow-2xl animate-in fade-in slide-in-from-top-3 flex items-start gap-2.5">
-      <Sparkles size={16} className="text-brand-accent shrink-0 mt-0.5" />
+    <div className="fixed top-20 right-4 sm:right-6 z-40 max-w-sm px-4 py-3 rounded-2xl bg-surface/95 backdrop-blur-xl border border-brand-accent/40 text-text-primary font-sans text-xs shadow-2xl dialog-spring-in flex items-start gap-2.5">
+      <CheckCircle2 size={16} className="text-brand-accent shrink-0 mt-0.5" />
       <span className="flex-1 leading-snug font-medium text-[11px]">{notice}</span>
       <button
         onClick={() => setNotice(null)}

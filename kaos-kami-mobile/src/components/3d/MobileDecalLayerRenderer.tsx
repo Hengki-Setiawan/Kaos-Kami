@@ -19,7 +19,10 @@ import {
   MOBILE_MIN_DECAL_SCALE,
 } from '@/lib/3d/mobileScaleCalibration';
 import { useMobileDeviceTier } from '@/hooks/useMobileDeviceTier';
-import { getStretchFactors } from '@/lib/3d/stretchPhysics';
+import {
+  applyStretchToMaterial,
+  sharedMobileStretchUniforms,
+} from '@/lib/3d/mobileStretchDeform';
 import { getProceduralWeaveTexture } from '@/lib/materials/clothMaterialMobile';
 
 /**
@@ -213,11 +216,6 @@ function DecalItem({
   // Clamp skala pada batas cetak AKTUAL per apparel+per sisi (terkalibrasi
   // ukur, cermin web SingleDecalItem). Bawah selaras Zod web
   // DecalLayerSchema.scale min 0.02.
-  // F0/F2 Test Lab: deformasi sablon mengikuti regangan kain (cermin web
-  // DecalLayerRenderer) + tinta spesial murah.
-  const testLabMode = useMobileStudioStore((s) => s.testLabMode);
-  const stretchIntensity = useMobileStudioStore((s) => s.stretchIntensity);
-  const stretchDirection = useMobileStudioStore((s) => s.stretchDirection);
   const specialInkEffect = useMobileStudioStore((s) => s.specialInkEffect);
   // P1 parity — jepit + fit PER SISI: posisi dijepit batas SSOT sisi, skala
   // dijepit 0.02…maks sisi lalu di-fit proporsional ke box sisi (tampil =
@@ -252,11 +250,6 @@ function DecalItem({
   } else {
     // Portrait: tinggi dasar, lebar proporsional (cermin web DecalLayerRenderer).
     sx = normalizedScale * aspect;
-  }
-  if (testLabMode === 'stretch' && stretchIntensity > 0) {
-    const factors = getStretchFactors(testLabMode, stretchIntensity, stretchDirection);
-    sx *= factors.stretchX;
-    sy *= factors.stretchY;
   }
   const finalScale: [number, number, number] = [sx, sy, placement.projectionDepth];
   const resolvedEffect = resolveMobileInkEffect(specialInkEffect, tier);
@@ -306,7 +299,8 @@ function DecalItem({
           '#include <map_fragment>\n\tdiffuseColor.a = smoothstep(0.0, 0.08, diffuseColor.a);'
         );
       };
-      m.customProgramCacheKey = () => `kk-mobile-decal-premium-${resolvedEffect}`;
+      m.customProgramCacheKey = () => `kk-mobile-decal-premium-${resolvedEffect}-${order}`;
+      applyStretchToMaterial(m, sharedMobileStretchUniforms);
       return m;
     } catch {
       return null;
@@ -314,9 +308,28 @@ function DecalItem({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [premium, displayMap, resolvedEffect, opacity, order]);
 
-  // Material premium milik sendiri → dispose saat ganti (displayMap milik
-  // cache drei / copy lokal yang di-dispose di atas — material.dispose()
-  // tak menyentuh tekstur, aman; weave milik cache bersama, aman).
+  const standardMaterial = useMemo(() => {
+    if (premium && premiumMaterial) return null;
+    if (typeof window === 'undefined') return null;
+    const m = new THREE.MeshStandardMaterial({
+      map: displayMap,
+      transparent: true,
+      opacity,
+      polygonOffset: true,
+      polygonOffsetFactor: -4 - order,
+      roughness: inkProps.roughness,
+      metalness: inkProps.metalness,
+      emissive: new THREE.Color(inkProps.emissive),
+      emissiveIntensity: inkProps.emissiveIntensity,
+      depthTest: true,
+      depthWrite: false,
+    });
+    m.customProgramCacheKey = () => `kk-mobile-decal-std-${resolvedEffect}-${order}`;
+    applyStretchToMaterial(m, sharedMobileStretchUniforms);
+    return m;
+  }, [premium, premiumMaterial, displayMap, opacity, order, inkProps, resolvedEffect]);
+
+  // Material milik sendiri → dispose saat ganti.
   useEffect(() => {
     return () => {
       try {
@@ -325,14 +338,24 @@ function DecalItem({
     };
   }, [premiumMaterial]);
 
+  useEffect(() => {
+    return () => {
+      try {
+        standardMaterial?.dispose();
+      } catch {}
+    };
+  }, [standardMaterial]);
+
+  const activeMat = premium && premiumMaterial ? premiumMaterial : standardMaterial;
+
   return (
     <Decal
       position={placement.position}
       rotation={finalRotation}
       scale={finalScale}
     >
-      {premium && premiumMaterial ? (
-        <primitive object={premiumMaterial} attach="material" />
+      {activeMat ? (
+        <primitive object={activeMat} attach="material" />
       ) : (
         <meshStandardMaterial
           map={displayMap}

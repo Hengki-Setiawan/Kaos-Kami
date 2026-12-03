@@ -146,7 +146,7 @@ export function FlatWorkshopBlueprintViewer({
               key={s.id}
               type="button"
               onClick={() => setActiveSide(s.id)}
-              className={`px-2.5 py-1 rounded-lg text-xs font-mono font-bold transition-all flex items-center gap-1.5 shrink-0 cursor-pointer ${
+              className={`px-2.5 py-1 rounded-lg text-xs font-mono font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center gap-1.5 shrink-0 cursor-pointer ${
                 isSelected
                   ? "bg-brand-accent text-canvas shadow-sm"
                   : "bg-surface/80 text-text-muted hover:text-text-primary hover:bg-surface border border-border-subtle"

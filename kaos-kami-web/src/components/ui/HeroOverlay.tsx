@@ -2,21 +2,29 @@
 
 import React from "react";
 import Link from "next/link";
-import { ChevronDown, Box, Sparkles } from "lucide-react";
+import { ChevronDown, Box, RotateCw } from "lucide-react";
 import { useConfiguratorStore } from "@/store/useConfiguratorStore";
 import { useShallow } from "zustand/shallow";
-import { APPAREL_CATALOG } from "@/lib/constants";
+
+const HERO_SWATCHES = [
+  { name: "Putih", hex: "#F5F5F5" },
+  { name: "Hitam", hex: "#141416" },
+  { name: "Abu-abu", hex: "#9E9E9E" },
+] as const;
 
 export const HeroOverlay: React.FC = () => {
-  const { activePhase, viewMode, activeApparel } = useConfiguratorStore(
-    useShallow((s) => ({
-      activePhase: s.activePhase,
-      viewMode: s.viewMode,
-      activeApparel: s.activeApparel,
-    }))
-  );
+  const { activePhase, viewMode, selectedColor, setSelectedColor, isRotating, toggleRotating } =
+    useConfiguratorStore(
+      useShallow((s) => ({
+        activePhase: s.activePhase,
+        viewMode: s.viewMode,
+        selectedColor: s.selectedColor,
+        setSelectedColor: s.setSelectedColor,
+        isRotating: s.isRotating,
+        toggleRotating: s.toggleRotating,
+      }))
+    );
   const isVisible = activePhase === 1 && viewMode === "story";
-  const apparel = APPAREL_CATALOG[activeApparel];
   // Judul hero dari CMS (R2) — gagal = default editorial.
   // Inisialisasi null di SSR agar markup server & client identik (0 hydration mismatch),
   // lalu baca cache sessionStorage dan revalidasi CMS di useEffect.
@@ -40,7 +48,7 @@ export const HeroOverlay: React.FC = () => {
     } catch {}
 
     const ctrl = new AbortController();
-    const t = setTimeout(() => ctrl.abort(), 8000);
+    const t = setTimeout(() => ctrl.abort(), 20000);
     (async () => {
       try {
         const r = await fetch("/api/admin/cms", { signal: ctrl.signal });
@@ -85,7 +93,7 @@ export const HeroOverlay: React.FC = () => {
 
   return (
     <section
-      className={`min-h-screen h-[100dvh] w-full flex flex-col justify-between p-6 md:p-12 lg:p-16 pt-20 sm:pt-22 md:pt-24 pb-8 relative pointer-events-none select-none transition-all duration-700 ease-out ${
+      className={`min-h-screen h-[100dvh] w-full flex flex-col justify-between p-6 md:p-12 lg:p-16 pt-20 sm:pt-24 pb-8 relative pointer-events-none select-none transition-[opacity,transform] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${
         isVisible
           ? "opacity-100 translate-y-0"
           : "opacity-0 -translate-y-12 pointer-events-none"
@@ -94,29 +102,29 @@ export const HeroOverlay: React.FC = () => {
       {/* Spacer pengaman agar teks hero tidak pernah terpotong atau tertabrak navbar */}
       <div className="h-1 sm:h-2 shrink-0" aria-hidden="true" />
 
-      {/* Main Editorial Title: Strict Left Column, balanced modern typography */}
-      <div className="my-auto max-w-xl lg:max-w-2xl space-y-3 sm:space-y-4 z-20 pt-1 sm:pt-2">
+      {/* Main Editorial Title: Di HP posisikan di paruh bawah agar kaos 3D tampil penuh di atas */}
+      <div className="mt-auto mb-4 md:my-auto max-w-xl lg:max-w-2xl space-y-3 sm:space-y-4 z-20 pt-1 sm:pt-2 rounded-2xl bg-canvas/70 md:bg-transparent backdrop-blur-md md:backdrop-blur-none p-4 md:p-0 border border-border-subtle/50 md:border-none">
         {/* CWV: min-h cadangkan slot judul agar swap teks CMS tak menggeser layout */}
-        <h1 suppressHydrationWarning className="text-3xl sm:text-4xl md:text-[42px] lg:text-[44px] font-sans font-extrabold uppercase tracking-tight leading-[1.08] text-text-primary min-h-[4rem] sm:min-h-[5rem]">
+        <h1 suppressHydrationWarning className="text-[clamp(2rem,3.6vw+0.75rem,3.35rem)] font-display font-bold uppercase tracking-[-0.03em] leading-[1.06] text-text-primary min-h-[4rem] sm:min-h-[5rem]">
           {titleLines.map((line, i) => (
             <React.Fragment key={i}>
               {i > 0 && <br />}
-              <span className={i > 0 ? "text-text-primary/90" : undefined}>{line}</span>
+              <span className={i > 0 ? "text-brand-accent" : undefined}>{line}</span>
             </React.Fragment>
           ))}
         </h1>
-        <p className="font-sans text-xs sm:text-sm text-text-muted leading-relaxed max-w-md pt-0.5">
+        <p className="font-sans text-sm sm:text-[15px] text-text-muted leading-relaxed max-w-md">
           {subtitle}
         </p>
 
-        {/* Action Buttons: Clean, Confident, Zero Gimmick */}
-        <div className="pt-2 pointer-events-auto flex flex-wrap gap-3">
+        {/* Action Buttons */}
+        <div className="pt-1 pointer-events-auto flex flex-wrap items-center gap-3">
           <Link
             href="/studio"
-            className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-brand-accent text-white font-sans font-bold text-sm hover:brightness-110 transition-all shadow-[0_4px_20px_rgba(37,99,235,0.35)] active:scale-95"
+            className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-brand-accent text-white font-sans font-semibold text-sm hover:brightness-110 transition-[filter,transform] duration-150 shadow-sm active:scale-[0.97]"
           >
             <Box size={16} />
-            <span>DESAIN MOCKUP 3D</span>
+            <span>Desain Mockup 3D</span>
           </Link>
           <a
             href="#etalase"
@@ -127,10 +135,44 @@ export const HeroOverlay: React.FC = () => {
                 el.scrollIntoView({ behavior: "smooth" });
               }
             }}
-            className="inline-flex items-center px-6 py-3 rounded-full bg-surface/80 backdrop-blur-xl border border-border-subtle hover:border-brand-accent text-text-primary hover:text-brand-accent font-sans font-semibold text-sm transition-all active:scale-95 shadow-sm"
+            className="inline-flex items-center px-6 py-3 rounded-full bg-surface/85 backdrop-blur-xl border border-border-subtle hover:border-text-primary/30 text-text-primary font-sans font-medium text-sm transition-[border-color,color,transform] duration-150 active:scale-[0.97]"
           >
-            <span>BELANJA KATALOG</span>
+            <span>Belanja Katalog</span>
           </a>
+        </div>
+
+        {/* Interactive 3D Quick-Preview Bar: warna kain + putar 360 langsung di landing */}
+        <div className="pt-3 pointer-events-auto inline-flex items-center gap-3 px-3.5 py-2 rounded-full bg-surface/75 backdrop-blur-xl border border-border-subtle">
+          <div className="flex items-center gap-1.5" role="group" aria-label="Pilih warna pratinjau 3D">
+            {HERO_SWATCHES.map((sw) => {
+              const active = selectedColor.toLowerCase() === sw.hex.toLowerCase();
+              return (
+                <button
+                  key={sw.hex}
+                  type="button"
+                  onClick={() => setSelectedColor(sw.hex)}
+                  title={`Warna ${sw.name}`}
+                  aria-label={`Ubah warna kaos ke ${sw.name}`}
+                  className={`w-5 h-5 rounded-full border transition-transform cursor-pointer ${
+                    active ? "scale-110 ring-2 ring-brand-accent ring-offset-2 ring-offset-surface border-transparent" : "border-border-strong hover:scale-105"
+                  }`}
+                  style={{ backgroundColor: sw.hex }}
+                />
+              );
+            })}
+          </div>
+          <span className="h-3.5 w-px bg-border-subtle" aria-hidden="true" />
+          <button
+            type="button"
+            onClick={toggleRotating}
+            className={`inline-flex items-center gap-1.5 text-xs font-medium transition-colors cursor-pointer ${
+              isRotating ? "text-brand-accent" : "text-text-muted hover:text-text-primary"
+            }`}
+            title="Putar model 3D 360 derajat"
+          >
+            <RotateCw size={13} className={isRotating ? "animate-spin" : ""} style={{ animationDuration: "5s" }} />
+            <span>{isRotating ? "Berputar 360°" : "Putar 360°"}</span>
+          </button>
         </div>
       </div>
 
@@ -141,7 +183,7 @@ export const HeroOverlay: React.FC = () => {
           onClick={() => {
             window.scrollBy({ top: window.innerHeight * 0.85, behavior: "smooth" });
           }}
-          className="group flex items-center gap-2 text-text-primary/75 hover:text-brand-accent transition-colors duration-300 cursor-pointer select-none py-1.5 px-2"
+          className="group flex items-center gap-2 text-text-primary/75 hover:text-brand-accent transition-colors duration-200 cursor-pointer select-none py-1.5 px-2"
           aria-label="Gulir ke bawah"
           title="Klik untuk gulir ke bawah"
         >
@@ -150,7 +192,7 @@ export const HeroOverlay: React.FC = () => {
           </span>
           <ChevronDown
             size={16}
-            className="text-brand-accent animate-bounce transition-transform duration-300 group-hover:translate-y-0.5"
+            className="text-brand-accent transition-transform duration-300 group-hover:translate-y-1"
           />
         </button>
       </div>

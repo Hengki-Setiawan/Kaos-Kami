@@ -54,6 +54,8 @@ export const SERVER_ACCEPTED_SIDES: ReadonlySet<string> = new Set([
   'back',
   'left_sleeve',
   'right_sleeve',
+  'side_left',
+  'side_right',
   'hood',
 ]);
 
@@ -69,7 +71,7 @@ export const MOBILE_MULTIPLIERS: Record<string, number> = {
   sweater: 163.7,
   hoodie: 105.6,
   shirt: 69.5,
-  cap: 50.0,
+  cap: 100.0,
   pants: 103.7,
   shorts: 131.9,
 };
@@ -104,8 +106,8 @@ export const MOBILE_SIDE_BOX_CM: Record<string, SideBoxes> = {
     hood: NO_BOX,
   },
   crewneck: {
-    front: BOX(30, 38),
-    back: BOX(30, 42),
+    front: BOX(35, 38),
+    back: BOX(35, 42),
     left_sleeve: BOX(9, 40),
     right_sleeve: BOX(9, 40),
     side_left: BOX(14, 30),
@@ -113,8 +115,8 @@ export const MOBILE_SIDE_BOX_CM: Record<string, SideBoxes> = {
     hood: NO_BOX,
   },
   sweater: {
-    front: BOX(30, 38),
-    back: BOX(30, 42),
+    front: BOX(35, 38),
+    back: BOX(35, 42),
     left_sleeve: BOX(9, 40),
     right_sleeve: BOX(9, 40),
     side_left: BOX(14, 30),
@@ -123,7 +125,7 @@ export const MOBILE_SIDE_BOX_CM: Record<string, SideBoxes> = {
   },
   hoodie: {
     front: BOX(28, 26),
-    back: BOX(30, 42),
+    back: BOX(35, 42),
     left_sleeve: BOX(9, 40),
     right_sleeve: BOX(9, 40),
     side_left: BOX(14, 28),
@@ -132,7 +134,7 @@ export const MOBILE_SIDE_BOX_CM: Record<string, SideBoxes> = {
   },
   shirt: {
     front: BOX(28, 26),
-    back: BOX(30, 42),
+    back: BOX(35, 42),
     left_sleeve: BOX(8.5, 38),
     right_sleeve: BOX(8.5, 38),
     side_left: BOX(14, 32),
@@ -184,7 +186,7 @@ export const MOBILE_SURFACE_Z: Record<string, number> = {
   tshirt: 0.151,
   longsleeve: 0.151,
   hoodie: 0.177,
-  shirt: 0.07,
+  shirt: 0.145,
   crewneck: 0.151,
   sweater: 0.151,
   cap: 0.091,
@@ -334,10 +336,10 @@ const MOBILE_SLEEVE_SPECS: Record<
     bow: 0.035,
   },
   shirt: {
-    shoulder: { x: -0.12, y: 0.035, z: -0.02, nx: -0.63, ny: 0.78 },
-    cuff: { x: -0.3, y: -0.255, z: 0.03, nx: -0.87, ny: -0.4 },
+    shoulder: { x: -0.195, y: 0.08, z: -0.04, nx: -0.68, ny: 0.73 },
+    cuff: { x: -0.395, y: -0.3, z: 0.039, nx: -0.92, ny: -0.35 },
     depth: 0.085,
-    bow: 0.04,
+    bow: 0.035,
   },
 };
 
@@ -383,7 +385,7 @@ const MOBILE_SIDE_ANCHOR_X: Record<string, number> = {
   crewneck: 0.2,
   sweater: 0.2,
   hoodie: 0.2,
-  shirt: 0.105,
+  shirt: 0.2,
   cap: 0.115,
   pants: 0.185,
   shorts: 0.185,

@@ -6,10 +6,14 @@ import { Verification } from "@/lib/drizzle-schema";
 import { hashOtp, randomOtp6 } from "@/lib/otp";
 import { sendWhatsAppNotification } from "@/lib/notifications/whatsapp";
 import { canonicalPhone } from "@/lib/phone";
+import { verifyTurnstileToken } from "@/lib/turnstile";
+import { isDevOrTest } from "@/lib/envMode";
 import { checkRateLimitAsync, getClientIp, rateLimitHeaders } from "@/lib/security/rateLimiter";
 
 const OtpRequestSchema = z.object({
   phoneNumber: z.string().regex(/^\+?[0-9]{9,16}$/, "Nomor WA tidak valid"),
+  turnstileToken: z.string().optional(),
+  website_hp: z.string().optional(),
 });
 
 // POST { phoneNumber: "0812..." } → generate 6-digit, simpan Verification, kirim WA via Fonnte (hemat: cuma saat checkout)
@@ -28,21 +32,22 @@ export async function POST(req: NextRequest) {
     if (!parsed.success) {
       return NextResponse.json({ error: "Nomor WA tidak valid" }, { status: 400 });
     }
+    if (parsed.data.website_hp && parsed.data.website_hp.trim().length > 0) {
+      return NextResponse.json({ success: true, message: "OTP diproses." });
+    }
     // I3: kunci kanonis 62… agar 0812/62812/+62812 = SATU kunci & owner-match.
     const clean = canonicalPhone(parsed.data.phoneNumber);
     if (!clean) {
       return NextResponse.json({ error: "Nomor WA tidak valid" }, { status: 400 });
     }
 
-    // KEBIJAKAN OTP SEKALI SEUMUR HIDUP (owner 20 Sep 2026): pemilik nomor yg
-    // sudah phoneVerified TIDAK dikirimi WA lagi (nol kuota). Hanya berlaku
-    // bila peminta = pemilik (sesi login + nomor cocok) — tamu/orang lain
-    // tetap lewat OTP normal agar checkout tamu & anti-culik-nomor terjaga.
-    // Varian kanonis 0.../62... dicocokkan karena histori menyimpan keduanya.
+    // Cek sesi sekali: dipakai untuk OTP seumur hidup DAN proteksi kuota Fonnte bagi tamu.
+    let sessionUid: string | undefined;
     try {
       const { auth } = await import("@/lib/auth");
       const session = await auth.api.getSession({ headers: req.headers }).catch(() => null);
       const uid = (session?.user as any)?.id as string | undefined;
+      sessionUid = uid;
       if (uid) {
         const me = await db.query.User.findFirst({
           where: (t, { eq }) => eq(t.id, uid),
@@ -58,6 +63,46 @@ export async function POST(req: NextRequest) {
         }
       }
     } catch {}
+
+    // Proteksi anti-drain kuota Fonnte (P0 Turnstile WAJIB untuk tamu):
+    // - Bila user belum login (!sessionUid), wajib lolos Turnstile (fail-closed di prod).
+    // - Bila user sudah login dan tetap mengirim token Turnstile, verifikasi juga.
+    const turnstileOptional =
+      process.env.TURNSTILE_ENFORCE === "false" ||
+      (isDevOrTest() && !process.env.CLOUDFLARE_TURNSTILE_SECRET_KEY);
+    if (!sessionUid && !turnstileOptional) {
+      if (!parsed.data.turnstileToken) {
+        return NextResponse.json(
+          { error: "Verifikasi anti-bot (Turnstile) wajib diselesaikan sebelum mengirim OTP." },
+          { status: 400 }
+        );
+      }
+      const ts = await verifyTurnstileToken(parsed.data.turnstileToken, ip);
+      if (!ts.success) {
+        return NextResponse.json({ error: "Verifikasi anti-bot gagal. Muat ulang halaman dan coba lagi." }, { status: 403 });
+      }
+    } else if (parsed.data.turnstileToken && process.env.CLOUDFLARE_TURNSTILE_SECRET_KEY && process.env.TURNSTILE_ENFORCE !== "false") {
+      const ts = await verifyTurnstileToken(parsed.data.turnstileToken, ip);
+      if (!ts.success) {
+        return NextResponse.json({ error: "Verifikasi anti-bot gagal. Muat ulang halaman dan coba lagi." }, { status: 403 });
+      }
+    }
+    if (!sessionUid) {
+      const dayIp = await checkRateLimitAsync(`otp:day:ip:${ip}`, 10, 86400);
+      if (dayIp.isLimited) {
+        return NextResponse.json(
+          { error: "Batas permintaan OTP harian dari jaringan ini tercapai. Silakan login atau coba besok." },
+          { status: 429, headers: rateLimitHeaders(dayIp, 10) }
+        );
+      }
+      const dayPhone = await checkRateLimitAsync(`otp:day:phone:${clean}`, 8, 86400);
+      if (dayPhone.isLimited) {
+        return NextResponse.json(
+          { error: "Nomor ini sudah mencapai batas permintaan OTP harian. Hubungi admin via WA." },
+          { status: 429, headers: rateLimitHeaders(dayPhone, 8) }
+        );
+      }
+    }
 
     const phoneLimit = await checkRateLimitAsync(`otp:phone:${clean}`, 3, 300);
     if (phoneLimit.isLimited) {

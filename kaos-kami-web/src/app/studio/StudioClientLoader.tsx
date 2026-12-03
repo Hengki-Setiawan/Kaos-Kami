@@ -14,9 +14,9 @@ function StudioInitialLoader() {
   }, []);
 
   return (
-    <main className="h-screen w-screen flex flex-col items-center justify-center bg-canvas text-text-primary select-none overflow-hidden relative">
+    <main className="h-[100dvh] w-screen flex flex-col items-center justify-center bg-canvas text-text-primary select-none overflow-hidden relative">
       <div className="absolute w-72 h-72 rounded-full bg-brand-accent/20 blur-3xl pointer-events-none animate-halo" />
-      <div className="relative flex flex-col items-center space-y-4 animate-in fade-in duration-300">
+      <div className="relative flex flex-col items-center space-y-4 animate-fadeIn">
         <div className="h-12 w-auto mb-1 flex items-center justify-center">
           <img
             src="/brand/logo-white-clean.png"
@@ -31,7 +31,7 @@ function StudioInitialLoader() {
         </div>
         <div className="relative w-64 h-[4px] bg-border-subtle/80 overflow-hidden rounded-full shadow-inner">
           <div
-            className="h-full bg-brand-accent transition-[width] duration-200 ease-out shadow-[0_0_12px_rgba(37,99,235,0.8)]"
+            className="h-full bg-brand-accent transition-[width] duration-200 ease-out shadow-sm"
             style={{ width: `${progress}%` }}
           />
           <div className="absolute inset-y-0 w-24 bg-gradient-to-r from-transparent via-white/60 to-transparent animate-shimmer" />

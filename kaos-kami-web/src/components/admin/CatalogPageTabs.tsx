@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { MatrixStockGrid, type CategoryItem, type VariantItem } from "./MatrixStockGrid";
 import { DistroCatalogManager, type DistroProductItem } from "./DistroCatalogManager";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 
 interface CatalogPageTabsProps {
   categories: CategoryItem[];
@@ -362,10 +363,22 @@ export function CatalogPageTabs({
     }
   };
 
-  // 5. Delete Item Handler (Warna, Material, Sablon)
-  const handleDeleteMasterItem = async (type: "color" | "material" | "sablon", id: string, name: string) => {
-    if (!window.confirm(`Yakin ingin menghapus item "${name}" dari Data Master?`)) return;
+  const [pendingMasterDelete, setPendingMasterDelete] = useState<{
+    type: "color" | "material" | "sablon";
+    id: string;
+    name: string;
+  } | null>(null);
+  const [deletingMaster, setDeletingMaster] = useState(false);
 
+  // 5. Delete Item Handler (Warna, Material, Sablon)
+  const handleDeleteMasterItem = (type: "color" | "material" | "sablon", id: string, name: string) => {
+    setPendingMasterDelete({ type, id, name });
+  };
+
+  const confirmDeleteMasterItem = async () => {
+    if (!pendingMasterDelete) return;
+    const { type, id, name } = pendingMasterDelete;
+    setDeletingMaster(true);
     try {
       const res = await fetch(`/api/admin/master-data?type=${type}&id=${id}`, {
         method: "DELETE",
@@ -380,6 +393,9 @@ export function CatalogPageTabs({
       showToast(`Item "${name}" berhasil dihapus`, "success");
     } catch (err: any) {
       showToast(err.message, "error");
+    } finally {
+      setDeletingMaster(false);
+      setPendingMasterDelete(null);
     }
   };
 
@@ -390,7 +406,7 @@ export function CatalogPageTabs({
         <div className="flex items-center gap-2 overflow-x-auto scrollbar-none">
           <button
             onClick={() => setActiveTab("matrix")}
-            className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl font-bold uppercase tracking-wider text-xs transition-all whitespace-nowrap ${
+            className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl font-bold uppercase tracking-wider text-xs transition-[color,background-color,border-color,opacity,transform,box-shadow] whitespace-nowrap ${
               activeTab === "matrix"
                 ? "bg-brand-accent text-canvas shadow-[0_4px_16px_rgba(37,99,235,0.35)]"
                 : "bg-surface hover:bg-surface-elevated text-text-muted hover:text-text-primary border border-border-subtle"
@@ -410,7 +426,7 @@ export function CatalogPageTabs({
           {!hideDistroTab && (
             <button
               onClick={() => setActiveTab("distro")}
-              className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl font-bold uppercase tracking-wider text-xs transition-all whitespace-nowrap ${
+              className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl font-bold uppercase tracking-wider text-xs transition-[color,background-color,border-color,opacity,transform,box-shadow] whitespace-nowrap ${
                 activeTab === "distro"
                   ? "bg-brand-accent text-canvas shadow-[0_4px_16px_rgba(37,99,235,0.35)]"
                   : "bg-surface hover:bg-surface-elevated text-text-muted hover:text-text-primary border border-border-subtle"
@@ -430,7 +446,7 @@ export function CatalogPageTabs({
 
           <button
             onClick={() => setActiveTab("master")}
-            className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl font-bold uppercase tracking-wider text-xs transition-all whitespace-nowrap ${
+            className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl font-bold uppercase tracking-wider text-xs transition-[color,background-color,border-color,opacity,transform,box-shadow] whitespace-nowrap ${
               activeTab === "master"
                 ? "bg-brand-accent text-canvas shadow-[0_4px_16px_rgba(37,99,235,0.35)]"
                 : "bg-surface hover:bg-surface-elevated text-text-muted hover:text-text-primary border border-border-subtle"
@@ -444,7 +460,7 @@ export function CatalogPageTabs({
         {/* Global Toast Indicator */}
         {statusMessage && (
           <div
-            className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all animate-fade-in flex items-center gap-2 shrink-0 ${
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-[color,background-color,border-color,opacity,transform,box-shadow] animate-fadeIn flex items-center gap-2 shrink-0 ${
               statusMessage.type === "success"
                 ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-400"
                 : "bg-rose-500/15 border-rose-500/30 text-rose-400"
@@ -458,21 +474,21 @@ export function CatalogPageTabs({
 
       {/* TAB 1: MATRIX STOCK GRID */}
       {activeTab === "matrix" && (
-        <section className="space-y-4 animate-fade-in">
+        <section className="space-y-4 animate-fadeIn">
           <MatrixStockGrid categories={categories} initialVariants={variants} />
         </section>
       )}
 
       {/* TAB 2: DISTRO CATALOG PRODUCTS */}
       {!hideDistroTab && activeTab === "distro" && (
-        <section className="space-y-4 animate-fade-in">
+        <section className="space-y-4 animate-fadeIn">
           <DistroCatalogManager initialProducts={distroProducts} />
         </section>
       )}
 
       {/* TAB 3: DATA MASTER WORKSHOP (REFERENSI STUDIO 3D - EDITABLE & EXTENDABLE) */}
       {activeTab === "master" && (
-        <section className="bg-surface-elevated/40 border border-border-subtle rounded-3xl p-5 sm:p-7 space-y-6 shadow-xl animate-fade-in">
+        <section className="bg-surface-elevated/40 border border-border-subtle rounded-3xl p-5 sm:p-7 space-y-6 shadow-xl animate-fadeIn">
           <div className="border-b border-border-subtle/80 pb-4">
             <div className="flex items-center gap-2 mb-1">
               <span className="p-1.5 rounded-lg bg-brand-accent/10 text-brand-accent">
@@ -578,7 +594,7 @@ export function CatalogPageTabs({
                 </span>
                 <button
                   onClick={() => setIsAddColorOpen(true)}
-                  className="px-2 py-0.5 rounded-lg bg-brand-accent/15 border border-brand-accent/40 text-brand-accent hover:bg-brand-accent hover:text-canvas font-bold text-[10px] uppercase transition-all flex items-center gap-1"
+                  className="px-2 py-0.5 rounded-lg bg-brand-accent/15 border border-brand-accent/40 text-brand-accent hover:bg-brand-accent hover:text-canvas font-bold text-[10px] uppercase transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center gap-1"
                 >
                   <Plus className="w-3 h-3" />
                   <span>Tambah</span>
@@ -600,7 +616,7 @@ export function CatalogPageTabs({
                     </button>
                     <button
                       onClick={() => handleDeleteMasterItem("color", c.id, c.name)}
-                      className="opacity-0 group-hover:opacity-100 p-0.5 hover:text-rose-400 text-text-muted transition-all"
+                      className="opacity-0 group-hover:opacity-100 p-0.5 hover:text-rose-400 text-text-muted transition-[color,background-color,border-color,opacity,transform,box-shadow]"
                       title="Hapus Warna"
                     >
                       <Trash2 className="w-3 h-3" />
@@ -619,7 +635,7 @@ export function CatalogPageTabs({
                 </span>
                 <button
                   onClick={() => setIsAddMaterialOpen(true)}
-                  className="px-2 py-0.5 rounded-lg bg-brand-accent/15 border border-brand-accent/40 text-brand-accent hover:bg-brand-accent hover:text-canvas font-bold text-[10px] uppercase transition-all flex items-center gap-1"
+                  className="px-2 py-0.5 rounded-lg bg-brand-accent/15 border border-brand-accent/40 text-brand-accent hover:bg-brand-accent hover:text-canvas font-bold text-[10px] uppercase transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center gap-1"
                 >
                   <Plus className="w-3 h-3" />
                   <span>Tambah</span>
@@ -663,7 +679,7 @@ export function CatalogPageTabs({
                 </span>
                 <button
                   onClick={() => setIsAddSablonOpen(true)}
-                  className="px-2 py-0.5 rounded-lg bg-brand-accent/15 border border-brand-accent/40 text-brand-accent hover:bg-brand-accent hover:text-canvas font-bold text-[10px] uppercase transition-all flex items-center gap-1"
+                  className="px-2 py-0.5 rounded-lg bg-brand-accent/15 border border-brand-accent/40 text-brand-accent hover:bg-brand-accent hover:text-canvas font-bold text-[10px] uppercase transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center gap-1"
                 >
                   <Plus className="w-3 h-3" />
                   <span>Tambah</span>
@@ -677,7 +693,7 @@ export function CatalogPageTabs({
                       <div className="flex items-center gap-1">
                         <button
                           onClick={() => setEditingSablon({ ...s })}
-                          className="px-2 py-0.5 rounded-lg bg-brand-accent/15 border border-brand-accent/40 text-brand-accent hover:bg-brand-accent hover:text-canvas font-bold text-[10px] uppercase transition-all flex items-center gap-1"
+                          className="px-2 py-0.5 rounded-lg bg-brand-accent/15 border border-brand-accent/40 text-brand-accent hover:bg-brand-accent hover:text-canvas font-bold text-[10px] uppercase transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center gap-1"
                         >
                           <Edit2 className="w-3 h-3" />
                           <span>Edit</span>
@@ -707,7 +723,7 @@ export function CatalogPageTabs({
 
       {/* MODAL 1: EDIT KATEGORI PAKAIAN & STATUS */}
       {editingCategory && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-canvas/80 backdrop-blur-sm animate-fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-canvas/80 backdrop-blur-sm animate-fadeIn">
           <div className="w-full max-w-sm bg-surface border border-border-subtle rounded-3xl p-6 shadow-2xl space-y-4">
             <div className="flex items-center justify-between pb-2 border-b border-border-subtle">
               <h3 className="font-bold text-sm text-text-primary">Edit Kategori & Status</h3>
@@ -781,7 +797,7 @@ export function CatalogPageTabs({
 
       {/* MODAL 2: EDIT TARIF SABLON */}
       {editingSablon && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-canvas/80 backdrop-blur-sm animate-fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-canvas/80 backdrop-blur-sm animate-fadeIn">
           <div className="w-full max-w-sm bg-surface border border-border-subtle rounded-3xl p-6 shadow-2xl space-y-4">
             <div className="flex items-center justify-between pb-2 border-b border-border-subtle">
               <h3 className="font-bold text-sm text-text-primary">Edit Tarif: {editingSablon.name}</h3>
@@ -857,7 +873,7 @@ export function CatalogPageTabs({
 
       {/* MODAL 2B: TAMBAH METODE SABLON BARU */}
       {isAddSablonOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-canvas/80 backdrop-blur-sm animate-fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-canvas/80 backdrop-blur-sm animate-fadeIn">
           <div className="w-full max-w-sm bg-surface border border-border-subtle rounded-3xl p-6 shadow-2xl space-y-4">
             <div className="flex items-center justify-between pb-2 border-b border-border-subtle">
               <h3 className="font-bold text-sm text-text-primary">Tambah Metode Sablon Baru</h3>
@@ -944,7 +960,7 @@ export function CatalogPageTabs({
 
       {/* MODAL 3: EDIT MATERIAL FINISHING */}
       {editingMaterial && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-canvas/80 backdrop-blur-sm animate-fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-canvas/80 backdrop-blur-sm animate-fadeIn">
           <div className="w-full max-w-sm bg-surface border border-border-subtle rounded-3xl p-6 shadow-2xl space-y-4">
             <div className="flex items-center justify-between pb-2 border-b border-border-subtle">
               <h3 className="font-bold text-sm text-text-primary">Edit Material Finishing</h3>
@@ -990,7 +1006,7 @@ export function CatalogPageTabs({
 
       {/* MODAL 3B: TAMBAH MATERIAL FINISHING BARU */}
       {isAddMaterialOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-canvas/80 backdrop-blur-sm animate-fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-canvas/80 backdrop-blur-sm animate-fadeIn">
           <div className="w-full max-w-sm bg-surface border border-border-subtle rounded-3xl p-6 shadow-2xl space-y-4">
             <div className="flex items-center justify-between pb-2 border-b border-border-subtle">
               <h3 className="font-bold text-sm text-text-primary">Tambah Material Baru</h3>
@@ -1037,7 +1053,7 @@ export function CatalogPageTabs({
 
       {/* MODAL 4: EDIT WARNA KAIN */}
       {editingColor && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-canvas/80 backdrop-blur-sm animate-fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-canvas/80 backdrop-blur-sm animate-fadeIn">
           <div className="w-full max-w-sm bg-surface border border-border-subtle rounded-3xl p-6 shadow-2xl space-y-4">
             <div className="flex items-center justify-between pb-2 border-b border-border-subtle">
               <h3 className="font-bold text-sm text-text-primary">Edit Warna Kain</h3>
@@ -1100,7 +1116,7 @@ export function CatalogPageTabs({
 
       {/* MODAL 4B: TAMBAH WARNA KAIN BARU */}
       {isAddColorOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-canvas/80 backdrop-blur-sm animate-fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-canvas/80 backdrop-blur-sm animate-fadeIn">
           <div className="w-full max-w-sm bg-surface border border-border-subtle rounded-3xl p-6 shadow-2xl space-y-4">
             <div className="flex items-center justify-between pb-2 border-b border-border-subtle">
               <h3 className="font-bold text-sm text-text-primary">Tambah Warna Kain Baru</h3>
@@ -1161,6 +1177,22 @@ export function CatalogPageTabs({
           </div>
         </div>
       )}
+      <ConfirmDialog
+        open={Boolean(pendingMasterDelete)}
+        title="Hapus item Data Master?"
+        message={
+          pendingMasterDelete
+            ? `Yakin ingin menghapus item "${pendingMasterDelete.name}" dari Data Master? Tindakan ini tidak dapat dibatalkan.`
+            : ""
+        }
+        confirmLabel="Ya, Hapus Item"
+        danger
+        busy={deletingMaster}
+        onCancel={() => {
+          if (!deletingMaster) setPendingMasterDelete(null);
+        }}
+        onConfirm={() => void confirmDeleteMasterItem()}
+      />
     </div>
   );
 }

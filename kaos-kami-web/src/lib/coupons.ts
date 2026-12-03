@@ -3,7 +3,7 @@
 // (reservasi); kuota DIKEMBALIKAN via restoreCoupon saat order dibatalkan /
 // refund (sweep, cancel pelanggan, cancel/refund admin). Order tanpa marker
 // kupon (order lama sebelum persistensi notes) TIDAK di-restore asal.
-import { and, eq, isNull, lt, or, sql } from "drizzle-orm";
+import { and, eq, gt, isNull, lt, or, sql } from "drizzle-orm";
 import { db } from "./db";
 import { Coupon } from "./drizzle-schema";
 
@@ -33,17 +33,19 @@ export async function validateCoupon(rawCode: string, subtotalIdr: number): Prom
   return { couponId: coupon.id, code: coupon.code, discountIdr };
 }
 
-/** Tambah usedCount atomik (gagal false jika kuota habis tepat bersamaan). */
+/** Tambah usedCount atomik (gagal false jika nonaktif/kadaluarsa/kuota habis). */
 export async function consumeCoupon(code: string): Promise<boolean> {
-  // Normalisasi SAMA seperti validate (audit: lowercase lolos kuota selamanya).
   const norm = code.trim().toUpperCase();
   if (!norm) return false;
+  const now = new Date();
   const res = await db
     .update(Coupon)
     .set({ usedCount: sql`${Coupon.usedCount} + 1` })
     .where(
       and(
         eq(Coupon.code, norm),
+        eq(Coupon.isActive, true),
+        or(isNull(Coupon.expiresAt), gt(Coupon.expiresAt, now)),
         or(isNull(Coupon.maxUses), lt(Coupon.usedCount, Coupon.maxUses))
       )
     );
@@ -75,7 +77,7 @@ export function getOrderCouponCode(order: {
 }): string | null {
   const raw = (order.notes || "").trim();
   if (!raw) return null;
-  const marked = raw.match(/^COUPON:([A-Za-z0-9_-]{1,32})$/);
+  const marked = raw.match(/^COUPON:([A-Za-z0-9_-]{1,32})(?:\s*\||$)/i);
   if (marked?.[1]) return marked[1].toUpperCase();
   // Legacy: notes berisi kode mentah — hanya bila order memang diskon.
   if (/^[A-Za-z0-9_-]{1,32}$/.test(raw) && (order.discountIdr ?? 0) > 0) {

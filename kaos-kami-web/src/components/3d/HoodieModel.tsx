@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, Suspense } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useGLTF } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
@@ -18,6 +18,7 @@ import { useResourceTracker, useTrackedResource } from "@/lib/threeResourceTrack
 import { surfaceZForApparel } from "@/lib/scaleCalibration";
 import { SilentModelFallback } from "@/components/ui/ModelErrorBoundary";
 import { applyStretchToMaterial, sharedStretchUniforms } from "@/lib/3d/stretchDeform";
+import { syncMorphTargets, updateGarmentMorphTargets } from "@/lib/3d/clothMorphDriver";
 
 // FASE 13 & P0-4: hoodie default & fallback = hoodie-blue (lisensi CC-BY 4.0 Irevex11).
 // Model legacy hoodie.glb dipensiunkan ke backups/ demi keamanan lisensi.
@@ -77,6 +78,10 @@ const GltfHoodieNew: React.FC<{ path: string }> = ({ path }) => {
     animationPreset === "wind" ? 0.8 * animationSpeed : animationPreset === "walking" ? 0.4 * animationSpeed : 0;
   const roughness = 0.88;
 
+  const mergedBase = useMemo(() => {
+    return extractApparelGeometry(scene, { scaleMultiplier: HOODIE_BLUE_SCALE_UP });
+  }, [scene, path]);
+
   const material = useMemo(() => {
     return createClothPhysicalMaterial({
       archetype: "hoodie",
@@ -86,12 +91,9 @@ const GltfHoodieNew: React.FC<{ path: string }> = ({ path }) => {
       materialFinish,
       windStrength,
       lowTier: tier === "low",
+      bakedAoMap: (mergedBase?.userData?.bakedAoMap as THREE.Texture | undefined) ?? null,
     });
-  }, [selectedColor, isWireframe, activeColorMode, materialFinish, windStrength, tier]);
-
-  const mergedBase = useMemo(() => {
-    return extractApparelGeometry(scene, { scaleMultiplier: HOODIE_BLUE_SCALE_UP });
-  }, [scene, path]);
+  }, [selectedColor, isWireframe, activeColorMode, materialFinish, windStrength, tier, mergedBase]);
 
   useEffect(() => {
     if (mergedBase) invalidate();
@@ -152,14 +154,29 @@ const GltfHoodieNew: React.FC<{ path: string }> = ({ path }) => {
     if ((material as any).userData?.shader?.uniforms?.uTime) {
       (material as any).userData.shader.uniforms.uTime.value += delta * animationSpeed;
     }
+    updateGarmentMorphTargets(
+      meshRef.current,
+      animationPreset,
+      animationSpeed,
+      state.clock.getElapsedTime(),
+      windStrength
+    );
     if (meshRef.current) {
+      const basePosY = viewMode === "story" ? -0.05 : modelPosY - 0.05;
       if (animationPreset === "walking") {
         const t = state.clock.getElapsedTime() * animationSpeed;
-        meshRef.current.position.y = Math.sin(t * 2.2) * 0.02;
+        meshRef.current.position.y = basePosY + Math.sin(t * 2.2) * 0.02;
         meshRef.current.rotation.z = Math.sin(t * 1.6) * 0.03;
+      } else {
+        meshRef.current.position.y = basePosY;
+        meshRef.current.rotation.z = 0;
       }
     }
   });
+
+  useLayoutEffect(() => {
+    syncMorphTargets(meshRef.current);
+  }, [mergedGeometry]);
 
   // Uji Tarik REAL + bleed X-ray: hooks WAJIB sebelum early-return (rules-of-hooks).
   useEffect(() => {
@@ -203,10 +220,8 @@ const GltfHoodieNew: React.FC<{ path: string }> = ({ path }) => {
 
 export const HoodieModel: React.FC = () => {
   return (
-    <Suspense fallback={null}>
-      <SilentModelFallback fallback={<GltfHoodieNew path={MODEL_PATH_NEW_DRC} />}>
-        <GltfHoodieNew path={MODEL_PATH_NEW} />
-      </SilentModelFallback>
-    </Suspense>
+    <SilentModelFallback fallback={<GltfHoodieNew path={MODEL_PATH_NEW_DRC} />}>
+      <GltfHoodieNew path={MODEL_PATH_NEW} />
+    </SilentModelFallback>
   );
 };

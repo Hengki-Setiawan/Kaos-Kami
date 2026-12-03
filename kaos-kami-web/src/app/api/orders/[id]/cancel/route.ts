@@ -4,12 +4,13 @@ import { nanoid } from "nanoid";
 import { db } from "@/lib/db";
 import { Order, OrderStatusEvent } from "@/lib/drizzle-schema";
 import { assertResourceOwnerOrAdmin } from "@/lib/security/authGuard";
+import { verifyOrderCancelToken } from "@/lib/orderCancelToken";
 import { checkRateLimitAsync, getClientIp, rateLimitHeaders } from "@/lib/security/rateLimiter";
 
 /**
  * POST /api/orders/:id/cancel — Pelanggan batalkan order MILIKNYA yang masih
- * PENDING (belum bayar). Tanpa sesi login yang cocok → 401/403.
- * Order lunas TIDAK bisa batal sendiri (hubungi workshop — uang sudah jalan).
+ * PENDING_PAYMENT (belum bayar), baik via sesi login maupun cancelToken resmi
+ * milik pemesan tamu dari browser tempat order dibuat.
  */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
@@ -18,16 +19,23 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     if (rl.isLimited) {
       return NextResponse.json({ error: "Terlalu sering." }, { status: 429, headers: rateLimitHeaders(rl, 5) });
     }
+    const body = await req.json().catch(() => null);
+    const cancelToken = body?.cancelToken;
+
     const order = await db.query.Order.findFirst({
       where: (t, { eq }) => eq(t.id, orderId),
       columns: { id: true, userId: true, status: true, orderNumber: true, notes: true, discountIdr: true },
     });
     if (!order) return NextResponse.json({ error: "Order tidak ditemukan" }, { status: 404 });
-    try {
-      await assertResourceOwnerOrAdmin(order.userId);
-    } catch (e: any) {
-      const msg = e?.message || "Forbidden";
-      return NextResponse.json({ error: msg }, { status: msg.startsWith("Unauthorized") ? 401 : 403 });
+
+    const tokenValid = verifyOrderCancelToken(order.id, cancelToken);
+    if (!tokenValid) {
+      try {
+        await assertResourceOwnerOrAdmin(order.userId);
+      } catch (e: any) {
+        const msg = e?.message || "Forbidden";
+        return NextResponse.json({ error: msg }, { status: msg.startsWith("Unauthorized") ? 401 : 403 });
+      }
     }
     if (order.status !== "PENDING_PAYMENT") {
       return NextResponse.json(

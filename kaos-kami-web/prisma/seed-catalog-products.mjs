@@ -12,6 +12,21 @@ async function main() {
 
   const products = [
     {
+      id: "catprod_sample_dtf_10k",
+      slug: "paket-sampel-kain-sablon-dtf-black",
+      name: "Paket Sampel Kain Combed 24s + Mini Sablon DTF - Hitam",
+      tagline: "Sample Pack Bahan & Uji Pembayaran QRIS",
+      description: "Paket sampel fisik potongan kain katun combed 24s dengan contoh hasil cetak sablon DTF 300 DPI dari workshop Kaos Kami Makassar. Cocok untuk cek kualitas bahan atau pengetesan transaksi pembayaran QRIS nominal Rp 10.000.",
+      apparelSlug: "tshirt",
+      basePriceIdr: 10000,
+      images: JSON.stringify(["/products/tshirt-black.jpg"]),
+      sizes: JSON.stringify(["S", "M", "L", "XL"]),
+      tags: JSON.stringify(["Sample Pack", "Combed 24s", "DTF 300 DPI", "Uji QRIS 10rb"]),
+      isFeatured: 1,
+      isActive: 1,
+      sortOrder: 0
+    },
+    {
       id: "catprod_makassar_orange",
       slug: "kaos-streetwear-grafis-makassar-oranye",
       name: "Kaos Streetwear Grafis Makassar - Oranye Flame",

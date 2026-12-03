@@ -19,41 +19,46 @@ export const BackGraphicOverlay: React.FC = () => {
   const cms = useCmsContent();
   const isVisible = (activePhase === 3 || activePhase === 4) && viewMode === "story";
   const spec = APPAREL_PHYSICAL_SPECS[activeApparel];
-  const maxW = spec?.maxBackWidthCm ?? 30;
+  const maxW = spec?.maxBackWidthCm ?? 35;
   const maxH = spec?.maxBackHeightCm ?? 42;
-
-  const titleLines = (cms.backGraphicTitle || "LIHAT HASILNYA\nSEBELUM DICETAK").split("\n");
 
   return (
     <section
       aria-hidden={!isVisible}
-      className={`min-h-screen w-full flex flex-col justify-center items-start md:items-end p-6 md:p-10 relative pointer-events-none select-none transition-all duration-700 ease-out ${
+      className={`min-h-[82vh] w-full flex flex-col justify-center items-start md:items-end p-6 md:p-12 relative pointer-events-none select-none transition-[opacity,transform] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${
         isVisible
           ? "opacity-100 translate-y-0"
           : "opacity-0 translate-y-12 pointer-events-none"
       }`}
     >
-      <div className="max-w-md lg:max-w-lg space-y-4 text-left md:text-right z-20">
-        <div>
-          <h2 className="text-2xl sm:text-3xl md:text-[34px] font-sans font-extrabold uppercase leading-[1.08] tracking-tight text-text-primary whitespace-pre-line">
-            {titleLines.join("\n")}
+      <div className="max-w-md lg:max-w-lg space-y-5 text-left z-20">
+        <div className="space-y-2">
+          <span className="text-[11px] font-semibold text-brand-accent tracking-wide uppercase block">
+            Kalibrasi Skala Cetak 1:1
+          </span>
+          <h2 className="text-2xl sm:text-3xl md:text-[34px] font-display font-bold leading-[1.08] tracking-tight text-text-primary">
+            Cek Posisi &amp; Ukuran Sablon Sebelum Dicetak
           </h2>
+          <p className="text-xs sm:text-sm text-text-muted leading-relaxed">
+            {cms.backGraphicSubtitle ||
+              "Atur sendiri posisi sablon di dada, punggung, atau lengan langsung pada model 3D dengan skala sentimeter nyata—hasil cetak akurat sesuai pratinjau tanpa meleset."}
+          </p>
         </div>
 
-        {/* Minimalist 3-Pill Specs Grid */}
-        <div className="p-4 rounded-2xl bg-surface/75 border border-border-subtle backdrop-blur-sm space-y-2.5 inline-block text-left w-full font-sans text-xs">
-          <div className="flex items-center justify-between py-1 border-b border-border-subtle">
+        {/* Ringkas 3 Baris Frameless Hairline */}
+        <div className="pt-3 border-t border-slate-300/70 dark:border-white/15 space-y-2.5 font-sans text-xs">
+          <div className="flex items-center justify-between py-1">
             <div className="flex items-center gap-2 text-text-muted">
               <RotateCw size={13} className="text-brand-accent" />
-              <span>Pratinjau</span>
+              <span>Area Desain</span>
             </div>
-            <strong className="text-text-primary">Depan & Belakang 360°</strong>
+            <strong className="text-text-primary font-semibold">Dada, Punggung &amp; Lengan</strong>
           </div>
 
-          <div className="flex items-center justify-between py-1 border-b border-border-subtle">
+          <div className="flex items-center justify-between py-1">
             <div className="flex items-center gap-2 text-text-muted">
               <Maximize2 size={13} className="text-brand-accent" />
-              <span>Area Cetak</span>
+              <span>Lebar Cetak Maksimal</span>
             </div>
             <strong className="text-brand-accent font-mono">{maxW} × {maxH} cm</strong>
           </div>
@@ -61,9 +66,9 @@ export const BackGraphicOverlay: React.FC = () => {
           <div className="flex items-center justify-between py-1">
             <div className="flex items-center gap-2 text-text-muted">
               <Layers size={13} className="text-brand-accent" />
-              <span>Hasil Cetak</span>
+              <span>Minimal Order</span>
             </div>
-            <strong className="text-text-primary">DTF Presisi Tinggi</strong>
+            <strong className="text-text-primary font-semibold">Bisa Satuan (1 Pcs)</strong>
           </div>
         </div>
       </div>

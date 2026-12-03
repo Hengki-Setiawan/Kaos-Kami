@@ -830,7 +830,23 @@ const PROVINCES_DATA = [
 const all514Cities = [];
 let totalCities = 0;
 
+// Kalibrasi tarif 2025/2026 origin Makassar (UPG) agar tidak undercharge luar pulau
+function round1000(v) {
+  return Math.round(v / 1000) * 1000;
+}
+
 for (const prov of PROVINCES_DATA) {
+  const regionMult =
+    prov.province === "Aceh"
+      ? 1.45
+      : prov.region === "Sumatera"
+      ? 1.25
+      : prov.region === "Papua"
+      ? 1.25
+      : prov.region === "Maluku"
+      ? 1.15
+      : 1.0;
+
   for (const c of prov.cities) {
     const slug = c.name
       .toLowerCase()
@@ -838,15 +854,19 @@ for (const prov of PROVINCES_DATA) {
       .replace(/^_+|_+$/g, '');
     const id = `${prov.province.toLowerCase().replace(/[^a-z0-9]+/g, '_')}_${slug}`;
 
+    const jneReg = round1000(c.jne * regionMult);
+    const jntEz = round1000(c.jnt * regionMult);
+    const lionReg = round1000(c.lion * regionMult);
+
     // Kalibrasi tarif SiCepat (SIUNTUNG / Reguler):
     // Sangat kompetitif di Jawa-Bali dan kota besar
     const sicepatDiff = prov.region === "Jawa-Bali" ? -3000 : prov.region === "Sulsel" ? -1000 : 0;
-    const sicepatReg = Math.max(11000, c.jne + sicepatDiff);
+    const sicepatReg = Math.max(11000, jneReg + sicepatDiff);
 
     // Kalibrasi tarif Pos Indonesia (Pos Kilat Khusus):
     // Jaringan nasional BUMN, andal dan hemat untuk Indonesia Timur dan kepulauan
     const posDiff = (prov.region === "Papua" || prov.region === "Maluku" || prov.region === "NusaTenggara") ? -4000 : -2000;
-    const posKilat = Math.max(10000, c.jne + posDiff);
+    const posKilat = Math.max(10000, jneReg + posDiff);
 
     all514Cities.push({
       id,
@@ -854,9 +874,9 @@ for (const prov of PROVINCES_DATA) {
       province: prov.province,
       region: prov.region,
       postalCode: c.postal,
-      jneReg: c.jne,
-      jntEz: c.jnt,
-      lionReg: c.lion,
+      jneReg,
+      jntEz,
+      lionReg,
       sicepatReg,
       posKilat,
       etdDays: c.etd,

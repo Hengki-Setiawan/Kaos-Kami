@@ -23,7 +23,7 @@ export function PrintZoneGuideMobile() {
   const box =
     MOBILE_SIDE_BOX_CM[apparelType]?.[pendingSide] ??
     MOBILE_SIDE_BOX_CM[apparelType]?.front ??
-    { w: 30, h: 38 };
+    { w: 35, h: 42 };
   const hasZone = box.w > 0 && box.h > 0;
   const sideLabel = MOBILE_DECAL_SIDE_LABELS[pendingSide] ?? pendingSide;
 

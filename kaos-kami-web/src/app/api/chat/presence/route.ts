@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { UserPresence } from "@/lib/drizzle-schema";
 import { eq, inArray, desc } from "drizzle-orm";
 import { isShopOpen, SHOP_HOURS_LABEL } from "@/lib/shopHours";
+import { resolveFreshRole } from "@/lib/security/authGuard";
 import { checkRateLimitAsync, getClientIp, rateLimitHeaders } from "@/lib/security/rateLimiter";
 
 export const dynamic = "force-dynamic";
@@ -53,20 +54,23 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    return NextResponse.json({
-      success: true,
-      isAdminOnline,
-      lastSeenText,
-      lastSeenAt,
-      isShopOpen: shopOpen,
-      shopHoursLabel: SHOP_HOURS_LABEL,
-      mascot: {
-        name: "Kamito",
-        role: "CS & Workshop Admin Kaos Kami",
-        avatarUrl: "/mascot/kamito-avatar.png",
-        welcomeMessage: "Halo! Saya Kamito dari Customer Service Kaos Kami Makassar. Ada yang bisa kami bantu seputar pesanan sablon DTF, bahan combed, atau konfirmasi pesananmu?",
+    return NextResponse.json(
+      {
+        success: true,
+        isAdminOnline,
+        lastSeenText,
+        lastSeenAt,
+        isShopOpen: shopOpen,
+        shopHoursLabel: SHOP_HOURS_LABEL,
+        mascot: {
+          name: "Kamito",
+          role: "CS & Workshop Admin Kaos Kami",
+          avatarUrl: "/mascot/kamito-avatar.png",
+          welcomeMessage: "Halo! Saya Kamito dari Customer Service Kaos Kami Makassar. Ada yang bisa kami bantu seputar pesanan sablon DTF, bahan combed, atau konfirmasi pesananmu?",
+        },
       },
-    });
+      { headers: { "Cache-Control": "public, max-age=10, s-maxage=15, stale-while-revalidate=30" } }
+    );
   } catch (error: any) {
     return NextResponse.json({ error: error?.message || "Gagal memuat status kehadiran" }, { status: 500 });
   }
@@ -84,7 +88,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: true, guest: true });
     }
 
-    const role = (user as any)?.role || "CUSTOMER";
+    const role = await resolveFreshRole(user.id, (user as any)?.role);
     const name = user.name || "Pengguna";
 
     // Simpan atau perbarui presence

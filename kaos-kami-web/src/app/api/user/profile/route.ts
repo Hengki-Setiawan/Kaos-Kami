@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { and, eq, inArray, ne } from "drizzle-orm";
+import { and, eq, inArray, ne, or, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
   Account,
@@ -15,6 +15,7 @@ import {
   Payment,
   ProductReview,
   Session,
+  ShopConfig,
   User,
   UserDevice,
   UserPresence,
@@ -26,9 +27,12 @@ import { hashOtp } from "@/lib/otp";
 import { checkRateLimitAsync, getClientIp, rateLimitHeaders } from "@/lib/security/rateLimiter";
 
 const ProfileUpdateSchema = z.object({
-  name: z.string().min(2, "Nama minimal 2 karakter").max(100, "Nama maksimal 100 karakter"),
+  name: z.string().min(2, "Nama minimal 2 karakter").max(100, "Nama maksimal 100 karakter").optional(),
   phoneNumber: z.string().optional().nullable(),
   otpCode: z.string().regex(/^\d{6}$/).optional(),
+  verifyCurrentPhoneOtp: z.string().regex(/^\d{6}$/).optional(),
+  image: z.string().regex(/^preset:0[1-8]$/).optional(),
+  acceptAgreement: z.boolean().optional(),
 });
 
 /**
@@ -48,11 +52,23 @@ export async function GET(req: NextRequest) {
     }
     const row = await (db.query.User as any).findFirst({
       where: (t: any, { eq }: any) => eq(t.id, viewer.id),
-      columns: { id: true, name: true, email: true, phoneNumber: true, role: true, phoneVerified: true, emailVerified: true, createdAt: true },
+      columns: { id: true, name: true, email: true, phoneNumber: true, image: true, role: true, phoneVerified: true, emailVerified: true, createdAt: true },
       with: { addresses: true },
     });
     if (!row) return NextResponse.json({ error: "Akun tidak ditemukan" }, { status: 404 });
-    return NextResponse.json({ success: true, user: row });
+    const [agreementRow] = await db
+      .select({ value: ShopConfig.value })
+      .from(ShopConfig)
+      .where(eq(ShopConfig.key, `agreement:user:${viewer.id}`))
+      .limit(1)
+      .catch(() => []);
+    let agreementAcceptedAt: string | null = null;
+    if (agreementRow?.value) {
+      try {
+        agreementAcceptedAt = JSON.parse(agreementRow.value)?.acceptedAt || null;
+      } catch {}
+    }
+    return NextResponse.json({ success: true, user: { ...row, agreementAcceptedAt } });
   } catch (err: any) {
     return NextResponse.json({ error: err?.message || "Gagal memuat profil" }, { status: 500 });
   }
@@ -78,75 +94,119 @@ export async function PATCH(req: NextRequest) {
       );
     }
 
-    const { name, phoneNumber, otpCode } = parsed.data;
-    const cleanName = name.trim();
-    let cleanPhone: string | null = null;
+    const { name, phoneNumber, otpCode, verifyCurrentPhoneOtp, image, acceptAgreement } = parsed.data;
+    const meNow = await db.query.User.findFirst({
+      where: (t, { eq }) => eq(t.id, viewer.id),
+      columns: { name: true, phoneNumber: true, phoneVerified: true, image: true },
+    });
+    const cleanName = name !== undefined ? name.trim() : (meNow?.name || "Pelanggan Kaos Kami");
+    let cleanPhone: string | null = meNow?.phoneNumber || null;
     let phoneChanged = false;
+    let verifiedNow = false;
 
-    if (phoneNumber && phoneNumber.trim()) {
-      cleanPhone = normalizePhoneId(phoneNumber);
-      if (!cleanPhone || cleanPhone.length < 9) {
-        return NextResponse.json(
-          { error: "Format nomor WhatsApp tidak valid. Gunakan format seperti 08123456789 atau +628123456789." },
-          { status: 400 }
-        );
+    const { canonicalPhone } = await import("@/lib/phone");
+
+    // Verifikasi WA nomor yang SUDAH ada di akun tanpa mengganti nomor
+    if (verifyCurrentPhoneOtp && meNow?.phoneNumber) {
+      const ip = getClientIp(req);
+      const rl = await checkRateLimitAsync(`verify-phone:ip:${ip}`, 10, 300);
+      if (rl.isLimited) {
+        return NextResponse.json({ error: "Terlalu sering." }, { status: 429, headers: rateLimitHeaders(rl, 10) });
       }
-
-      // Pastikan nomor telepon belum digunakan oleh akun lain
-      const existingPhoneUser = await db.query.User.findFirst({
-        where: (t, { and, eq, ne }) => and(eq(t.phoneNumber, cleanPhone!), ne(t.id, viewer.id)),
+      const canonCur = canonicalPhone(meNow.phoneNumber);
+      const otpRecord = await db.query.Verification.findFirst({
+        where: (t, { and, eq }) =>
+          and(eq(t.identifier, `otp:${canonCur}`), eq(t.value, hashOtp(verifyCurrentPhoneOtp))),
+        orderBy: (t, { desc }) => desc(t.createdAt),
       });
-
-      if (existingPhoneUser) {
-        return NextResponse.json(
-          { error: "Nomor WhatsApp ini sudah digunakan oleh akun lain." },
-          { status: 409 }
-        );
+      if (!otpRecord || new Date() > otpRecord.expiresAt) {
+        return NextResponse.json({ error: "Kode OTP salah atau kadaluarsa." }, { status: 401 });
       }
+      await db.delete(Verification).where(eq(Verification.identifier, `otp:${canonCur}`)).catch(() => {});
+      verifiedNow = true;
+    }
 
-      // A3: ganti nomor WAJIB OTP milik nomor BARU (hash+expiry+satu-pakai).
-      const meNow = await db.query.User.findFirst({
-        where: (t, { eq }) => eq(t.id, viewer.id),
-        columns: { phoneNumber: true },
-      });
-      const { canonicalPhone } = await import("@/lib/phone");
-      phoneChanged =
-        canonicalPhone(meNow?.phoneNumber || "") !== canonicalPhone(cleanPhone);
-      if (phoneChanged) {
-        if (!otpCode) {
+    if (phoneNumber !== undefined) {
+      if (phoneNumber && phoneNumber.trim()) {
+        cleanPhone = normalizePhoneId(phoneNumber);
+        if (!cleanPhone || cleanPhone.length < 9) {
           return NextResponse.json(
-            { error: "Nomor berubah — minta kode OTP ke nomor BARU lalu ulangi simpan." },
-            { status: 401 }
+            { error: "Format nomor WhatsApp tidak valid. Gunakan format seperti 08123456789 atau +628123456789." },
+            { status: 400 }
           );
         }
-        const ip = getClientIp(req);
-        const rl = await checkRateLimitAsync(`update-phone:ip:${ip}`, 10, 300);
-        if (rl.isLimited) {
-          return NextResponse.json({ error: "Terlalu sering." }, { status: 429, headers: rateLimitHeaders(rl, 10) });
-        }
-        const canonNew = canonicalPhone(cleanPhone);
-        const otpRecord = await db.query.Verification.findFirst({
-          where: (t, { and, eq }) =>
-            and(eq(t.identifier, `otp:${canonNew}`), eq(t.value, hashOtp(otpCode))),
-          orderBy: (t, { desc }) => desc(t.createdAt),
+
+        const existingPhoneUser = await db.query.User.findFirst({
+          where: (t, { and, eq, ne }) => and(eq(t.phoneNumber, cleanPhone!), ne(t.id, viewer.id)),
         });
-        if (!otpRecord || new Date() > otpRecord.expiresAt) {
-          return NextResponse.json({ error: "Kode OTP salah atau kadaluarsa." }, { status: 401 });
+
+        if (existingPhoneUser) {
+          return NextResponse.json(
+            { error: "Nomor WhatsApp ini sudah digunakan oleh akun lain." },
+            { status: 409 }
+          );
         }
-        await db.delete(Verification).where(eq(Verification.identifier, `otp:${canonNew}`)).catch(() => {});
+
+        phoneChanged = canonicalPhone(meNow?.phoneNumber || "") !== canonicalPhone(cleanPhone);
+        if (phoneChanged) {
+          if (!otpCode) {
+            return NextResponse.json(
+              { error: "Nomor berubah — minta kode OTP ke nomor BARU lalu ulangi simpan." },
+              { status: 401 }
+            );
+          }
+          const ip = getClientIp(req);
+          const rl = await checkRateLimitAsync(`update-phone:ip:${ip}`, 10, 300);
+          if (rl.isLimited) {
+            return NextResponse.json({ error: "Terlalu sering." }, { status: 429, headers: rateLimitHeaders(rl, 10) });
+          }
+          const canonNew = canonicalPhone(cleanPhone);
+          const otpRecord = await db.query.Verification.findFirst({
+            where: (t, { and, eq }) =>
+              and(eq(t.identifier, `otp:${canonNew}`), eq(t.value, hashOtp(otpCode))),
+            orderBy: (t, { desc }) => desc(t.createdAt),
+          });
+          if (!otpRecord || new Date() > otpRecord.expiresAt) {
+            return NextResponse.json({ error: "Kode OTP salah atau kadaluarsa." }, { status: 401 });
+          }
+          await db.delete(Verification).where(eq(Verification.identifier, `otp:${canonNew}`)).catch(() => {});
+          verifiedNow = true;
+        }
+      } else {
+        cleanPhone = null;
       }
     }
+
+    const nextPhoneVerified = phoneChanged ? verifiedNow : verifiedNow ? true : Boolean(meNow?.phoneVerified);
+    const nextImage = image ?? meNow?.image ?? null;
 
     await db
       .update(User)
       .set({
         name: cleanName,
         phoneNumber: cleanPhone,
-        // Nomor baru = verifikasi lama hangus (wajib OTP sekali).
-        ...(phoneChanged ? { phoneVerified: false } : {}),
+        phoneVerified: nextPhoneVerified,
+        ...(image !== undefined ? { image: nextImage } : {}),
         updatedAt: new Date(),
       })
       .where(eq(User.id, viewer.id));
+
+    let agreementAcceptedAt: string | null = null;
+    if (acceptAgreement) {
+      const acceptedAt = new Date().toISOString();
+      agreementAcceptedAt = acceptedAt;
+      await db
+        .insert(ShopConfig)
+        .values({
+          key: `agreement:user:${viewer.id}`,
+          value: JSON.stringify({ acceptedAt, version: "v1" }),
+          updatedAt: new Date(),
+        })
+        .onConflictDoUpdate({
+          target: ShopConfig.key,
+          set: { value: sql`excluded.value`, updatedAt: sql`excluded.updatedAt` },
+        });
+    }
 
     return NextResponse.json({
       success: true,
@@ -155,10 +215,15 @@ export async function PATCH(req: NextRequest) {
         name: cleanName,
         email: viewer.email,
         phoneNumber: cleanPhone,
+        phoneVerified: nextPhoneVerified,
+        image: nextImage,
+        ...(agreementAcceptedAt ? { agreementAcceptedAt } : {}),
         role: viewer.role,
       },
-      message: phoneChanged
-        ? "Profil diperbarui. Nomor baru perlu OTP sekali sebelum bebas OTP."
+      message: verifiedNow
+        ? "Nomor WhatsApp berhasil diverifikasi untuk Checkout Kilat!"
+        : acceptAgreement
+        ? "Persetujuan Ketentuan Pesanan & Garansi tersimpan!"
         : "Profil akun berhasil diperbarui!",
     });
   } catch (err: any) {
@@ -191,19 +256,22 @@ export async function DELETE(req: NextRequest) {
       columns: { id: true },
     });
     const orderIds = userOrders.map((o) => o.id);
-    // Verification.identifier menyimpan email/nomor (mis. email-otp:...,
-    // pwd-reset-otp:..., otp:...). Hapus SEMUA jejak itu, bukan cuma `del:<id>`.
-    const verifications = await db.query.Verification.findMany({
-      columns: { id: true, identifier: true },
-    });
-    const verifIds = verifications
-      .filter(
-        (v) =>
-          (oldEmail && v.identifier.includes(oldEmail)) ||
-          (oldPhone && v.identifier.includes(oldPhone)) ||
-          v.identifier === `del:${viewer.id}`
-      )
-      .map((v) => v.id);
+    const patterns = [
+      eq(Verification.identifier, `del:${viewer.id}`),
+      ...(oldEmail
+        ? [
+            eq(Verification.identifier, `email-otp:${oldEmail}`),
+            eq(Verification.identifier, `pwd-reset-otp:${oldEmail}`),
+            eq(Verification.identifier, oldEmail),
+          ]
+        : []),
+      ...(oldPhone ? [eq(Verification.identifier, `otp:${oldPhone}`)] : []),
+    ];
+    const verifications = await db
+      .select({ id: Verification.id })
+      .from(Verification)
+      .where(or(...patterns));
+    const verifIds = verifications.map((v) => v.id);
 
     // Satu batch atomik: kalau salah satu gagal, JANGAN klaim akun sudah
     // dihapus. PII yang wajib hilang bukan cuma nama/telepon — alamat lengkap,

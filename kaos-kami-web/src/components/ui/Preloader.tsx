@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useEffect, useMemo, useState, useRef } from "react";
-import { useProgress } from "@react-three/drei";
 import { useConfiguratorStore } from "@/store/useConfiguratorStore";
 import { APPAREL_CATALOG } from "@/lib/constants";
 
@@ -14,8 +13,8 @@ function tahapUntuk(persen: number, apparelName: string): { judul: string; sub: 
 }
 
 export const Preloader: React.FC = () => {
-  const { progress, active, total } = useProgress();
   const isStudio3DReady = useConfiguratorStore((s) => s.isStudio3DReady);
+  const studioLoadProgress = useConfiguratorStore((s) => s.studioLoadProgress);
   const activeApparel = useConfiguratorStore((s) => s.activeApparel);
   const apparelName = APPAREL_CATALOG[activeApparel]?.name ?? "Baju";
 
@@ -28,6 +27,7 @@ export const Preloader: React.FC = () => {
 
   // Cek apakah preloader sudah pernah ditampilkan pada sesi browsing ini
   useEffect(() => {
+    mountedRef.current = true;
     try {
       if (sessionStorage.getItem("kk_intro_shown") === "1") {
         setShouldRenderInitial(false);
@@ -36,50 +36,58 @@ export const Preloader: React.FC = () => {
       }
     } catch {}
 
-    // Batas aman maksimum: jika aset 3D / koneksi lambat, paksa buka dalam 2.8s
-    const safetyTimer = setTimeout(() => {
+    // Emergency timeout ONLY jika WebGL/jaringan macet total (dev compile lebih lambat
+    // dari prod — jangan pernah memotong sebelum CanvasStage + GLB selesai mount).
+    const maxWaitMs = process.env.NODE_ENV !== "production" ? 28000 : 12000;
+    let innerTimer: ReturnType<typeof setTimeout> | null = null;
+    const emergencyTimer = setTimeout(() => {
+      if (!mountedRef.current) return;
       setKeluar(true);
-      setTimeout(() => {
+      innerTimer = setTimeout(() => {
+        if (!mountedRef.current) return;
         setShouldRenderInitial(false);
         setHasCompletedInitial(true);
-        try {
-          sessionStorage.setItem("kk_intro_shown", "1");
-        } catch {}
+        // Sengaja TIDAK menandai kk_intro_shown="1" saat timeout darurat agar reload berikutnya tetap normal
       }, 350);
-    }, 2800);
+    }, maxWaitMs);
 
-    return () => clearTimeout(safetyTimer);
+    return () => {
+      clearTimeout(emergencyTimer);
+      if (innerTimer) clearTimeout(innerTimer);
+    };
   }, []);
 
-  // Progres halus berbasis aset riil
+  // Progres nyata terikat status unduhan CanvasStage + DefaultLoadingManager + GPU ready
   useEffect(() => {
     if (hasCompletedInitial) return;
 
-    // Saat model 3D selesai dimount & dirender di WebGL
     if (isStudio3DReady) {
       maxPersenRef.current = 100;
       setPersen(100);
       return;
     }
 
-    // Selama pengunduhan berlangsung via Drei useProgress
-    if (total > 0 || active) {
-      const scaledDrei = Math.min(88, Math.max(25, Math.round(progress * 0.88)));
-      if (scaledDrei > maxPersenRef.current) {
-        maxPersenRef.current = scaledDrei;
-        setPersen(scaledDrei);
-      }
-    } else {
-      // Indeterminate fallback trickle (20% -> 60%)
-      const timer = setInterval(() => {
-        if (maxPersenRef.current < 65 && !isStudio3DReady) {
-          maxPersenRef.current += 3;
-          setPersen(maxPersenRef.current);
-        }
-      }, 200);
-      return () => clearInterval(timer);
+    // Plafon progres adaptif agar terasa hidup tanpa melampaui tahap berikutnya sebelum waktunya
+    const adaptiveCap =
+      studioLoadProgress < 35
+        ? 44
+        : studioLoadProgress < 75
+          ? Math.max(studioLoadProgress + 12, 68)
+          : Math.min(95, studioLoadProgress + 8);
+    const targetCeiling = Math.min(95, Math.max(adaptiveCap, studioLoadProgress));
+    if (studioLoadProgress > maxPersenRef.current && studioLoadProgress < 100) {
+      maxPersenRef.current = Math.min(95, studioLoadProgress);
+      setPersen(maxPersenRef.current);
     }
-  }, [progress, active, total, isStudio3DReady, hasCompletedInitial]);
+
+    const timer = setInterval(() => {
+      if (!isStudio3DReady && maxPersenRef.current < targetCeiling) {
+        maxPersenRef.current = Math.min(targetCeiling, maxPersenRef.current + 1);
+        setPersen(maxPersenRef.current);
+      }
+    }, 260);
+    return () => clearInterval(timer);
+  }, [isStudio3DReady, studioLoadProgress, hasCompletedInitial]);
 
   // Transisi selesai saat 3D siap
   useEffect(() => {
@@ -121,7 +129,7 @@ export const Preloader: React.FC = () => {
           role="status"
           aria-live="polite"
           aria-label="Memuat studio 3D"
-          className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-canvas pointer-events-none select-none transition-all duration-350 ease-out"
+          className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-canvas pointer-events-none select-none transition-[color,background-color,border-color,opacity,transform,box-shadow] duration-350 ease-out"
           style={{
             opacity: keluar ? 0 : 1,
             transform: keluar ? "scale(1.03)" : "scale(1)",
@@ -131,7 +139,7 @@ export const Preloader: React.FC = () => {
           <div className="absolute w-72 h-72 rounded-full bg-brand-accent/20 blur-3xl pointer-events-none animate-halo" />
 
           <div
-            className="relative flex flex-col items-center space-y-5 transition-all duration-350"
+            className="relative flex flex-col items-center space-y-5 transition-[color,background-color,border-color,opacity,transform,box-shadow] duration-350"
             style={{
               opacity: keluar ? 0 : 1,
               transform: keluar ? "scale(0.97)" : "scale(1)",
@@ -155,7 +163,7 @@ export const Preloader: React.FC = () => {
             <div className="relative w-64 h-[4px] bg-border-subtle/80 overflow-hidden rounded-full shadow-inner">
               {/* Bar terisi proporsional */}
               <div
-                className="h-full bg-brand-accent transition-[width] duration-300 ease-out shadow-[0_0_14px_rgba(37,99,235,0.9)]"
+                className="h-full bg-brand-accent transition-[width] duration-300 ease-out shadow-sm"
                 style={{ width: `${persen}%` }}
               />
               {/* Shimmer beam bergerak aktif (tidak pernah diam/beku) */}
@@ -179,8 +187,8 @@ export const Preloader: React.FC = () => {
                 return (
                   <span
                     key={i}
-                    className={`h-1.5 rounded-full transition-all duration-300 ${
-                      aktif ? "w-7 bg-brand-accent shadow-[0_0_8px_rgba(37,99,235,0.6)]" : "w-2 bg-border-subtle"
+                    className={`h-1.5 rounded-full transition-[color,background-color,border-color,opacity,transform,box-shadow] duration-300 ${
+                      aktif ? "w-7 bg-brand-accent shadow-sm" : "w-2 bg-border-subtle"
                     }`}
                   />
                 );

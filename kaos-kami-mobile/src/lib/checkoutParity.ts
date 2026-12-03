@@ -148,15 +148,16 @@ function apiBaseUrl(): string {
  * diblokir (server tetap otoritatif saat POST).
  */
 export async function fetchMobileServerPriceMap(timeoutMs = 10000): Promise<MobileServerPriceMap> {
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), Math.max(1000, timeoutMs));
   try {
-    const res = await fetch(`${apiBaseUrl()}/api/mobile/catalog`, {
-      signal: ctrl.signal,
+    const { CapacitorHttp } = await import('@capacitor/core');
+    const res = await CapacitorHttp.get({
+      url: `${apiBaseUrl()}/api/mobile/catalog`,
       headers: { Accept: 'application/json' },
+      connectTimeout: Math.max(2000, timeoutMs),
+      readTimeout: Math.max(2000, timeoutMs),
     });
-    if (!res.ok) return {};
-    const data = (await res.json().catch(() => null)) as {
+    if (res.status < 200 || res.status >= 300) return {};
+    const data = (res.data ?? null) as {
       success?: boolean;
       categories?: MobileCatalogCategory[];
     } | null;
@@ -171,8 +172,6 @@ export async function fetchMobileServerPriceMap(timeoutMs = 10000): Promise<Mobi
     return map;
   } catch {
     return {};
-  } finally {
-    clearTimeout(timer);
   }
 }
 
@@ -478,6 +477,7 @@ export function buildMobileCheckoutItems(
   cartItems: CartItemInput[],
   opts?: { includeMockupOnlySides?: boolean }
 ): BuiltCheckoutItems {
+  const includeSides = opts?.includeMockupOnlySides ?? true;
   const warnings: string[] = [];
   const items: ServerCheckoutItem[] = [];
   for (const it of cartItems || []) {
@@ -498,13 +498,13 @@ export function buildMobileCheckoutItems(
       });
     }
     const { accepted, dropped } = partitionDecalsForServer(raw);
-    if (dropped.length > 0 && !opts?.includeMockupOnlySides) {
+    if (dropped.length > 0 && !includeSides) {
       warnings.push(
         `"${it.apparelTitle || it.apparelType}" — ${dropped.length} sablon rusuk (kiri/kanan) ` +
           'belum diterima server: TIDAK ikut terkirim. Pindahkan ke depan/belakang/lengan bila penting.'
       );
     }
-    const pool = opts?.includeMockupOnlySides ? raw.slice(0, 10) : accepted;
+    const pool = includeSides ? raw.slice(0, 10) : accepted;
     const decals = pool.map((d, i) => toServerDecal(d, `decal-${it.id}-${i}`));
     if (raw.length > 0 && decals.length === 0) {
       warnings.push(`"${it.apparelTitle || it.apparelType}" — sablon tak ada yang lolos validasi server; item terkirim tanpa gambar.`);
@@ -517,6 +517,7 @@ export function buildMobileCheckoutItems(
       quantity: it.quantity,
       title: (it.apparelTitle || 'Custom Mobile').slice(0, 80),
       decals,
+      materialFinishSlug: (it as any).materialSlug || (it as any).materialFinishSlug || undefined,
     });
   }
   return { items: items.slice(0, 20), warnings };

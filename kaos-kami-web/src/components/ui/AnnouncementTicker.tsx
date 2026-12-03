@@ -28,7 +28,7 @@ export function AnnouncementTicker() {
   }
 
   return (
-    <div className="bg-brand-accent text-canvas py-1.5 px-4 font-sans text-[11px] font-semibold tracking-wide flex items-center justify-between z-[60] relative overflow-hidden border-b border-brand-accent/20">
+    <div className="bg-brand-accent text-white py-1.5 px-4 font-sans text-[11px] font-semibold tracking-wide flex items-center justify-between relative overflow-hidden border-b border-brand-accent/20 pointer-events-auto">
       <div className="flex items-center gap-2 max-w-full overflow-hidden mx-auto">
         <Megaphone size={13} className="shrink-0" />
         <span className="truncate">{announcement.text}</span>
@@ -37,7 +37,7 @@ export function AnnouncementTicker() {
         type="button"
         onClick={() => setDismissed(true)}
         aria-label="Tutup pengumuman"
-        className="text-canvas/80 hover:text-canvas p-0.5 rounded transition shrink-0 ml-2"
+        className="text-white/80 hover:text-white w-7 h-7 rounded-full flex items-center justify-center transition-colors shrink-0 ml-2"
       >
         <X size={13} />
       </button>

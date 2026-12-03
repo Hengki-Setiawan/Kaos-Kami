@@ -9,8 +9,10 @@ import { useMobileDeviceTier } from '@/hooks/useMobileDeviceTier';
 import { apparelToArchetype, createClothPhysicalMaterial } from '@/lib/materials/clothPhysicalMaterial';
 import { ClothInertiaSimulator } from '@/lib/3d/clothInertiaPhysics';
 import { applyMobileWind, ensureWindWeights } from '@/lib/3d/windShader';
-import { getStretchFactors } from '@/lib/3d/stretchPhysics';
-import { registerMobileStretchGroup, unregisterMobileStretchGroup } from '@/lib/3d/mobileStretchRegistry';
+import {
+  applyStretchToMaterial,
+  sharedMobileStretchUniforms,
+} from '@/lib/3d/mobileStretchDeform';
 import { MobileDecalLayerRenderer } from './MobileDecalLayerRenderer';
 import { DecalGizmoMobile } from './DecalGizmoMobile';
 import { MobileSweaterModel } from './MobileSweaterModel';
@@ -173,14 +175,18 @@ function syncFallbackFor(apparelType: string, tier: string): string {
   return MOBILE_TSHIRT_FALLBACK;
 }
 
+export type ExternalTransformData = {
+  position?: [number, number, number];
+  rotation?: [number, number, number];
+  scale?: number;
+};
+
 export function MobileApparelMeshRenderer({
   externalTransform,
+  onResolveExternalTransform,
 }: {
-  externalTransform?: {
-    position?: [number, number, number];
-    rotation?: [number, number, number];
-    scale?: number;
-  };
+  externalTransform?: ExternalTransformData;
+  onResolveExternalTransform?: (delta: number) => ExternalTransformData | null;
 }) {
   // GATE isResolved (cermin web "JANGAN pakai tier sebelum isResolved"):
   // placeholder SSR "mid" bisa memicu unduh model high di HP low-end.
@@ -188,17 +194,20 @@ export function MobileApparelMeshRenderer({
   // useGLTF) sebelum tier pasti. Tunda satu frame = murah, hemat nyata.
   const { isResolved } = useMobileDeviceTier();
   if (!isResolved) return null;
-  return <ResolvedApparelMeshRenderer externalTransform={externalTransform} />;
+  return (
+    <ResolvedApparelMeshRenderer
+      externalTransform={externalTransform}
+      onResolveExternalTransform={onResolveExternalTransform}
+    />
+  );
 }
 
 function ResolvedApparelMeshRenderer({
   externalTransform,
+  onResolveExternalTransform,
 }: {
-  externalTransform?: {
-    position?: [number, number, number];
-    rotation?: [number, number, number];
-    scale?: number;
-  };
+  externalTransform?: ExternalTransformData;
+  onResolveExternalTransform?: (delta: number) => ExternalTransformData | null;
 }) {
   // Cabang mockup-saja (orderable false, cermin web): sweater + crewneck
   // (mesh web sama: sweater.glb) → MobileSweaterModel; cap → MobileCapModel.
@@ -208,42 +217,28 @@ function ResolvedApparelMeshRenderer({
   const apparelType = useMobileStudioStore((s) => s.apparelType);
   if (apparelType === 'sweater' || apparelType === 'crewneck') return <MobileSweaterModel />;
   if (apparelType === 'cap') return <MobileCapModel />;
-  return <GenericApparelMeshRenderer externalTransform={externalTransform} />;
+  return (
+    <GenericApparelMeshRenderer
+      externalTransform={externalTransform}
+      onResolveExternalTransform={onResolveExternalTransform}
+    />
+  );
 }
 
 function GenericApparelMeshRenderer({
   externalTransform,
+  onResolveExternalTransform,
 }: {
-  externalTransform?: {
-    position?: [number, number, number];
-    rotation?: [number, number, number];
-    scale?: number;
-  };
+  externalTransform?: ExternalTransformData;
+  onResolveExternalTransform?: (delta: number) => ExternalTransformData | null;
 }) {
   const groupRef = useRef<THREE.Group>(null);
   const apparelType = useMobileStudioStore((s) => s.apparelType);
   const color = useMobileStudioStore((s) => s.color);
-  // F0 Test Lab stretch — pola group-scale SEMENTARA cermin web ShirtModel
-  // (shader gelombang menyusul). Subscribe diskrit: slider/preset re-render,
-  // drag/spring via registry tulis-langsung (F3, tanpa set-store per-frame).
-  const testLabMode = useMobileStudioStore((s) => s.testLabMode);
-  const stretchIntensity = useMobileStudioStore((s) => s.stretchIntensity);
-  const stretchDirection = useMobileStudioStore((s) => s.stretchDirection);
-  const stretchFactors = getStretchFactors(testLabMode, stretchIntensity, stretchDirection);
   const size = useMobileStudioStore((s) => s.size);
   const sizeScale = useMemo(() => getApparelSizeScaleFactors(apparelType, size), [apparelType, size]);
   // Tier di sini SUDAH resolved (gate di komponen luar) — aman untuk probe.
   const { tier } = useMobileDeviceTier();
-
-  // F3: daftarkan grup ke registry agar MobileStretchController bisa tulis
-  // group.scale langsung saat drag/spring tanpa lewat store.
-  useEffect(() => {
-    const g = groupRef.current;
-    registerMobileStretchGroup(g);
-    return () => {
-      unregisterMobileStretchGroup(g);
-    };
-  }, []);
 
   // Initialize rotational cloth inertia simulator
   const clothPhysics = useMemo(() => new ClothInertiaSimulator({ stiffness: 38.0, damping: 7.2 }), []);
@@ -309,6 +304,7 @@ function GenericApparelMeshRenderer({
   const material = useMemo(() => {
     const mat = createClothPhysicalMaterial(color, apparelToArchetype(apparelType));
     applyMobileWind(mat, 0.25);
+    applyStretchToMaterial(mat, sharedMobileStretchUniforms);
     return mat;
   }, [color, apparelType]);
 
@@ -324,23 +320,21 @@ function GenericApparelMeshRenderer({
   useFrame((state, delta) => {
     if (!groupRef.current) return;
 
-    if (externalTransform) {
-      // If controlled by MediaPipe AR
-      if (externalTransform.position) {
-        groupRef.current.position.set(...externalTransform.position);
+    const liveTransform = onResolveExternalTransform
+      ? onResolveExternalTransform(delta)
+      : externalTransform;
+
+    if (liveTransform) {
+      // If controlled by MediaPipe AR (60fps ref-based tanpa re-render React)
+      if (liveTransform.position) {
+        groupRef.current.position.set(...liveTransform.position);
       }
-      if (externalTransform.rotation) {
-        groupRef.current.rotation.set(...externalTransform.rotation);
+      if (liveTransform.rotation) {
+        groupRef.current.rotation.set(...liveTransform.rotation);
       }
-      if (externalTransform.scale) {
-        const s = externalTransform.scale * 1.4;
-        // F0: stretch ikut dikali di mode AR eksternal (biasanya 1.0 = no-op).
-        const st = getStretchFactors(
-          useMobileStudioStore.getState().testLabMode,
-          useMobileStudioStore.getState().stretchIntensity,
-          useMobileStudioStore.getState().stretchDirection
-        );
-        groupRef.current.scale.set(s * st.stretchX, s * st.stretchY, s * st.stretchZ);
+      if (liveTransform.scale) {
+        const s = liveTransform.scale * 1.4;
+        groupRef.current.scale.set(s, s, s);
       }
     } else {
       // Standard Studio 3D: Apply Rotational Spring Inertia
@@ -366,9 +360,9 @@ function GenericApparelMeshRenderer({
     <group
       ref={groupRef}
       scale={[
-        1.4 * sizeScale.scaleX * stretchFactors.stretchX,
-        1.4 * sizeScale.scaleY * stretchFactors.stretchY,
-        1.4 * sizeScale.scaleZ * stretchFactors.stretchZ,
+        1.4 * sizeScale.scaleX,
+        1.4 * sizeScale.scaleY,
+        1.4 * sizeScale.scaleZ,
       ]}
       position={[0, -0.15, 0]}
     >

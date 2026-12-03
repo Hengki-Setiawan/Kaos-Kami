@@ -25,28 +25,45 @@ android {
     }
     signingConfigs {
         release {
-            storeFile file('kaoskami-release.keystore')
-            // Password HANYA dari env/CI secrets atau keystore.properties (gitignored).
-            // JANGAN tulis password di file ini — insiden keystore ter-commit Sep 2026.
-            // Keystore saat ini = BETA sideload saja; generate BARU untuk Play Store.
             def props = new Properties()
             def propsFile = rootProject.file('key.properties')
             if (propsFile.exists()) {
                 propsFile.withInputStream { props.load(it) }
             }
-            storePassword System.getenv('KAOSKAMI_STORE_PASSWORD') ?: props['storePassword'] ?: { throw new GradleException('KAOSKAMI_STORE_PASSWORD belum di-set (env / CI secret / android/key.properties). Lihat android/key.properties.example') }()
-            keyAlias System.getenv('KAOSKAMI_KEY_ALIAS') ?: props['keyAlias'] ?: 'kaoskami'
-            keyPassword System.getenv('KAOSKAMI_KEY_PASSWORD') ?: props['keyPassword'] ?: { throw new GradleException('KAOSKAMI_KEY_PASSWORD belum di-set (env / CI secret / android/key.properties).') }()
+            def envStorePass = providers.environmentVariable('KAOSKAMI_STORE_PASSWORD').orNull ?: props['storePassword']
+            def envKeyAlias = providers.environmentVariable('KAOSKAMI_KEY_ALIAS').orNull ?: props['keyAlias'] ?: 'kaoskami'
+            def envKeyPass = providers.environmentVariable('KAOSKAMI_KEY_PASSWORD').orNull ?: props['keyPassword']
+            def keystoreFile = file('kaoskami-release.keystore')
+
+            if (keystoreFile.exists() && envStorePass && envKeyPass) {
+                storeFile keystoreFile
+                storePassword envStorePass
+                keyAlias envKeyAlias
+                keyPassword envKeyPass
+            }
         }
     }
     buildTypes {
         release {
-            signingConfig signingConfigs.release
+            // Hanya pasang release signingConfig bila keystore + password tersedia.
+            // Bila belum tersedia namun task *Release benar-benar diminta, fail-fast saat taskGraph ready.
+            if (signingConfigs.release.storeFile != null && signingConfigs.release.storePassword) {
+                signingConfig signingConfigs.release
+            }
             // P1 (13 Sep 2026): R8 + buang resource tak terpakai (APK/AAB lebih kecil).
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
+    }
+}
+
+gradle.taskGraph.whenReady { taskGraph ->
+    def runningRelease = taskGraph.allTasks.any { t ->
+        t.name.toLowerCase().contains('release') && (t.name.contains('assemble') || t.name.contains('bundle') || t.name.contains('package'))
+    }
+    if (runningRelease && (!android.signingConfigs.release.storeFile?.exists() || !android.signingConfigs.release.storePassword || !android.signingConfigs.release.keyPassword)) {
+        throw new GradleException('Signing rilis belum siap: pastikan android/app/kaoskami-release.keystore serta KAOSKAMI_STORE_PASSWORD & KAOSKAMI_KEY_PASSWORD (atau android/key.properties) tersedia.')
     }
 }
 

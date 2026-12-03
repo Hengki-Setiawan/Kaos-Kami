@@ -5,8 +5,10 @@ import { nanoid } from "nanoid";
 import { db } from "@/lib/db";
 import { Order, OrderItem, OrderRefund, OrderStatusEvent, Payment, ProductVariant } from "@/lib/drizzle-schema";
 import { hasOversellFlag, parseStockMarker } from "@/lib/orders/stockMarker";
+import { incrementCatalogStock, parseCatalogStockMarkers, parseCatalogStockOkMarkers } from "@/lib/catalogStock";
 import { headers } from "next/headers";
 import { checkRateLimitAsync, getClientIp, rateLimitHeaders } from "@/lib/security/rateLimiter";
+import { resolveFreshRole } from "@/lib/security/authGuard";
 import { assertTransition, type Role } from "@/lib/orders/machine";
 import { isIpaymuSuccessStatus } from "@/lib/payments/webhookState";
 
@@ -51,8 +53,8 @@ async function requireWorkshop(req: NextRequest) {
     const { auth } = await import("@/lib/auth");
     const hdrs = await headers();
     const session = await auth.api.getSession({ headers: hdrs as any });
-    const role = (session?.user as any)?.role;
     if (!session?.user) return { error: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) };
+    const role = await resolveFreshRole(session.user.id, (session.user as any)?.role);
     if (!["ADMIN", "SUPER_ADMIN", "PRODUCTION_STAFF", "COURIER"].includes(role)) {
       return { error: NextResponse.json({ error: "Forbidden" }, { status: 403 }) };
     }
@@ -122,11 +124,13 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     where: (t, { eq }) => eq(t.id, orderId),
     columns: {
       id: true,
+      userId: true,
       status: true,
       orderNumber: true,
       notes: true,
       discountIdr: true,
       deliveryMethod: true,
+      trackingNumber: true,
       totalIdr: true,
       courierNotes: true,
       reviewNote: true,
@@ -243,11 +247,19 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
   };
 
   if (trackingNumber !== undefined) {
-    // I4: resi prematur ditolak — belum lunas (PENDING) tak butuh resi, dan
-    // order PICKUP tak memakai resi ekspedisi sama sekali.
-    if (order.status === "PENDING_PAYMENT") {
+    // I4: resi hanya boleh diisi saat order sudah dibayar & belum terminal.
+    const blockedForTracking = [
+      "DESIGN_REVIEW",
+      "PENDING_PAYMENT",
+      "CANCELLED",
+      "REJECTED",
+      "REFUNDED",
+      "COMPLETED",
+      "DELIVERED",
+    ];
+    if (blockedForTracking.includes(order.status)) {
       return NextResponse.json(
-        { error: "Order belum lunas — resi hanya bisa diisi setelah pembayaran." },
+        { error: `Nomor resi tidak dapat diubah untuk order berstatus ${order.status}.` },
         { status: 400 }
       );
     }
@@ -280,22 +292,24 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
         );
       }
     }
-    const race = await db
-      .update(Order)
-      .set(updateObj)
-      .where(and(eq(Order.id, order.id), eq(Order.status, order.status)));
+    const [race] = await db.batch([
+      db
+        .update(Order)
+        .set(updateObj)
+        .where(and(eq(Order.id, order.id), eq(Order.status, order.status))),
+      db.insert(OrderStatusEvent).values({
+        id: nanoid(),
+        orderId: order.id,
+        status: finalStatus,
+        note: status === "SHIPPED"
+          ? `Nomor resi ${v} diinput dan paket dikirim ke ekspedisi oleh tim workshop (${actorRole}).`
+          : `Nomor resi diisi/diubah menjadi ${v} oleh tim workshop (${actorRole}).`,
+        actorUserId,
+      }),
+    ]);
     if ((race.rowsAffected ?? 0) === 0) {
       return NextResponse.json({ error: "Status berubah, muat ulang dulu" }, { status: 409 });
     }
-    await db.insert(OrderStatusEvent).values({
-      id: nanoid(),
-      orderId: order.id,
-      status: finalStatus,
-      note: status === "SHIPPED"
-        ? `Nomor resi ${v} diinput dan paket dikirim ke ekspedisi oleh tim workshop (${actorRole}).`
-        : `Nomor resi diisi/diubah menjadi ${v} oleh tim workshop (${actorRole}).`,
-      actorUserId,
-    });
   }
   if (cancel) {
     // Order yang sudah dibayar WAJIB lewat refund (mengembalikan stok +
@@ -432,12 +446,24 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
         }
       }
     }
+    const catOkEntries = parseCatalogStockOkMarkers(refundNotes);
+    const catRestoreEntries = isLatePaymentRefund
+      ? []
+      : catOkEntries.length > 0
+        ? catOkEntries
+        : !oversellFlag
+          ? parseCatalogStockMarkers(refundNotes)
+          : [];
+    const catRestoreText =
+      catRestoreEntries.length > 0
+        ? ` + katalog ${catRestoreEntries.map((e) => `${e.cpId}(${e.size}) +${e.qty}`).join(", ")}`
+        : "";
     const restoreNote = isLatePaymentRefund
       ? "Stok TIDAK di-restore: order sudah batal sebelum stok dipotong (late payment)."
-      : restoreMap.size > 0
+      : restoreMap.size > 0 || catRestoreEntries.length > 0
         ? `Stok dikembalikan otomatis: ${[...restoreMap.entries()]
             .map(([variantId, qty]) => `${variantId} +${qty}`)
-            .join(", ")}.`
+            .join(", ")}${catRestoreText}.`
         : oversellFlag
           ? "Stok TIDAK dikembalikan otomatis (order bertanda oversell; triase manual)."
           : "Tidak ada varian katalog yang perlu di-restore.";
@@ -509,7 +535,19 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     });
     // Kupon order late-payment sudah dikembalikan saat sweep membatalkan
     // order; restore kedua kali akan menggandakan kuota.
-    if (!isLatePaymentRefund) await restoreOrderCoupon();
+    if (!isLatePaymentRefund) {
+      for (const entry of catRestoreEntries) {
+        try {
+          const ok = await incrementCatalogStock(entry.cpId, entry.size, entry.qty);
+          if (!ok) {
+            console.warn(`[refund] Stok katalog ${entry.cpId}(${entry.size}) +${entry.qty} gagal dipulihkan (order ${order.orderNumber}).`);
+          }
+        } catch (e: any) {
+          console.warn(`[refund] Error pulihkan stok katalog ${entry.cpId}(${entry.size}):`, e?.message);
+        }
+      }
+      await restoreOrderCoupon();
+    }
   }
 
   // Aksi Review Desain Workshop (APPROVE / REQUEST_REVISION / REJECT)
@@ -548,94 +586,119 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       );
     }
 
+    if (order.status !== "DESIGN_REVIEW") {
+      return NextResponse.json(
+        { error: `Review desain hanya berlaku untuk order DESIGN_REVIEW (status saat ini: ${order.status}).` },
+        { status: 400 }
+      );
+    }
+
     if (action === "APPROVE") {
       const nextStatus = "PENDING_PAYMENT";
+      try {
+        assertTransition(actorRole, order.status, nextStatus);
+      } catch (e: any) {
+        return NextResponse.json({ error: e?.message || "Transisi tidak diizinkan" }, { status: 400 });
+      }
 
-      const race = await db
-        .update(Order)
-        .set({
+      const [race] = await db.batch([
+        db
+          .update(Order)
+          .set({
+            status: nextStatus,
+            reviewNote: noteText || "Desain telah disetujui workshop.",
+            reviewedBy: actorUserId,
+            reviewedAt: new Date(),
+          })
+          .where(and(eq(Order.id, order.id), eq(Order.status, "DESIGN_REVIEW"))),
+        db.insert(OrderStatusEvent).values({
+          id: nanoid(),
+          orderId: order.id,
           status: nextStatus,
-          reviewNote: noteText || "Desain telah disetujui workshop.",
-          reviewedBy: actorUserId,
-          reviewedAt: new Date(),
-        })
-        .where(and(eq(Order.id, order.id), eq(Order.status, order.status)));
+          note: `Desain disetujui oleh tim workshop (${actorRole}). Status dialihkan ke ${nextStatus}.`,
+          actorUserId,
+        }),
+      ]);
 
       if ((race.rowsAffected ?? 0) === 0) {
         return NextResponse.json({ error: "Status berubah, muat ulang dulu" }, { status: 409 });
       }
-
-      await db.insert(OrderStatusEvent).values({
-        id: nanoid(),
-        orderId: order.id,
-        status: nextStatus,
-        note: `Desain disetujui oleh tim workshop (${actorRole}). Status dialihkan ke ${nextStatus}.`,
-        actorUserId,
-      });
 
       return NextResponse.json({ success: true, status: nextStatus, message: "Desain berhasil disetujui!" });
     }
 
     if (action === "REQUEST_REVISION") {
       const reason = noteText || "Mohon periksa dan unggah ulang file desain beresolusi tinggi.";
-      const race = await db
-        .update(Order)
-        .set({
-          reviewNote: reason,
-          reviewedBy: actorUserId,
-          reviewedAt: new Date(),
-        })
-        .where(eq(Order.id, order.id));
+      const [race] = await db.batch([
+        db
+          .update(Order)
+          .set({
+            reviewNote: reason,
+            reviewedBy: actorUserId,
+            reviewedAt: new Date(),
+          })
+          .where(and(eq(Order.id, order.id), eq(Order.status, "DESIGN_REVIEW"))),
+        db.insert(OrderStatusEvent).values({
+          id: nanoid(),
+          orderId: order.id,
+          status: "DESIGN_REVIEW",
+          note: `[REVISI_DESAIN] ${reason}`,
+          actorUserId,
+        }),
+      ]);
 
       if ((race.rowsAffected ?? 0) === 0) {
         return NextResponse.json({ error: "Order tidak dapat diperbarui" }, { status: 409 });
       }
-
-      await db.insert(OrderStatusEvent).values({
-        id: nanoid(),
-        orderId: order.id,
-        status: order.status,
-        note: `[REVISI_DESAIN] ${reason}`,
-        actorUserId,
-      });
 
       return NextResponse.json({ success: true, message: "Permintaan revisi berhasil dikirim ke pelanggan." });
     }
 
     if (action === "REJECT") {
       const reason = noteText || "Desain ditolak oleh workshop (tidak memenuhi standar produksi).";
-      const race = await db
-        .update(Order)
-        .set({
+      try {
+        assertTransition(actorRole, order.status, "REJECTED");
+      } catch (e: any) {
+        return NextResponse.json({ error: e?.message || "Transisi tidak diizinkan" }, { status: 400 });
+      }
+
+      const [race] = await db.batch([
+        db
+          .update(Order)
+          .set({
+            status: "REJECTED",
+            reviewNote: reason,
+            reviewedBy: actorUserId,
+            reviewedAt: new Date(),
+          })
+          .where(and(eq(Order.id, order.id), eq(Order.status, "DESIGN_REVIEW"))),
+        db.insert(OrderStatusEvent).values({
+          id: nanoid(),
+          orderId: order.id,
           status: "REJECTED",
-          reviewNote: reason,
-          reviewedBy: actorUserId,
-          reviewedAt: new Date(),
-        })
-        .where(and(eq(Order.id, order.id), eq(Order.status, order.status)));
+          note: `Pesanan ditolak: ${reason}`,
+          actorUserId,
+        }),
+      ]);
 
       if ((race.rowsAffected ?? 0) === 0) {
         return NextResponse.json({ error: "Status berubah, muat ulang dulu" }, { status: 409 });
       }
-
-      await db.insert(OrderStatusEvent).values({
-        id: nanoid(),
-        orderId: order.id,
-        status: "REJECTED",
-        note: `Pesanan ditolak: ${reason}`,
-        actorUserId,
-      });
 
       await restoreOrderCoupon();
       return NextResponse.json({ success: true, status: "REJECTED", message: "Pesanan ditolak." });
     }
   }
 
-  // SHIPPED tanpa resi tidak boleh lewat jalur generik (dulu lolos karena
-  // kondisi hanya mengarahkan SHIPPED+resi ke blok validasi resi).
-  if (status === "SHIPPED" && trackingNumber === undefined) {
+  // SHIPPED wajib resi HANYA untuk ekspedisi eksternal (FREE_MAKASSAR antar tim & PICKUP tidak butuh resi).
+  if (
+    status === "SHIPPED" &&
+    trackingNumber === undefined &&
+    order.deliveryMethod === "EXPEDITION_MANUAL" &&
+    !order.trackingNumber
+  ) {
     return NextResponse.json(
-      { error: "Status SHIPPED wajib disertai nomor resi yang valid." },
+      { error: "Status SHIPPED untuk ekspedisi wajib disertai nomor resi yang valid." },
       { status: 400 }
     );
   }
@@ -705,6 +768,43 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       note: `Status diubah menjadi ${status} oleh tim workshop (${actorRole || "STAFF"}).`,
       actorUserId,
     });
+
+    if (["READY_TO_SHIP", "SHIPPED", "DELIVERED", "COMPLETED"].includes(status)) {
+      try {
+        const [{ sendUserPushNotification }, { sendOrderStatusEmail }, { siteUrl }] = await Promise.all([
+          import("@/lib/notifications/fcm"),
+          import("@/lib/notifications/email"),
+          import("@/lib/siteUrl"),
+        ]);
+        const buyer = await db.query.User.findFirst({
+          where: (t, { eq: eqFn }) => eqFn(t.id, order.userId),
+          columns: { email: true, name: true },
+        });
+        const labelMap: Record<string, string> = {
+          READY_TO_SHIP: "Pesanan Siap Dikirim / Diambil",
+          SHIPPED: `Paket Dikirim${trackingNumber ? ` (Resi: ${trackingNumber})` : ""}`,
+          DELIVERED: "Paket Telah Diterima",
+          COMPLETED: "Pesanan Selesai",
+        };
+        const title = labelMap[status] || `Update Pesanan: ${status}`;
+        const body = `Status pesanan ${order.orderNumber} diperbarui: ${title}.`;
+        await Promise.allSettled([
+          sendUserPushNotification({
+            userId: order.userId,
+            title,
+            body,
+            data: { orderId: order.id, status },
+          }),
+          sendOrderStatusEmail(buyer?.email, {
+            orderNumber: order.orderNumber,
+            recipientName: buyer?.name,
+            heading: title,
+            message: body,
+            orderUrl: `${siteUrl()}/orders/${order.id}`,
+          }),
+        ]);
+      } catch {}
+    }
   }
   return NextResponse.json({ success: true });
 }

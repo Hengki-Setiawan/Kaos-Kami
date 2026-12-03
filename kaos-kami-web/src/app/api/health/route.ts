@@ -42,21 +42,42 @@ export async function GET(req: Request) {
     checks.ratelimit = { ok: false };
   }
 
-  // R2: HEAD file statis publik (tanpa token, tanpa bocor).
+  // R2: prioritas Workers native R2_ASSETS binding (0 subrequest & bebas DNS ISP),
+  // fallback HEAD ke R2_PUBLIC_URL untuk runtime Node/lokal.
   try {
     const t0 = Date.now();
-    const pub = process.env.R2_PUBLIC_URL;
-    if (!pub) {
-      checks.r2 = { ok: false, note: "no public url configured" };
-    } else {
-      const ctrl = new AbortController();
-      const t = setTimeout(() => ctrl.abort(), 5000);
-      const res = await fetch(`${pub.replace(/\/+$/, "")}/brand/favicon.png`, {
-        method: "HEAD",
-        signal: ctrl.signal,
-      });
-      clearTimeout(t);
-      checks.r2 = { ok: res.ok, ms: Date.now() - t0 };
+    let checkedViaBinding = false;
+    try {
+      const { getCloudflareContext } = await import("@opennextjs/cloudflare");
+      const getCtx = getCloudflareContext as unknown as (o?: { async: false }) => {
+        env: Record<string, unknown>;
+      };
+      const r2Binding = getCtx({ async: false })?.env?.R2_ASSETS as
+        | { list?: (opts?: { limit?: number }) => Promise<unknown> }
+        | undefined;
+      if (r2Binding && typeof r2Binding.list === "function") {
+        await r2Binding.list({ limit: 1 });
+        checks.r2 = { ok: true, ms: Date.now() - t0, note: "binding" };
+        checkedViaBinding = true;
+      }
+    } catch {
+      // Di luar Workers request scope — lanjut fallback public URL
+    }
+
+    if (!checkedViaBinding) {
+      const pub = process.env.R2_PUBLIC_URL;
+      if (!pub) {
+        checks.r2 = { ok: false, note: "no public url configured" };
+      } else {
+        const ctrl = new AbortController();
+        const t = setTimeout(() => ctrl.abort(), 5000);
+        const res = await fetch(`${pub.replace(/\/+$/, "")}/brand/favicon.png`, {
+          method: "HEAD",
+          signal: ctrl.signal,
+        });
+        clearTimeout(t);
+        checks.r2 = { ok: res.ok, ms: Date.now() - t0, note: "public-url" };
+      }
     }
   } catch {
     checks.r2 = { ok: false };

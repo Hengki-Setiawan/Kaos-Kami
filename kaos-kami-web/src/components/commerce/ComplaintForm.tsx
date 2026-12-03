@@ -49,10 +49,10 @@ export function ComplaintForm({ orderId }: { orderId: string }) {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="px-3.5 py-1.5 rounded-xl bg-surface border border-border-subtle hover:border-amber-500 text-text-muted hover:text-amber-400 font-bold transition-all flex items-center gap-1.5 text-xs"
+        className="px-3.5 py-2 rounded-xl bg-surface border border-border-subtle hover:border-amber-500 text-text-muted hover:text-amber-500 font-semibold transition-colors flex items-center gap-1.5 text-xs cursor-pointer"
       >
         <MessageCircleWarning size={13} />
-        <span>LAPOR MASALAH</span>
+        <span>Lapor Masalah</span>
       </button>
     );
   }
@@ -67,7 +67,7 @@ export function ComplaintForm({ orderId }: { orderId: string }) {
             type="button"
             onClick={() => setCategory(c.id)}
             aria-pressed={category === c.id}
-            className={`text-left px-3 py-2 rounded-lg border text-[11px] font-bold transition-all ${
+            className={`text-left px-3 py-2 rounded-lg border text-[11px] font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] ${
               category === c.id
                 ? "bg-amber-500/15 border-amber-500 text-amber-300"
                 : "bg-canvas border-border-subtle text-text-muted hover:text-text-primary"

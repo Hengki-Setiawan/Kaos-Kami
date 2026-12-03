@@ -35,4 +35,20 @@ describe("dbRetry: withBusyRetry", () => {
     await expect(withBusyRetry(fn, { maxRetries: 3, baseDelayMs: 5 })).rejects.toThrow("SQLITE_BUSY");
     expect(fn).toHaveBeenCalledTimes(3);
   });
+
+  it("melakukan retry saat terjadi transient ConnectTimeoutError dari libSQL Edge", async () => {
+    let callCount = 0;
+    const fn = vi.fn().mockImplementation(async () => {
+      callCount++;
+      if (callCount === 1) {
+        const err: any = new Error("Failed query: fetch failed");
+        err.cause = { code: "UND_ERR_CONNECT_TIMEOUT", message: "Connect Timeout Error" };
+        throw err;
+      }
+      return "OK";
+    });
+    const result = await withBusyRetry(fn, { maxRetries: 3, baseDelayMs: 5 });
+    expect(result).toBe("OK");
+    expect(fn).toHaveBeenCalledTimes(2);
+  });
 });

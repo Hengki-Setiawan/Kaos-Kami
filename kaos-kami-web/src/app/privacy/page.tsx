@@ -6,6 +6,7 @@ import { SHOP_WHATSAPP } from "@/lib/shop";
 export const metadata = {
   title: "Kebijakan Privasi · Kaos Kami Makassar",
   description: "Kebijakan privasi platform sablon DTF Kaos Kami.",
+  alternates: { canonical: "/privacy" },
 };
 
 // Tanggal dinamis (audit H3) — mengikuti waktu build, bukan hardcode.

@@ -37,21 +37,21 @@ interface NavItem {
 }
 
 const PRIMARY_LINKS: NavItem[] = [
-  { href: "/admin", label: "Pusat Pesanan", icon: ShoppingBag, roleLimit: ["ADMIN", "SUPER_ADMIN"] },
-  { href: "/admin/production", label: "Workshop Sablon DTF", icon: Layers, roleLimit: ["ADMIN", "SUPER_ADMIN", "PRODUCTION_STAFF"] },
-  { href: "/admin/gang-sheet", label: "Gang Sheet Roll DTF", icon: Printer, roleLimit: ["ADMIN", "SUPER_ADMIN", "PRODUCTION_STAFF"] },
-  { href: "/admin/deliveries", label: "Hub Pengiriman & Kurir", icon: Truck, roleLimit: ["ADMIN", "SUPER_ADMIN", "COURIER"] },
-  { href: "/admin/chat", label: "Chat & Pesan Pelanggan", icon: MessageSquare, roleLimit: ["ADMIN", "SUPER_ADMIN"] },
+  { href: "/admin", label: "Ringkasan", icon: Package, roleLimit: ["ADMIN", "SUPER_ADMIN"] },
+  { href: "/admin/orders", label: "Pesanan", icon: ShoppingBag, roleLimit: ["ADMIN", "SUPER_ADMIN"] },
+  { href: "/admin/production", label: "Produksi & Sablon", icon: Layers, roleLimit: ["ADMIN", "SUPER_ADMIN", "PRODUCTION_STAFF"] },
+  { href: "/admin/gang-sheet", label: "Gang Sheet Roll", icon: Printer, roleLimit: ["ADMIN", "SUPER_ADMIN", "PRODUCTION_STAFF"] },
+  { href: "/admin/deliveries", label: "Pengiriman", icon: Truck, roleLimit: ["ADMIN", "SUPER_ADMIN", "COURIER"] },
 ];
 
 const MODULE_LINKS: NavItem[] = [
-  { href: "/admin/catalog", label: "Katalog & Stok Bahan", icon: Package, roleLimit: ["ADMIN", "SUPER_ADMIN"] },
-  { href: "/admin/coupons", label: "Kupon & Diskon Promo", icon: Tag, roleLimit: ["ADMIN", "SUPER_ADMIN"] },
-  { href: "/admin/shipping", label: "Tarif & Zona Ongkir", icon: MapPin, roleLimit: ["ADMIN", "SUPER_ADMIN"] },
-  { href: "/admin/cms", label: "Konten Website (CMS)", icon: Sliders, roleLimit: ["ADMIN", "SUPER_ADMIN"] },
-  { href: "/admin/customers", label: "Database Pelanggan", icon: Users, roleLimit: ["ADMIN", "SUPER_ADMIN"] },
-  { href: "/admin/laporan", label: "Laporan Finansial & QC", icon: BarChart3, roleLimit: ["ADMIN", "SUPER_ADMIN"] },
-  { href: "/admin/settings", label: "Pengaturan & Analitik", icon: Settings, roleLimit: ["ADMIN", "SUPER_ADMIN"] },
+  { href: "/admin/distro-catalog", label: "Produk Toko", icon: Sparkles, roleLimit: ["ADMIN", "SUPER_ADMIN"] },
+  { href: "/admin/inventory", label: "Stok & Harga 3D", icon: Package, roleLimit: ["ADMIN", "SUPER_ADMIN", "PRODUCTION_STAFF"] },
+  { href: "/admin/coupons", label: "Kupon Promo", icon: Tag, roleLimit: ["ADMIN", "SUPER_ADMIN"] },
+  { href: "/admin/cms", label: "Konten Website", icon: Sliders, roleLimit: ["ADMIN", "SUPER_ADMIN"] },
+  { href: "/admin/laporan", label: "Laporan & Ekspor", icon: BarChart3, roleLimit: ["ADMIN", "SUPER_ADMIN"] },
+  { href: "/admin/shipping", label: "Ongkir & Zona", icon: MapPin, roleLimit: ["ADMIN", "SUPER_ADMIN"] },
+  { href: "/admin/settings", label: "Pengaturan", icon: Settings, roleLimit: ["ADMIN", "SUPER_ADMIN"] },
 ];
 
 /** ── 1. TOMBOL HAMBURGER HEADER HP ── */
@@ -62,7 +62,7 @@ export function AdminMobileNavTrigger() {
       type="button"
       onClick={openDrawer}
       aria-label="Buka menu navigasi admin"
-      className="p-2 -ml-1 rounded-xl text-text-muted hover:text-text-primary hover:bg-black/5 dark:hover:bg-white/5 transition-all flex items-center justify-center cursor-pointer shrink-0"
+      className="p-2 -ml-1 rounded-xl text-text-muted hover:text-text-primary hover:bg-black/5 dark:hover:bg-white/5 transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center justify-center cursor-pointer shrink-0"
     >
       <Menu size={20} />
     </button>
@@ -82,7 +82,7 @@ export function AdminMobileBottomNav() {
 
   return (
     <nav
-      className="fixed bottom-0 left-0 right-0 h-16 bg-surface/95 backdrop-blur-md border-t border-border-subtle z-40 md:hidden flex items-center justify-around px-2 font-sans select-none"
+      className="fixed bottom-0 left-0 right-0 h-16 bg-white dark:bg-[#0B0C10] border-t border-border-subtle z-40 md:hidden flex items-center justify-around px-2 font-sans select-none"
       aria-label="Navigasi Bawah Cepat"
     >
       {/* Tab 1: Pesanan */}
@@ -227,7 +227,7 @@ export function AdminMobileDrawer({ role }: { role?: string | null }) {
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[100] flex md:hidden animate-fade-in font-sans"
+      className="fixed inset-0 z-[100] flex md:hidden animate-fadeIn font-sans"
       role="dialog"
       aria-modal="true"
       aria-label="Menu navigasi mobile"
@@ -238,15 +238,17 @@ export function AdminMobileDrawer({ role }: { role?: string | null }) {
         onClick={closeDrawer}
       />
 
-      {/* Drawer Panel Solid Opaque dari Sisi Kiri */}
-      <div className="relative w-[85vw] max-w-xs h-full bg-[#18181b] text-zinc-100 border-r border-zinc-800 flex flex-col shadow-2xl z-10">
+      {/* Drawer Panel Adaptif Tema dari Sisi Kiri (100% solid anti tembus pandang) */}
+      <div className="relative w-[85vw] max-w-xs h-full bg-white dark:bg-[#0B0C10] text-text-primary border-r border-border-subtle flex flex-col shadow-2xl z-10">
         {/* Header Drawer */}
-        <div className="p-4 border-b border-zinc-800 flex items-center justify-between gap-3 bg-zinc-900/60 shrink-0">
+        <div className="p-4 border-b border-border-subtle flex items-center justify-between gap-3 bg-canvas/60 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/brand/logo-white-clean.png" alt="Kaos Kami" className="h-6 w-auto object-contain shrink-0" />
+            <img src="/brand/logo-white-clean.png" alt="Kaos Kami" className="h-6 w-auto object-contain shrink-0 logo-dark-mode" />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/brand/logo-black-clean.png" alt="Kaos Kami" className="h-6 w-auto object-contain shrink-0 logo-light-mode" />
             <div className="min-w-0">
-              <span className="font-bold text-xs text-white block leading-none truncate">
+              <span className="font-bold text-xs text-text-primary block leading-none truncate">
                 Kaos Kami
               </span>
               <span className="text-[10px] text-brand-accent font-semibold leading-none mt-1 block">
@@ -258,7 +260,7 @@ export function AdminMobileDrawer({ role }: { role?: string | null }) {
           <button
             type="button"
             onClick={closeDrawer}
-            className="w-8 h-8 rounded-xl bg-zinc-800/80 hover:bg-zinc-700 flex items-center justify-center text-zinc-300 hover:text-white transition-all cursor-pointer shrink-0"
+            className="w-9 h-9 rounded-xl bg-surface-elevated hover:border-border-strong border border-border-subtle flex items-center justify-center text-text-muted hover:text-text-primary transition-colors cursor-pointer shrink-0"
             aria-label="Tutup menu"
           >
             <X size={16} />
@@ -266,7 +268,7 @@ export function AdminMobileDrawer({ role }: { role?: string | null }) {
         </div>
 
         {/* Sub-Header: Health Status Pill */}
-        <div className="px-4 py-2 border-b border-zinc-800/80 flex items-center justify-between text-[11px] text-zinc-400 bg-zinc-900/30 shrink-0">
+        <div className="px-4 py-2 border-b border-border-subtle flex items-center justify-between text-[11px] text-text-muted bg-canvas/30 shrink-0">
           <span className="font-medium">Status Operasional</span>
           <AdminHealthPill />
         </div>
@@ -275,7 +277,7 @@ export function AdminMobileDrawer({ role }: { role?: string | null }) {
         <div className="flex-1 min-h-0 overflow-y-auto p-3 space-y-4 text-xs">
           {/* Grup 1: Operasional Inti */}
           <div className="space-y-1">
-            <span className="px-2.5 text-[10px] font-bold text-zinc-400 uppercase tracking-wider block">
+            <span className="px-2.5 text-[10px] font-bold text-text-muted uppercase tracking-wider block">
               Operasional Inti
             </span>
             <nav className="space-y-0.5">
@@ -286,14 +288,14 @@ export function AdminMobileDrawer({ role }: { role?: string | null }) {
                     key={href}
                     href={href}
                     onClick={closeDrawer}
-                    className={`flex items-center justify-between px-3 py-2.5 rounded-xl font-semibold transition-all ${
+                    className={`flex items-center justify-between px-3 py-2.5 rounded-xl font-semibold transition-colors ${
                       active
-                        ? "bg-brand-accent/20 text-brand-accent border border-brand-accent/40 shadow-xs"
-                        : "text-zinc-300 hover:text-white hover:bg-zinc-800/60"
+                        ? "bg-brand-accent/15 text-brand-accent border border-brand-accent/35 shadow-xs"
+                        : "text-text-muted hover:text-text-primary hover:bg-surface-elevated"
                     }`}
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <Icon size={16} className={active ? "text-brand-accent" : "text-zinc-400"} />
+                      <Icon size={16} className={active ? "text-brand-accent" : "text-text-muted"} />
                       <span className="truncate">{label}</span>
                     </div>
                     <ChevronRight size={13} className="opacity-40" />
@@ -304,8 +306,8 @@ export function AdminMobileDrawer({ role }: { role?: string | null }) {
           </div>
 
           {/* Grup 2: Modul & Inventaris */}
-          <div className="space-y-1 pt-2 border-t border-zinc-800/80">
-            <span className="px-2.5 text-[10px] font-bold text-zinc-400 uppercase tracking-wider block">
+          <div className="space-y-1 pt-2 border-t border-border-subtle">
+            <span className="px-2.5 text-[10px] font-bold text-text-muted uppercase tracking-wider block">
               Modul & Pengaturan
             </span>
             <nav className="space-y-0.5">
@@ -316,14 +318,14 @@ export function AdminMobileDrawer({ role }: { role?: string | null }) {
                     key={href}
                     href={href}
                     onClick={closeDrawer}
-                    className={`flex items-center justify-between px-3 py-2.5 rounded-xl font-medium transition-all ${
+                    className={`flex items-center justify-between px-3 py-2.5 rounded-xl font-medium transition-colors ${
                       active
-                        ? "bg-brand-accent/20 text-brand-accent border border-brand-accent/40 font-semibold shadow-xs"
-                        : "text-zinc-300 hover:text-white hover:bg-zinc-800/60"
+                        ? "bg-brand-accent/15 text-brand-accent border border-brand-accent/35 font-semibold shadow-xs"
+                        : "text-text-muted hover:text-text-primary hover:bg-surface-elevated"
                     }`}
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <Icon size={15} className={active ? "text-brand-accent" : "text-zinc-400"} />
+                      <Icon size={15} className={active ? "text-brand-accent" : "text-text-muted"} />
                       <span className="truncate text-xs">{label}</span>
                     </div>
                     <ChevronRight size={12} className="opacity-40" />
@@ -334,8 +336,8 @@ export function AdminMobileDrawer({ role }: { role?: string | null }) {
           </div>
 
           {/* Grup 3: Pintasan Pratinjau */}
-          <div className="space-y-1 pt-2 border-t border-zinc-800/80">
-            <span className="px-2.5 text-[10px] font-bold text-zinc-400 uppercase tracking-wider block">
+          <div className="space-y-1 pt-2 border-t border-border-subtle">
+            <span className="px-2.5 text-[10px] font-bold text-text-muted uppercase tracking-wider block">
               Pintasan Pratinjau
             </span>
             <div className="space-y-0.5">
@@ -343,10 +345,10 @@ export function AdminMobileDrawer({ role }: { role?: string | null }) {
                 href="/studio"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center justify-between px-3 py-2 rounded-xl text-zinc-400 hover:text-white hover:bg-zinc-800/60 transition-all text-xs"
+                className="flex items-center justify-between px-3 py-2 rounded-xl text-text-muted hover:text-text-primary hover:bg-surface-elevated transition-colors text-xs"
               >
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <Sparkles size={14} className="text-amber-400" />
+                  <Sparkles size={14} className="text-amber-500" />
                   <span>Studio 3D Mockup</span>
                 </div>
                 <ExternalLink size={12} className="opacity-60" />
@@ -355,10 +357,10 @@ export function AdminMobileDrawer({ role }: { role?: string | null }) {
                 href="/"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center justify-between px-3 py-2 rounded-xl text-zinc-400 hover:text-white hover:bg-zinc-800/60 transition-all text-xs"
+                className="flex items-center justify-between px-3 py-2 rounded-xl text-text-muted hover:text-text-primary hover:bg-surface-elevated transition-colors text-xs"
               >
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <ShoppingBag size={14} className="text-emerald-400" />
+                  <ShoppingBag size={14} className="text-emerald-500" />
                   <span>Halaman Toko Web</span>
                 </div>
                 <ExternalLink size={12} className="opacity-60" />
@@ -368,17 +370,17 @@ export function AdminMobileDrawer({ role }: { role?: string | null }) {
         </div>
 
         {/* Drawer Footer: User Profile & Logout */}
-        <div className="p-3 border-t border-zinc-800 space-y-2 shrink-0 bg-zinc-900/60">
+        <div className="p-3 border-t border-border-subtle space-y-2 shrink-0 bg-canvas/60">
           <div className="flex items-center gap-2.5 px-2">
-            <div className="w-8 h-8 rounded-xl bg-brand-accent/20 border border-brand-accent/40 flex items-center justify-center text-brand-accent font-bold text-xs shrink-0">
+            <div className="w-8 h-8 rounded-xl bg-brand-accent/15 border border-brand-accent/35 flex items-center justify-center text-brand-accent font-bold text-xs shrink-0">
               {roleShort}
             </div>
             <div className="overflow-hidden min-w-0 flex-1">
-              <span className="block text-white font-bold text-xs leading-none truncate">
+              <span className="block text-text-primary font-bold text-xs leading-none truncate">
                 {roleLabel}
               </span>
-              <span className="flex items-center gap-1.5 text-[10px] text-emerald-400 mt-1">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
+              <span className="flex items-center gap-1.5 text-[10px] text-emerald-600 dark:text-emerald-400 mt-1">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
                 <span>Sesi Aktif</span>
               </span>
             </div>
@@ -388,7 +390,7 @@ export function AdminMobileDrawer({ role }: { role?: string | null }) {
             type="button"
             onClick={() => setAskingLogout(true)}
             disabled={busy}
-            className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-xl bg-zinc-800/80 border border-zinc-700/60 text-zinc-300 hover:text-rose-400 hover:border-rose-500/40 transition-all text-xs font-bold cursor-pointer"
+            className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-xl bg-surface-elevated border border-border-subtle text-text-muted hover:text-rose-600 dark:hover:text-rose-400 hover:border-rose-500/40 transition-colors text-xs font-bold cursor-pointer"
           >
             <LogOut size={13} />
             <span>{busy ? "Mengakhiri sesi..." : "Keluar Panel Admin"}</span>

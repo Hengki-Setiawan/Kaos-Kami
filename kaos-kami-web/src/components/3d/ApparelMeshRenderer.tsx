@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef, lazy, Suspense, useEffect } from "react";
+import React, { useRef, lazy, Suspense, useEffect, useDeferredValue } from "react";
 import * as THREE from "three";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useConfiguratorStore } from "@/store/useConfiguratorStore";
@@ -16,6 +16,7 @@ const CrewneckModel = lazy(() => import("./CrewneckModel").then((m) => ({ defaul
 const CapModel = lazy(() => import("./CapModel").then((m) => ({ default: m.CapModel })));
 const PantsModel = lazy(() => import("./PantsModel").then((m) => ({ default: m.PantsModel })));
 const ShortsModel = lazy(() => import("./ShortsModel").then((m) => ({ default: m.ShortsModel })));
+const MannequinModel = lazy(() => import("./MannequinModel").then((m) => ({ default: m.MannequinModel })));
 
 import { Html } from "@react-three/drei";
 import { RotateCw } from "lucide-react";
@@ -26,24 +27,52 @@ import { getApparelSizeScaleFactors } from "@/lib/apparelSizing";
 function ApparelLoadingFallback() {
   return (
     <Html center pointerEvents="none" zIndexRange={[60, 0]}>
-      <div className="flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-surface/85 backdrop-blur-md border border-brand-accent/40 text-text-primary font-mono text-xs shadow-lg animate-pulse whitespace-nowrap">
+      <div className="flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-surface/90 backdrop-blur-md border border-brand-accent/40 text-text-primary font-sans text-xs shadow-lg whitespace-nowrap">
         <RotateCw size={13} className="animate-spin text-brand-accent" />
-        <span className="font-bold text-[11px]">Memuat Model 3D…</span>
+        <span className="font-semibold text-[11px]">Memuat Model 3D…</span>
       </div>
     </Html>
   );
 }
 
-/** Melaporkan kesiapan model 3D aktual pasca-WebGL benar-benar merender frame ke GPU */
-function ModelReadyReporter() {
+/**
+ * Melaporkan kesiapan model 3D aktual pasca-WebGL benar-benar merender mesh bergometrinya ke GPU.
+ * Ditempatkan di dalam <Suspense> bersama model agar tidak pernah terpicu saat GLB masih mengunduh.
+ */
+function ModelReadyReporter({
+  modelGroupRef,
+  activeApparel,
+}: {
+  modelGroupRef: React.RefObject<THREE.Group | null>;
+  activeApparel: string;
+}) {
   const setIsStudio3DReady = useConfiguratorStore((s) => s.setIsStudio3DReady);
+  const setStudioLoadProgress = useConfiguratorStore((s) => s.setStudioLoadProgress);
   const invalidate = useThree((s) => s.invalidate);
   const renderedFrames = useRef(0);
+  const completedRef = useRef(false);
 
   useFrame(() => {
+    if (completedRef.current) return;
+    let hasGeometryMesh = false;
+    modelGroupRef.current?.traverse((obj) => {
+      if ((obj as any).isMesh && (obj as any).geometry) {
+        hasGeometryMesh = true;
+      }
+    });
+    if (!hasGeometryMesh) {
+      // Minta frame berikut sampai mesh selesai di-mount
+      invalidate();
+      return;
+    }
     if (renderedFrames.current < 2) {
-      renderedFrames.current++;
-      if (renderedFrames.current === 2) {
+      renderedFrames.current += 1;
+      if (renderedFrames.current === 1) {
+        setStudioLoadProgress(96);
+        invalidate();
+      } else if (renderedFrames.current === 2) {
+        completedRef.current = true;
+        setStudioLoadProgress(100);
         setIsStudio3DReady(true);
       }
     }
@@ -51,12 +80,12 @@ function ModelReadyReporter() {
 
   useEffect(() => {
     renderedFrames.current = 0;
-    // Paksa invalidate agar useFrame terpicu render frame 1 & 2
+    completedRef.current = false;
     invalidate();
     return () => {
       setIsStudio3DReady(false);
     };
-  }, [setIsStudio3DReady, invalidate]);
+  }, [activeApparel, setIsStudio3DReady, invalidate]);
 
   return null;
 }
@@ -70,6 +99,7 @@ export const ApparelMeshRenderer: React.FC = () => {
     isMobile,
     isRotating,
     selectedSize,
+    showMannequin,
   } = useConfiguratorStore(
     useShallow((s) => ({
       activeApparel: s.activeApparel,
@@ -79,6 +109,7 @@ export const ApparelMeshRenderer: React.FC = () => {
       isMobile: s.isMobile,
       isRotating: s.isRotating,
       selectedSize: s.selectedSize,
+      showMannequin: s.showMannequin,
     }))
   );
 
@@ -98,29 +129,33 @@ export const ApparelMeshRenderer: React.FC = () => {
 
       if (activePhase === 1) {
         const posX = isMobile ? 0 : 0.95;
-        const posY = isMobile ? -0.02 : 0.08;
-        const scale = isMobile ? 1.35 : 1.70;
+        const posY = isMobile ? 0.28 : 0.08;
+        const scale = isMobile ? 0.96 : 1.70;
         targetStoryPos.current.set(posX, posY + floatY, 0);
         targetStoryRot.current.set(0.04, -0.22, 0);
         targetStoryScale.current = scale;
       } else if (activePhase === 2) {
-        targetStoryPos.current.set(0.78, 0.06 + floatY * 0.5, 0.05);
+        targetStoryPos.current.set(isMobile ? 0 : 0.78, isMobile ? 0.34 : 0.06 + floatY * 0.5, 0.05);
         targetStoryRot.current.set(0.04, -Math.PI, 0);
-        targetStoryScale.current = 1.55;
+        targetStoryScale.current = isMobile ? 0.90 : 1.55;
       } else if (activePhase === 3) {
-        targetStoryPos.current.set(-0.82, 0.04 + floatY, 0);
-        targetStoryRot.current.set(0.04, 0.18, 0);
-        targetStoryScale.current = 1.55;
+        targetStoryPos.current.set(isMobile ? 0 : -0.68, isMobile ? 0.32 : 0.03 + floatY, 0);
+        targetStoryRot.current.set(0.04, 0.22, 0);
+        targetStoryScale.current = isMobile ? 0.94 : 1.66;
       } else {
         targetStoryPos.current.set(0, 0.02 + floatY, 0);
         targetStoryRot.current.set(0, 0, 0);
-        targetStoryScale.current = 1.45;
+        targetStoryScale.current = isMobile ? 0.95 : 1.45;
       }
 
       const lerpFactor = Math.min(delta * 5.0, 1.0);
       groupRef.current.position.lerp(targetStoryPos.current, lerpFactor);
       groupRef.current.rotation.x = THREE.MathUtils.lerp(groupRef.current.rotation.x, targetStoryRot.current.x, lerpFactor);
-      groupRef.current.rotation.y = THREE.MathUtils.lerp(groupRef.current.rotation.y, targetStoryRot.current.y, lerpFactor);
+      if (isRotating) {
+        groupRef.current.rotation.y += delta * 0.75;
+      } else {
+        groupRef.current.rotation.y = THREE.MathUtils.lerp(groupRef.current.rotation.y, targetStoryRot.current.y, lerpFactor);
+      }
       groupRef.current.rotation.z = THREE.MathUtils.lerp(groupRef.current.rotation.z, targetStoryRot.current.z, lerpFactor);
 
       const currentScale = groupRef.current.scale.x;
@@ -176,8 +211,21 @@ export const ApparelMeshRenderer: React.FC = () => {
     }
   });
 
+  const testLabMode = useConfiguratorStore((s) => s.testLabMode);
+  const isGhostClothSim =
+    testLabMode === "ghost_walk" ||
+    testLabMode === "ghost_run" ||
+    testLabMode === "fold" ||
+    testLabMode === "stitch" ||
+    testLabMode === "heatmap";
+  const deferredApparel = useDeferredValue(activeApparel);
+  const canShowOnMannequin = showMannequin || isGhostClothSim;
+
   const renderApparel = () => {
-    switch (activeApparel) {
+    if (canShowOnMannequin) {
+      return <MannequinModel />;
+    }
+    switch (deferredApparel) {
       case "hoodie":
         return <HoodieModel />;
       case "crewneck":
@@ -206,9 +254,9 @@ export const ApparelMeshRenderer: React.FC = () => {
         <group ref={apparelMotionGroupRef}>
           {renderApparel()}
         </group>
-        <ModelReadyReporter />
+        <ModelReadyReporter modelGroupRef={apparelMotionGroupRef} activeApparel={activeApparel} />
       </Suspense>
-      <DecalGizmo surfaceZ={surfaceZ} />
+      {!canShowOnMannequin && <DecalGizmo surfaceZ={surfaceZ} />}
     </group>
   );
 };

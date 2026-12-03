@@ -19,6 +19,7 @@ import {
   ExternalLink,
 } from "lucide-react";
 import { safeJsonArray } from "@/lib/json";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 
 export interface DistroProductItem {
   id: string;
@@ -30,6 +31,7 @@ export interface DistroProductItem {
   basePriceIdr: number;
   images: string; // JSON string
   sizes: string; // JSON string
+  sizeStocks?: Record<string, number>;
   tags: string | null;
   isFeatured: boolean | number;
   isActive: boolean | number;
@@ -51,7 +53,7 @@ const APPAREL_CATEGORIES = [
   { slug: "shorts", label: "Celana Pendek" },
 ];
 
-const AVAILABLE_SIZES = ["S", "M", "L", "XL", "XXL"];
+const AVAILABLE_SIZES = ["S", "M", "L", "XL", "XXL", "XXXL", "4XL"];
 
 export const COLOR_PRESETS = [
   { name: "Hitam Onyx", hex: "#121214" },
@@ -90,6 +92,10 @@ export function DistroCatalogManager({ initialProducts }: DistroCatalogManagerPr
     printSize: "A4", // A6 | A5 | A4 | A3
     printPosition: "chest_center", // chest_center | chest_left
     selectedSizes: ["S", "M", "L", "XL", "XXL"],
+    sizeStocks: { S: 25, M: 25, L: 25, XL: 25, XXL: 25 } as Record<string, number>,
+    shopeeUrl: "",
+    extraImages: [] as string[],
+    extraTags: {} as Record<string, unknown>,
     isActive: true,
     isFeatured: false,
   });
@@ -130,6 +136,15 @@ export function DistroCatalogManager({ initialProducts }: DistroCatalogManagerPr
       rawImages[0] ||
       "/products/tshirt-orange-makassar.jpg";
 
+    const extraTags: Record<string, unknown> = {};
+    if (parsedTags && typeof parsedTags === "object" && !Array.isArray(parsedTags)) {
+      for (const [k, v] of Object.entries(parsedTags)) {
+        if (!["colorHex", "frontDecalUrl", "backDecalUrl", "printSize", "printPosition", "mockupSnapshotUrl", "shopeeUrl"].includes(k)) {
+          extraTags[k] = v;
+        }
+      }
+    }
+
     setEditingProduct(p);
     setFormData({
       name: p.name,
@@ -146,6 +161,15 @@ export function DistroCatalogManager({ initialProducts }: DistroCatalogManagerPr
       printSize,
       printPosition,
       selectedSizes: rawSizes,
+      sizeStocks: Object.fromEntries(
+        rawSizes.map((sz) => {
+          const norm = sz.trim().toUpperCase();
+          return [norm, p.sizeStocks?.[norm] ?? 25];
+        })
+      ),
+      shopeeUrl: typeof parsedTags?.shopeeUrl === "string" ? parsedTags.shopeeUrl : "",
+      extraImages: rawImages.slice(1),
+      extraTags,
       isActive: Boolean(p.isActive),
       isFeatured: Boolean(p.isFeatured),
     });
@@ -168,6 +192,10 @@ export function DistroCatalogManager({ initialProducts }: DistroCatalogManagerPr
       printSize: "A4",
       printPosition: "chest_center",
       selectedSizes: ["S", "M", "L", "XL", "XXL"],
+      sizeStocks: { S: 25, M: 25, L: 25, XL: 25, XXL: 25 },
+      shopeeUrl: "",
+      extraImages: [],
+      extraTags: {},
       isActive: true,
       isFeatured: false,
     });
@@ -237,13 +265,22 @@ export function DistroCatalogManager({ initialProducts }: DistroCatalogManagerPr
     if (formData.selectedSizes.length === 0) return showToast("Pilih minimal 1 ukuran yang tersedia", "error");
 
     const tagsPayload = {
+      ...(formData.extraTags || {}),
       colorHex: formData.colorHex,
       frontDecalUrl: formData.frontDecalUrl || null,
       backDecalUrl: formData.backDecalUrl || null,
       printSize: formData.printSize || "A4",
       printPosition: formData.printPosition || "chest_center",
       mockupSnapshotUrl: formData.mockup3dSnapshotUrl || null,
+      ...(formData.shopeeUrl.trim() ? { shopeeUrl: formData.shopeeUrl.trim() } : {}),
     };
+    const mergedImages = [formData.imageUrl.trim(), ...(formData.extraImages || [])].filter(Boolean);
+
+    const normalizedSizeStocks: Record<string, number> = {};
+    for (const sz of formData.selectedSizes) {
+      const k = sz.trim().toUpperCase();
+      normalizedSizeStocks[k] = Math.max(0, Math.floor(Number(formData.sizeStocks?.[k] ?? 25)));
+    }
 
     setIsSubmitting(true);
     try {
@@ -260,8 +297,9 @@ export function DistroCatalogManager({ initialProducts }: DistroCatalogManagerPr
             description: formData.description || null,
             apparelSlug: formData.apparelSlug,
             basePriceIdr: Number(formData.basePriceIdr),
-            images: [formData.imageUrl.trim()],
+            images: mergedImages,
             sizes: formData.selectedSizes,
+            sizeStocks: normalizedSizeStocks,
             tags: tagsPayload,
             isActive: formData.isActive,
             isFeatured: formData.isFeatured,
@@ -281,8 +319,9 @@ export function DistroCatalogManager({ initialProducts }: DistroCatalogManagerPr
                   description: formData.description || null,
                   apparelSlug: formData.apparelSlug,
                   basePriceIdr: Number(formData.basePriceIdr),
-                  images: JSON.stringify([formData.imageUrl.trim()]),
+                  images: JSON.stringify(mergedImages),
                   sizes: JSON.stringify(formData.selectedSizes),
+                  sizeStocks: normalizedSizeStocks,
                   tags: JSON.stringify(tagsPayload),
                   isActive: formData.isActive,
                   isFeatured: formData.isFeatured,
@@ -304,8 +343,9 @@ export function DistroCatalogManager({ initialProducts }: DistroCatalogManagerPr
             description: formData.description || null,
             apparelSlug: formData.apparelSlug,
             basePriceIdr: Number(formData.basePriceIdr),
-            images: [formData.imageUrl.trim()],
+            images: mergedImages,
             sizes: formData.selectedSizes,
+            sizeStocks: normalizedSizeStocks,
             tags: tagsPayload,
             isActive: formData.isActive,
             isFeatured: formData.isFeatured,
@@ -325,10 +365,18 @@ export function DistroCatalogManager({ initialProducts }: DistroCatalogManagerPr
     }
   };
 
-  // Delete Product
-  const handleDeleteProduct = async (p: DistroProductItem) => {
-    if (!window.confirm(`Yakin ingin menghapus produk "${p.name}" dari etalase?`)) return;
+  const [pendingDeleteProduct, setPendingDeleteProduct] = useState<DistroProductItem | null>(null);
+  const [deletingProduct, setDeletingProduct] = useState(false);
 
+  // Delete Product
+  const handleDeleteProduct = (p: DistroProductItem) => {
+    setPendingDeleteProduct(p);
+  };
+
+  const confirmDeleteProduct = async () => {
+    if (!pendingDeleteProduct) return;
+    const p = pendingDeleteProduct;
+    setDeletingProduct(true);
     try {
       const res = await fetch(`/api/admin/distro-catalog?id=${p.id}`, { method: "DELETE" });
       const data = await res.json();
@@ -338,6 +386,9 @@ export function DistroCatalogManager({ initialProducts }: DistroCatalogManagerPr
       showToast(`Produk "${p.name}" berhasil dihapus`, "success");
     } catch (e: any) {
       showToast(e.message, "error");
+    } finally {
+      setDeletingProduct(false);
+      setPendingDeleteProduct(null);
     }
   };
 
@@ -350,12 +401,12 @@ export function DistroCatalogManager({ initialProducts }: DistroCatalogManagerPr
             <span className="p-1.5 rounded-lg bg-brand-accent/10 text-brand-accent">
               <ShoppingBag className="w-5 h-5" />
             </span>
-            <h2 className="font-sans text-xl sm:text-2xl font-bold uppercase text-text-primary tracking-wide">
-              KATALOG PRODUK JADI E-COMMERCE (DISTRO KAOS KAMI)
+            <h2 className="font-sans text-base sm:text-lg font-bold text-text-primary">
+              Daftar Produk Jadi ({products.length})
             </h2>
           </div>
           <p className="text-text-muted text-xs">
-            Kelola koleksi pakaian siap kirim yang tampil di etalase publik (<strong>/catalog</strong>). Anda bisa mengunggah foto produk langsung ke cloud storage R2 serta mengonfigurasi aset 3D kanvas bawaan studio.
+            Tampil di etalase publik <strong>/catalog</strong> · upload foto ke R2 &amp; atur aset 3D studio.
           </p>
         </div>
 
@@ -363,7 +414,7 @@ export function DistroCatalogManager({ initialProducts }: DistroCatalogManagerPr
           {/* Toast Notification */}
           {statusMessage && (
             <div
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all animate-fade-in flex items-center gap-2 ${
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-[color,background-color,border-color,opacity,transform,box-shadow] animate-fadeIn flex items-center gap-2 ${
                 statusMessage.type === "success"
                   ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-400"
                   : "bg-rose-500/15 border-rose-500/30 text-rose-400"
@@ -376,7 +427,7 @@ export function DistroCatalogManager({ initialProducts }: DistroCatalogManagerPr
 
           <button
             onClick={openAddModal}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-brand-accent text-canvas font-bold text-xs uppercase tracking-wider hover:opacity-90 shadow-md transition-all shrink-0"
+            className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-brand-accent text-canvas font-bold text-xs uppercase tracking-wider hover:opacity-90 shadow-md transition-[color,background-color,border-color,opacity,transform,box-shadow] shrink-0"
           >
             <Plus className="w-4 h-4" />
             <span>Tambah Produk Jadi</span>
@@ -395,7 +446,7 @@ export function DistroCatalogManager({ initialProducts }: DistroCatalogManagerPr
           return (
             <div
               key={p.id}
-              className={`rounded-2xl border transition-all overflow-hidden flex flex-col justify-between bg-surface ${
+              className={`rounded-2xl border transition-[color,background-color,border-color,opacity,transform,box-shadow] overflow-hidden flex flex-col justify-between bg-surface ${
                 p.isActive ? "border-border-subtle hover:border-brand-accent/50 shadow-sm" : "border-border-subtle/50 opacity-60"
               }`}
             >
@@ -410,7 +461,7 @@ export function DistroCatalogManager({ initialProducts }: DistroCatalogManagerPr
                 />
                 {/* Overlay Badges */}
                 <div className="absolute top-3 left-3 flex flex-wrap gap-1.5">
-                  <span className="px-2 py-0.5 rounded-lg bg-canvas/80 backdrop-blur-md text-[10px] font-bold uppercase tracking-wider text-text-primary border border-border-subtle">
+                  <span className="px-2.5 py-0.5 rounded-lg bg-black/75 backdrop-blur-md text-[10px] font-bold uppercase tracking-wider text-white border border-white/15 shadow-sm">
                     {catInfo.label.split("(")[0]}
                   </span>
                   {Boolean(p.isFeatured) && (
@@ -442,7 +493,7 @@ export function DistroCatalogManager({ initialProducts }: DistroCatalogManagerPr
 
                   <button
                     onClick={() => handleToggleActive(p)}
-                    className={`p-1.5 rounded-xl backdrop-blur-md transition-all border ${
+                    className={`p-1.5 rounded-xl backdrop-blur-md transition-[color,background-color,border-color,opacity,transform,box-shadow] border ${
                       p.isActive
                         ? "bg-emerald-500/80 border-emerald-400 text-white hover:bg-emerald-600"
                         : "bg-surface/80 border-border-subtle text-text-muted hover:text-text-primary"
@@ -494,7 +545,7 @@ export function DistroCatalogManager({ initialProducts }: DistroCatalogManagerPr
                 <div className="flex items-center gap-2 pt-2 border-t border-border-subtle/50">
                   <button
                     onClick={() => openEditModal(p)}
-                    className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl bg-surface-elevated hover:bg-surface-elevated/80 border border-border-subtle text-text-primary text-xs font-bold transition-all"
+                    className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl bg-surface-elevated hover:bg-surface-elevated/80 border border-border-subtle text-text-primary text-xs font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow]"
                   >
                     <Edit2 className="w-3.5 h-3.5 text-brand-accent" />
                     <span>Edit Produk</span>
@@ -502,7 +553,7 @@ export function DistroCatalogManager({ initialProducts }: DistroCatalogManagerPr
 
                   <button
                     onClick={() => handleDeleteProduct(p)}
-                    className="p-2 rounded-xl bg-surface-elevated hover:bg-rose-500/15 border border-border-subtle text-text-muted hover:text-rose-400 transition-all"
+                    className="p-2 rounded-xl bg-surface-elevated hover:bg-rose-500/15 border border-border-subtle text-text-muted hover:text-rose-400 transition-[color,background-color,border-color,opacity,transform,box-shadow]"
                     title="Hapus Produk"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
@@ -516,7 +567,7 @@ export function DistroCatalogManager({ initialProducts }: DistroCatalogManagerPr
 
       {/* MODAL FORM (TAMBAH / EDIT PRODUK DENGAN UPLOAD R2 & 3D ASSET CONFIG) */}
       {(isAddModalOpen || editingProduct) && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-canvas/80 backdrop-blur-sm animate-fade-in">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-canvas/80 backdrop-blur-sm animate-fadeIn">
           <div className="w-full max-w-xl bg-surface border border-border-subtle rounded-3xl p-6 shadow-2xl space-y-5 max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-border-subtle">
               <div className="flex items-center gap-2">
@@ -598,7 +649,7 @@ export function DistroCatalogManager({ initialProducts }: DistroCatalogManagerPr
                     <span>Foto 2D Etalase Depan (Tampilan Utama Toko) *</span>
                   </span>
                   {isUploading && (
-                    <span className="text-[10px] text-brand-accent font-bold animate-pulse">
+                    <span className="text-[10px] text-brand-accent font-bold">
                       Mengunggah ke R2...
                     </span>
                   )}
@@ -630,7 +681,7 @@ export function DistroCatalogManager({ initialProducts }: DistroCatalogManagerPr
                       />
                       <label
                         htmlFor="distro-file-upload"
-                        className="px-3 py-1.5 rounded-xl bg-brand-accent/15 border border-brand-accent/40 text-brand-accent hover:bg-brand-accent hover:text-canvas font-bold text-xs cursor-pointer transition-all flex items-center gap-1.5"
+                        className="px-3 py-1.5 rounded-xl bg-brand-accent/15 border border-brand-accent/40 text-brand-accent hover:bg-brand-accent hover:text-canvas font-bold text-xs cursor-pointer transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center gap-1.5"
                       >
                         <UploadCloud className="w-3.5 h-3.5" />
                         <span>Pilih Foto 2D</span>
@@ -716,7 +767,7 @@ export function DistroCatalogManager({ initialProducts }: DistroCatalogManagerPr
                           key={preset.hex}
                           type="button"
                           onClick={() => setFormData({ ...formData, colorHex: preset.hex })}
-                          className={`w-4 h-4 rounded-full border transition-all ${
+                          className={`w-4 h-4 rounded-full border transition-[color,background-color,border-color,opacity,transform,box-shadow] ${
                             formData.colorHex.toLowerCase() === preset.hex.toLowerCase()
                               ? "ring-2 ring-brand-accent scale-110 border-canvas"
                               : "border-border-subtle hover:scale-110"
@@ -732,7 +783,7 @@ export function DistroCatalogManager({ initialProducts }: DistroCatalogManagerPr
                 <Link
                   href={`/studio?editCatalogId=${editingProduct ? editingProduct.id : ""}&apparel=${encodeURIComponent(formData.apparelSlug)}&color=${encodeURIComponent(formData.colorHex)}${formData.frontDecalUrl ? `&decalFront=${encodeURIComponent(formData.frontDecalUrl)}` : ""}${formData.backDecalUrl ? `&decalBack=${encodeURIComponent(formData.backDecalUrl)}` : ""}&title=${encodeURIComponent(formData.name || "Produk Distro")}`}
                   target="_blank"
-                  className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:brightness-110 text-canvas font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-md transition-all active:scale-98"
+                  className="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:brightness-110 text-canvas font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-md transition-[color,background-color,border-color,opacity,transform,box-shadow] active:scale-98"
                 >
                   <Sparkles className="w-4 h-4" />
                   <span>{editingProduct ? "Buka di Studio 3D & Edit Mockup" : "Rancang Mockup 3D di Studio"}</span>
@@ -762,7 +813,7 @@ export function DistroCatalogManager({ initialProducts }: DistroCatalogManagerPr
                             });
                           }
                         }}
-                        className={`px-3 py-1.5 rounded-xl font-bold font-mono text-xs border transition-all ${
+                        className={`px-3 py-1.5 rounded-xl font-bold font-mono text-xs border transition-[color,background-color,border-color,opacity,transform,box-shadow] ${
                           isChecked
                             ? "bg-brand-accent text-canvas border-brand-accent shadow-sm"
                             : "bg-surface-elevated border-border-subtle text-text-muted hover:text-text-primary"
@@ -773,6 +824,45 @@ export function DistroCatalogManager({ initialProducts }: DistroCatalogManagerPr
                     );
                   })}
                 </div>
+                {formData.selectedSizes.length > 0 && (
+                  <div className="grid grid-cols-3 sm:grid-cols-5 gap-2 pt-3">
+                    {formData.selectedSizes.map((sz) => {
+                      const k = sz.trim().toUpperCase();
+                      return (
+                        <label key={k} className="block space-y-1">
+                          <span className="block text-[10px] font-mono text-text-muted">Stok {k}</span>
+                          <input
+                            type="number"
+                            min={0}
+                            max={100000}
+                            value={formData.sizeStocks?.[k] ?? 25}
+                            onChange={(e) =>
+                              setFormData((prev) => ({
+                                ...prev,
+                                sizeStocks: {
+                                  ...(prev.sizeStocks || {}),
+                                  [k]: Math.max(0, Math.floor(Number(e.target.value) || 0)),
+                                },
+                              }))
+                            }
+                            className="w-full bg-surface-elevated border border-border-subtle rounded-lg px-2 py-1.5 font-mono text-xs text-text-primary focus:outline-none focus:border-brand-accent"
+                          />
+                        </label>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <label className="block font-bold text-text-primary mb-1">Link Produk Shopee (Opsional)</label>
+                <input
+                  type="url"
+                  placeholder="https://shopee.co.id/product/140976341/..."
+                  value={formData.shopeeUrl}
+                  onChange={(e) => setFormData({ ...formData, shopeeUrl: e.target.value })}
+                  className="w-full bg-surface-elevated border border-border-subtle rounded-xl px-3 py-2 text-text-primary focus:outline-none focus:border-brand-accent font-mono text-xs"
+                />
               </div>
 
               <div>
@@ -822,7 +912,7 @@ export function DistroCatalogManager({ initialProducts }: DistroCatalogManagerPr
                 <button
                   type="submit"
                   disabled={isSubmitting || isUploading}
-                  className="px-5 py-2 rounded-xl bg-brand-accent text-canvas font-bold text-xs uppercase tracking-wider hover:opacity-90 shadow-md transition-all disabled:opacity-50"
+                  className="px-5 py-2 rounded-xl bg-brand-accent text-canvas font-bold text-xs uppercase tracking-wider hover:opacity-90 shadow-md transition-[color,background-color,border-color,opacity,transform,box-shadow] disabled:opacity-50"
                 >
                   {isSubmitting ? "Menyimpan..." : "Simpan Produk"}
                 </button>
@@ -831,6 +921,22 @@ export function DistroCatalogManager({ initialProducts }: DistroCatalogManagerPr
           </div>
         </div>
       )}
+      <ConfirmDialog
+        open={Boolean(pendingDeleteProduct)}
+        title="Hapus produk dari etalase?"
+        message={
+          pendingDeleteProduct
+            ? `Yakin ingin menghapus produk "${pendingDeleteProduct.name}" dari etalase publik?`
+            : ""
+        }
+        confirmLabel="Ya, Hapus Produk"
+        danger
+        busy={deletingProduct}
+        onCancel={() => {
+          if (!deletingProduct) setPendingDeleteProduct(null);
+        }}
+        onConfirm={() => void confirmDeleteProduct()}
+      />
     </div>
   );
 }

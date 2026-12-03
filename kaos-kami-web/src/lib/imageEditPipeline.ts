@@ -107,11 +107,15 @@ export const EDIT_MAX_SIDE = 3000;
 
 export function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
+    const safeSrc =
+      src.startsWith("http://") || src.startsWith("https://")
+        ? `/api/proxy-image?url=${encodeURIComponent(src)}`
+        : src;
     const img = new Image();
     img.crossOrigin = "anonymous";
     img.onload = () => resolve(img);
     img.onerror = () => reject(new Error("Gagal memuat gambar untuk diedit"));
-    img.src = src;
+    img.src = safeSrc;
   });
 }
 

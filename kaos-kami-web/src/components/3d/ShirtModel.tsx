@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, Suspense } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useGLTF } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
@@ -14,10 +14,10 @@ import { createClothPhysicalMaterial } from "@/lib/materials/clothPhysicalMateri
 import { useResourceTracker, useTrackedResource } from "@/lib/threeResourceTracker";
 import { surfaceZForApparel } from "@/lib/scaleCalibration";
 import { applyStretchToMaterial, sharedStretchUniforms } from "@/lib/3d/stretchDeform";
+import { syncMorphTargets, updateGarmentMorphTargets } from "@/lib/3d/clothMorphDriver";
 
-// SWAP 20 Sep 2026: hoodie Pieter Ferreira (CC-BY 4.0, pullover TANPA resleting,
-// A-pose, 49.8k tris). Node-scale baked: tinggi 1.8473 (bukan 998 mentah).
-const MODEL_PATH = "/models/jacket.glb?v=16";
+// RESTORED OPEN-FRONT ZIP HOODIE (Pieter Ferreira CC-BY 4.0, solidified + centered, tinggi 1.8473).
+const MODEL_PATH = "/models/jacket.glb?v=17";
 
 // PERF 14 Sep 2026: top-level useGLTF.preload DIHAPUS — preload terpusat
 // HANYA via idle-preload di CanvasStage (aktif + tetangga katalog) agar tak
@@ -65,6 +65,13 @@ const GltfJacket: React.FC<{ path: string }> = ({ path }) => {
   const windStrength =
     animationPreset === "wind" ? 0.8 * animationSpeed : animationPreset === "walking" ? 0.4 * animationSpeed : 0;
 
+  // Ekstrak geometri terkalibrasi 1:1 dunia nyata (outerwear proportion):
+  // tinggi baked 1.8473 × 0.35 = 0.6465 unit (di atas t-shirt 0.570 & di bawah hoodie 0.725; torso proporsional outerwear).
+  // crownYOffset -0.075 dipertahankan.
+  const baseGeometry = useMemo(() => {
+    return extractApparelGeometry(scene, { scaleMultiplier: 0.35, crownYOffset: -0.075 });
+  }, [scene, path]);
+
   const material = useMemo(() => {
     return createClothPhysicalMaterial({
       archetype: "jacket",
@@ -74,15 +81,9 @@ const GltfJacket: React.FC<{ path: string }> = ({ path }) => {
       materialFinish,
       windStrength,
       lowTier: tier === "low",
+      bakedAoMap: (baseGeometry?.userData?.bakedAoMap as THREE.Texture | undefined) ?? null,
     });
-  }, [selectedColor, isWireframe, activeColorMode, materialFinish, windStrength, tier]);
-
-  // Ekstrak geometri terkalibrasi 1:1 dunia nyata (outerwear proportion):
-  // tinggi baked 1.8473 × 0.35 = 0.6465 unit (di atas t-shirt 0.570 & di bawah hoodie 0.725; torso proporsional outerwear).
-  // crownYOffset -0.075 dipertahankan.
-  const baseGeometry = useMemo(() => {
-    return extractApparelGeometry(scene, { scaleMultiplier: 0.35, crownYOffset: -0.075 });
-  }, [scene, path]);
+  }, [selectedColor, isWireframe, activeColorMode, materialFinish, windStrength, tier, baseGeometry]);
 
   useEffect(() => {
     if (baseGeometry) invalidate();
@@ -137,14 +138,29 @@ const GltfJacket: React.FC<{ path: string }> = ({ path }) => {
     if ((material as any).userData?.shader?.uniforms?.uTime) {
       (material as any).userData.shader.uniforms.uTime.value += delta * animationSpeed;
     }
+    updateGarmentMorphTargets(
+      meshRef.current,
+      animationPreset,
+      animationSpeed,
+      state.clock.getElapsedTime(),
+      windStrength
+    );
     if (meshRef.current) {
+      const basePosY = viewMode === "story" ? -0.05 : modelPosY - 0.05;
       if (animationPreset === "walking") {
         const t = state.clock.getElapsedTime() * animationSpeed;
-        meshRef.current.position.y = Math.sin(t * 2.2) * 0.02;
+        meshRef.current.position.y = basePosY + Math.sin(t * 2.2) * 0.02;
         meshRef.current.rotation.z = Math.sin(t * 1.6) * 0.03;
+      } else {
+        meshRef.current.position.y = basePosY;
+        meshRef.current.rotation.z = 0;
       }
     }
   });
+
+  useLayoutEffect(() => {
+    syncMorphTargets(meshRef.current);
+  }, [mergedGeometry]);
 
   // Uji Tarik REAL + bleed X-ray: hooks WAJIB sebelum early-return (rules-of-hooks).
   useEffect(() => {
@@ -187,9 +203,5 @@ const GltfJacket: React.FC<{ path: string }> = ({ path }) => {
 };
 
 export const ShirtModel: React.FC = () => {
-  return (
-    <Suspense fallback={null}>
-      <GltfJacket path={MODEL_PATH} />
-    </Suspense>
-  );
+  return <GltfJacket path={MODEL_PATH} />;
 };

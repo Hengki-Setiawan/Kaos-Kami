@@ -10,6 +10,9 @@ const SearchSchema = z.object({
   q: z.string().trim().min(2).max(120),
 });
 
+const searchCache = new Map<string, { results: any[]; exp: number }>();
+const SEARCH_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
@@ -29,6 +32,14 @@ export async function GET(req: NextRequest) {
   }
 
   const query = parsed.data.q;
+  const cacheKey = query.toLowerCase();
+  const cached = searchCache.get(cacheKey);
+  if (cached && cached.exp > Date.now()) {
+    return NextResponse.json(
+      { results: cached.results },
+      { headers: { "Cache-Control": "public, max-age=86400, s-maxage=86400" } }
+    );
+  }
 
   // Fast-path: Kata kunci seputar Workshop Kaos Kami Tallo Makassar
   const lower = query.toLowerCase();
@@ -87,7 +98,12 @@ export async function GET(req: NextRequest) {
       };
     });
 
-    return NextResponse.json({ results: formatted });
+    if (searchCache.size >= 500) searchCache.clear();
+    searchCache.set(cacheKey, { results: formatted, exp: Date.now() + SEARCH_CACHE_TTL_MS });
+    return NextResponse.json(
+      { results: formatted },
+      { headers: { "Cache-Control": "public, max-age=86400, s-maxage=86400" } }
+    );
   } catch (e: any) {
     console.warn("Geocode search upstream error:", e?.message);
     return NextResponse.json({ results: [], error: "Layanan pencarian tidak merespons" }, { status: 502 });

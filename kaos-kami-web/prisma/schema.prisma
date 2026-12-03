@@ -61,6 +61,9 @@ model Session {
   userAgent String?
   createdAt DateTime @default(now())
   updatedAt DateTime @default(now()) @updatedAt
+
+  @@index([userId])
+  @@index([expiresAt])
 }
 
 model Account {
@@ -83,6 +86,7 @@ model Account {
   updatedAt             DateTime  @default(now()) @updatedAt
 
   @@unique([providerId, accountId])
+  @@index([userId])
 }
 
 model Verification {
@@ -92,6 +96,8 @@ model Verification {
   expiresAt  DateTime
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @default(now()) @updatedAt
+
+  @@index([expiresAt])
 }
 
 enum DeliveryMethod {
@@ -141,6 +147,8 @@ model Address {
   updatedAt     DateTime @default(now()) @updatedAt
 
   orders        Order[]
+
+  @@index([userId])
 }
 
 // ------------------------------------------------------------------
@@ -300,6 +308,8 @@ model CartItem {
   quantity         Int             @default(1)
   unitPriceIdr     Int
   createdAt        DateTime        @default(now())
+
+  @@index([cartId])
 }
 
 // ------------------------------------------------------------------
@@ -364,6 +374,9 @@ model Order {
 
   @@index([userId])
   @@index([status])
+  @@index([createdAt])
+  @@index([status, createdAt])
+  @@index([userId, createdAt])
 }
 
 model OrderItem {
@@ -383,6 +396,8 @@ model OrderItem {
   snapshotImageUrl  String?
   snapshotSize      String
   snapshotColorName String
+
+  @@index([orderId])
 }
 
 model OrderStatusEvent {
@@ -393,6 +408,8 @@ model OrderStatusEvent {
   note        String?
   actorUserId String?
   createdAt   DateTime    @default(now())
+
+  @@index([orderId])
 }
 
 // ------------------------------------------------------------------

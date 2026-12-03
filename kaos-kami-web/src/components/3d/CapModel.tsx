@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, Suspense } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useGLTF } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
@@ -16,6 +16,7 @@ import { surfaceZForApparel } from "@/lib/scaleCalibration";
 import { SilentModelFallback } from "@/components/ui/ModelErrorBoundary";
 import { extractApparelGeometry } from "@/lib/extractApparelGeometry";
 import { applyStretchToMaterial, ensureStretchWeights, sharedStretchUniforms } from "@/lib/3d/stretchDeform";
+import { syncMorphTargets, updateGarmentMorphTargets } from "@/lib/3d/clothMorphDriver";
 import { TshirtModel } from "./TshirtModel";
 
 // FASE 13 — topi baseball (baseball_cap Sketchfab → cap.glb; draco -92%).
@@ -93,6 +94,10 @@ const GltfCap: React.FC<{ path: string }> = ({ path }) => {
     return geo;
   }, [scene, path]);
 
+  useLayoutEffect(() => {
+    syncMorphTargets(meshRef.current);
+  }, [baseGeometry]);
+
   useEffect(() => {
     if (baseGeometry) invalidate();
   }, [invalidate, baseGeometry]);
@@ -107,8 +112,9 @@ const GltfCap: React.FC<{ path: string }> = ({ path }) => {
       materialFinish,
       windStrength,
       lowTier: tier === "low",
+      bakedAoMap: (baseGeometry?.userData?.bakedAoMap as THREE.Texture | undefined) ?? null,
     });
-  }, [selectedColor, isWireframe, materialFinish, windStrength, tier]);
+  }, [selectedColor, isWireframe, materialFinish, windStrength, tier, baseGeometry]);
 
   const geoTracker = useResourceTracker();
   const matTracker = useResourceTracker();
@@ -133,17 +139,30 @@ const GltfCap: React.FC<{ path: string }> = ({ path }) => {
     if ((material as any).userData?.shader?.uniforms?.uTime) {
       (material as any).userData.shader.uniforms.uTime.value += delta * animationSpeed;
     }
+    updateGarmentMorphTargets(
+      meshRef.current,
+      animationPreset,
+      animationSpeed,
+      state.clock.getElapsedTime(),
+      windStrength
+    );
     if (meshRef.current) {
+      const basePosY = viewMode === "story" ? -0.05 : modelPosY - 0.05;
       if (animationPreset === "walking") {
         const t = state.clock.getElapsedTime() * animationSpeed;
-        meshRef.current.position.y = Math.sin(t * 2.2) * 0.025;
+        meshRef.current.position.y = basePosY + Math.sin(t * 2.2) * 0.025;
         meshRef.current.rotation.z = Math.sin(t * 1.6) * 0.04;
+      } else {
+        meshRef.current.position.y = basePosY;
+        meshRef.current.rotation.z = 0;
       }
     }
   });
 
   const posX = viewMode === "story" ? 0 : modelPosX;
-  const posY = (viewMode === "story" ? -0.05 : modelPosY - 0.05) + CAP_CROWN_Y_OFFSET;
+  // CAP_CROWN_Y_OFFSET sudah diterapkan saat extractApparelGeometry(scene, { crownYOffset });
+  // jangan dijumlahkan dua kali agar decal & gizmo sejajar 1:1.
+  const posY = viewMode === "story" ? -0.05 : modelPosY - 0.05;
   const scale = viewMode === "story" ? 1.0 : modelScale;
 
   return (
@@ -173,10 +192,8 @@ const GltfCap: React.FC<{ path: string }> = ({ path }) => {
  */
 export const CapModel: React.FC = () => {
   return (
-    <Suspense fallback={null}>
-      <SilentModelFallback fallback={<TshirtModel />}>
-        <GltfCap path={MODEL_PATH_NEW} />
-      </SilentModelFallback>
-    </Suspense>
+    <SilentModelFallback fallback={<TshirtModel />}>
+      <GltfCap path={MODEL_PATH_NEW} />
+    </SilentModelFallback>
   );
 };

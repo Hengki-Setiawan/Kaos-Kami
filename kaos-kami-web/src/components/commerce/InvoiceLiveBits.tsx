@@ -134,7 +134,7 @@ export function CopyResiButton({ resi }: { resi: string }) {
       <button
         type="button"
         onClick={() => void copy()}
-        className="py-1 px-2.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-400 font-bold text-[11px] transition-all"
+        className="py-1 px-2.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-400 font-bold text-[11px] transition-[color,background-color,border-color,opacity,transform,box-shadow]"
       >
         {ok ? "Tersalin!" : "Salin"}
       </button>

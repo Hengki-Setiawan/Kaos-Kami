@@ -13,8 +13,10 @@ import {
   Copy,
   FlaskConical,
   Type,
-  Sparkles,
-  Wand2,
+  SlidersHorizontal,
+  Scissors,
+  Plus,
+  Info,
   Loader2,
   Sliders,
   Move,
@@ -22,6 +24,8 @@ import {
   RotateCcw,
   ChevronDown,
   Ruler,
+  Pencil,
+  Check,
 } from "lucide-react";
 import {
   validSidesFor,
@@ -139,6 +143,8 @@ export const SablonTabContent: React.FC<SablonTabContentProps> = ({
   handleEditTextDecal,
   toggleClothLab,
 }) => {
+  const [isRenamingLayer, setIsRenamingLayer] = useState(false);
+  const [renameInput, setRenameInput] = useState("");
   // Bab 52/53 (4) — Smart Zone: tooltip saat seret melewati batas dada.
   const [smartZoneHint, setSmartZoneHint] = useState<string | null>(null);
   const smartZoneTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -148,18 +154,8 @@ export const SablonTabContent: React.FC<SablonTabContentProps> = ({
     smartZoneTimer.current = setTimeout(() => setSmartZoneHint(null), 2500);
   };
   return (
-    <>
-      {/* Header Tab Sablon */}
-      <div className="flex items-center justify-between p-2.5 rounded-2xl bg-surface/80 border border-border-subtle gap-2 mb-2">
-        <div className="flex items-center space-x-2 min-w-0">
-          <span className="w-2 h-2 rounded-full bg-brand-accent animate-pulse" />
-          <span className="text-xs font-sans font-bold text-text-primary uppercase tracking-tight">
-            SABLON ({decals.length})
-          </span>
-        </div>
-      </div>
-
-      {/* Sub-mode 1: SABLON DTF Standard */}
+    <div className="space-y-4 font-sans">
+      {/* Sub-mode 1: Sablon DTF Standard */}
       {((decalSubMode === "standard") || activeTab === "decals") && (
         <>
       {/* Add Decal & Text Creation Suite */}
@@ -176,52 +172,52 @@ export const SablonTabContent: React.FC<SablonTabContentProps> = ({
             id="studio-btn-upload"
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="flex items-center justify-center space-x-1.5 py-3 px-3 rounded-xl border border-dashed border-border-subtle hover:border-brand-accent bg-surface/50 text-[11px] font-mono text-text-primary transition-all hover:bg-surface font-bold shadow-sm cursor-pointer"
+            className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl border border-brand-accent/35 hover:border-brand-accent bg-brand-accent/8 hover:bg-brand-accent/14 text-xs font-semibold text-brand-accent transition-colors cursor-pointer"
           >
-            <Upload size={13} className="text-brand-accent" />
-            <span>+ UPLOAD GAMBAR</span>
+            <Upload size={14} />
+            <span>Unggah Gambar</span>
           </button>
 
           <button
             id="studio-btn-text"
             type="button"
             onClick={() => setShowTextInput(!showTextInput)}
-            className={`flex items-center justify-center space-x-1.5 py-3 px-3 rounded-xl border border-dashed text-[11px] font-mono transition-all font-bold shadow-sm cursor-pointer ${
+            className={`flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${
               showTextInput
-                ? "bg-brand-accent/20 border-brand-accent text-brand-accent"
-                : "border-border-subtle hover:border-brand-accent bg-surface/50 text-text-primary hover:bg-surface"
+                ? "bg-brand-accent text-white border-brand-accent"
+                : "border-border-subtle hover:border-brand-accent/40 bg-surface/60 text-text-primary hover:bg-surface"
             }`}
           >
-            <Type size={13} className="text-brand-accent" />
-            <span>+ TULIS TEKS 3D</span>
+            <Type size={14} className={showTextInput ? "text-white" : "text-brand-accent"} />
+            <span>Tambah Teks</span>
           </button>
         </div>
 
         {/* Interactive Text Generator Drawer Input */}
         {showTextInput && (
-          <div className="p-3.5 rounded-xl bg-surface/80 border border-brand-accent/30 space-y-3 animate-fadeIn font-mono text-xs">
+          <div className="p-3.5 rounded-xl bg-surface/80 border border-border-subtle space-y-3 animate-fadeIn text-xs">
             <div>
-              <label className="block text-[10px] text-text-muted uppercase mb-1 font-bold">
-                Ketik Tulisan / Quotes / Nama:
+              <label className="block text-[11px] text-text-muted mb-1 font-medium">
+                Teks Sablon
               </label>
               <input
                 type="text"
                 value={customTextString}
                 onChange={(e) => setCustomTextString(e.target.value)}
                 placeholder="Ketik teks sablon"
-                className="w-full px-3 py-2 rounded-xl bg-canvas border border-border-subtle text-text-primary focus:outline-none focus:border-brand-accent text-xs font-bold"
+                className="w-full px-3 py-2 rounded-lg bg-canvas border border-border-subtle text-text-primary focus:outline-none focus:border-text-primary text-xs font-medium"
               />
             </div>
 
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="block text-[10px] text-text-muted uppercase mb-1">
-                  Pilihan Font:
+                <label className="block text-[11px] text-text-muted mb-1 font-medium">
+                  Jenis Huruf
                 </label>
                 <select
                   value={customTextFont}
                   onChange={(e) => setCustomTextFont(e.target.value as any)}
-                  className="w-full px-2.5 py-1.5 rounded-lg bg-canvas border border-border-subtle text-text-primary text-[10px] focus:outline-none focus:border-brand-accent"
+                  className="w-full px-2.5 py-1.5 rounded-lg bg-canvas border border-border-subtle text-text-primary text-xs focus:outline-none focus:border-text-primary"
                 >
                   {FONT_PRESETS.map((font) => (
                     <option key={font.id} value={font.id}>
@@ -232,10 +228,10 @@ export const SablonTabContent: React.FC<SablonTabContentProps> = ({
               </div>
 
               <div>
-                <label className="block text-[10px] text-text-muted uppercase mb-1">
-                  Warna Font:
+                <label className="block text-[11px] text-text-muted mb-1 font-medium">
+                  Warna Huruf
                 </label>
-                <div className="flex items-center space-x-1.5">
+                <div className="flex items-center space-x-1.5 pt-1">
                   {["#FFFFFF", "#000000", "#E65100", "#FFD700", "#E53935", "#1E88E5"].map((c) => (
                     <button
                       key={c}
@@ -244,8 +240,8 @@ export const SablonTabContent: React.FC<SablonTabContentProps> = ({
                         setCustomTextColor(c);
                         setHasManuallyPickedTextColor(true);
                       }}
-                      className={`w-5 h-5 rounded-full border ${
-                        customTextColor === c ? "border-brand-accent ring-2 ring-brand-accent/40" : "border-border-strong"
+                      className={`w-5 h-5 rounded-full border cursor-pointer ${
+                        customTextColor === c ? "border-transparent ring-2 ring-text-primary ring-offset-1" : "border-border-strong"
                       }`}
                       style={{ backgroundColor: c }}
                     />
@@ -262,16 +258,16 @@ export const SablonTabContent: React.FC<SablonTabContentProps> = ({
                 onChange={(e) => setCustomTextShadow(e.target.checked)}
                 className="accent-brand-accent w-4 h-4"
               />
-              <span>Bayangan Teks (Shadow)</span>
+              <span>Bayangan Teks</span>
             </label>
 
             <button
               type="button"
               onClick={handleAddTextDecal}
-              className="w-full py-2 rounded-xl bg-brand-accent text-canvas font-bold text-xs uppercase tracking-wider hover:brightness-110 active:scale-95 transition-all shadow-md flex items-center justify-center gap-1.5"
+              className="w-full py-2 rounded-xl bg-brand-accent text-white font-semibold text-xs hover:brightness-110 active:scale-[0.98] transition-all flex items-center justify-center gap-1.5 cursor-pointer"
             >
-              <Sparkles size={13} />
-              <span>PASANG TEKS DI KAOS 3D</span>
+              <Plus size={14} />
+              <span>Pasang Teks di Kaos</span>
             </button>
           </div>
         )}
@@ -280,10 +276,10 @@ export const SablonTabContent: React.FC<SablonTabContentProps> = ({
       {/* Decal Layer List */}
       {decals.length > 0 ? (
         <div className="space-y-3">
-          <span className="block text-[11px] font-sans text-text-muted font-bold uppercase tracking-wider">
-            LAPISAN SABLON AKTIF ({decals.length}):
+          <span className="block text-[11px] text-text-muted font-medium">
+            Lapisan Aktif ({decals.length})
           </span>
-          <div className="flex gap-2 overflow-x-auto pb-1">
+          <div className="flex gap-1.5 overflow-x-auto pb-1">
             {decals.map((d, index) => {
               const sablonInfo = pricingDecalLayers.find((s) => s.id === d.id);
               const isSelected = (selectedDecalId ?? decals[0]?.id) === d.id;
@@ -293,9 +289,6 @@ export const SablonTabContent: React.FC<SablonTabContentProps> = ({
                   type="button"
                   onClick={() => {
                     setSelectedDecalId(d.id);
-                    // Klik layer → auto-pivot kamera ke sisi sablon (UI-only;
-                    // pakai setCameraPreset existing, logika sama dengan
-                    // tombol posisi :394-400).
                     if (d.targetSide === "left_sleeve" || d.targetSide === "side_left") {
                       setCameraPreset("left");
                     } else if (d.targetSide === "right_sleeve" || d.targetSide === "side_right") {
@@ -307,15 +300,15 @@ export const SablonTabContent: React.FC<SablonTabContentProps> = ({
                     }
                   }}
                   title={`Pilih layer #${index + 1} & arahkan kamera ke ${d.targetSide}`}
-                  className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-xl text-xs font-mono border transition-all shrink-0 ${
+                  className={`flex items-center space-x-1.5 px-3 py-1.5 rounded-lg text-xs border transition-colors shrink-0 cursor-pointer tabular-nums ${
                     isSelected
-                      ? "bg-brand-accent/20 border-brand-accent text-brand-accent font-bold"
-                      : "bg-surface border-border-subtle text-text-muted hover:text-text-primary"
+                      ? "bg-brand-accent border-brand-accent text-white font-semibold"
+                      : "bg-surface/70 border-border-subtle text-text-muted hover:text-text-primary"
                   }`}
                 >
-                  <span>#{index + 1} {d.targetSide.toUpperCase()}</span>
+                  <span>#{index + 1} {d.targetSide.replace("_", " ")}</span>
                   {sablonInfo?.tier && (
-                    <span className="text-[10px] opacity-75 font-normal">({sablonInfo.tier})</span>
+                    <span className="text-[10px] opacity-75 font-normal">· {sablonInfo.tier}</span>
                   )}
                 </button>
               );
@@ -324,71 +317,122 @@ export const SablonTabContent: React.FC<SablonTabContentProps> = ({
 
           {/* Active Decal Transformation & Inspector Card */}
           {activeDecal && (
-            <div className="p-3.5 rounded-2xl glass-panel border border-border-subtle space-y-3.5">
-              {/* Header: Decal Name + Delete (Saklar Gizmo SSOT tunggal di StudioHUD) */}
-              <div className="flex justify-between items-center pb-2 border-b border-border-subtle">
-                <span className="font-mono text-xs font-bold text-text-primary truncate max-w-[170px]" title={activeDecal.name}>
-                  {activeDecal.name}
-                </span>
-                <div className="flex items-center space-x-1.5">
+            <div className="p-3.5 rounded-2xl bg-surface/60 border border-border-subtle/80 space-y-3.5">
+              {/* Header: Decal Name (Inline Editable) + Actions */}
+              <div className="flex justify-between items-center pb-2 border-b border-border-subtle/70 gap-2">
+                {isRenamingLayer ? (
+                  <div className="flex items-center gap-1 flex-1 min-w-0">
+                    <input
+                      type="text"
+                      value={renameInput}
+                      onChange={(e) => setRenameInput(e.target.value.slice(0, 40))}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          const trimmed = renameInput.trim();
+                          if (trimmed) updateDecal(activeDecal.id, { name: trimmed });
+                          setIsRenamingLayer(false);
+                        } else if (e.key === "Escape") {
+                          setIsRenamingLayer(false);
+                        }
+                      }}
+                      autoFocus
+                      placeholder="Nama sablon"
+                      className="flex-1 min-w-0 px-2 py-1 rounded-lg bg-canvas border border-brand-accent text-xs font-medium text-text-primary focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const trimmed = renameInput.trim();
+                        if (trimmed) updateDecal(activeDecal.id, { name: trimmed });
+                        setIsRenamingLayer(false);
+                      }}
+                      className="p-1 rounded-lg bg-brand-accent text-white hover:brightness-110 cursor-pointer shrink-0"
+                      title="Simpan nama sablon"
+                      aria-label="Simpan nama sablon"
+                    >
+                      <Check size={12} />
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span className="text-xs font-semibold text-text-primary truncate max-w-[140px]" title={activeDecal.name}>
+                      {activeDecal.name}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRenameInput(activeDecal.name);
+                        setIsRenamingLayer(true);
+                      }}
+                      className="p-1 rounded-md text-text-muted hover:text-brand-accent hover:bg-surface transition-colors cursor-pointer shrink-0"
+                      title="Ubah nama sablon"
+                      aria-label="Ubah nama sablon"
+                    >
+                      <Pencil size={11} />
+                    </button>
+                  </div>
+                )}
+                <div className="flex items-center space-x-1">
                   {activeDecal.textMetadata && (
                     <button
                       type="button"
                       onClick={() => handleEditTextDecal(activeDecal.id)}
-                      className="flex items-center gap-1 px-2 py-1.5 rounded-lg bg-surface border border-border-subtle text-text-muted hover:text-brand-accent hover:border-brand-accent/40 transition-all cursor-pointer text-[10px] font-mono font-bold"
+                      className="flex items-center gap-1 px-2 py-1 rounded-lg bg-surface border border-border-subtle text-text-secondary hover:text-text-primary transition-colors cursor-pointer text-[11px] font-medium"
                       title={`Edit teks: "${activeDecal.textMetadata.text}"`}
                     >
-                      <Type size={13} />
-                      <span>EDIT TEKS</span>
+                      <Type size={12} />
+                      <span>Edit Teks</span>
                     </button>
                   )}
                   <button
                     type="button"
                     onClick={() => handleDuplicateDecal(activeDecal.id)}
-                    className="p-1.5 rounded-lg bg-surface border border-border-subtle text-text-muted hover:text-brand-accent hover:border-brand-accent/40 transition-all cursor-pointer"
-                    title="Duplikat lapisan ini (geser X+0.05)"
+                    className="p-1.5 rounded-lg text-text-muted hover:text-text-primary hover:bg-surface transition-colors cursor-pointer"
+                    title="Duplikat lapisan ini"
+                    aria-label="Duplikat lapisan"
                   >
                     <Copy size={13} />
                   </button>
                   <button
                     type="button"
                     onClick={() => handleRemoveDecal(activeDecal.id)}
-                    className="p-1.5 rounded-lg bg-surface border border-border-subtle text-text-muted hover:text-rose-400 hover:border-rose-400/40 transition-all cursor-pointer"
+                    className="p-1.5 rounded-lg text-text-muted hover:text-rose-500 hover:bg-rose-500/10 transition-colors cursor-pointer"
                     title="Hapus sablon ini"
+                    aria-label="Hapus sablon"
                   >
                     <Trash2 size={13} />
                   </button>
                 </div>
               </div>
 
-              {/* Placement Selector & Real Dimensions — SSOT validSidesFor (Depan, Belakang, Samping Kiri/Kanan, Lengan, Tudung) */}
-              <div className="p-2.5 rounded-xl bg-surface/70 border border-border-subtle space-y-2">
+              {/* Placement Selector & Real Dimensions */}
+              <div className="space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <span className="block text-[10px] font-sans text-text-muted font-bold uppercase tracking-wider">
-                    POSISI SABLON:
+                  <span className="block text-[11px] text-text-muted font-medium">
+                    Posisi Sablon
                   </span>
                   {physicalDimensions && (
-                    <span className="text-[11px] font-mono font-bold text-brand-accent">
+                    <span className="text-[11px] font-semibold text-text-primary tabular-nums">
                       {physicalDimensions.widthCm} × {physicalDimensions.heightCm} cm
                     </span>
                   )}
                 </div>
-                <div className="grid grid-cols-3 sm:grid-cols-4 gap-1 font-mono text-[10px]">
+                <div className="grid grid-cols-3 sm:grid-cols-4 gap-1.5 text-[11px]">
                   {(
                     [
                       {
                         id: "front" as DecalTargetSide,
-                        label: activeApparel === "cap" ? "MAHKOTA DPN" : activeApparel === "pants" || activeApparel === "shorts" ? "PAHA DPN" : "DADA",
+                        label: activeApparel === "cap" ? "Depan" : activeApparel === "pants" || activeApparel === "shorts" ? "Paha Dpn" : "Dada",
                       },
                       {
                         id: "back" as DecalTargetSide,
-                        label: activeApparel === "cap" ? "MAHKOTA BLK" : activeApparel === "pants" || activeApparel === "shorts" ? "PAHA BLK" : "PUNGGUNG",
+                        label: activeApparel === "cap" ? "Belakang" : activeApparel === "pants" || activeApparel === "shorts" ? "Paha Blk" : "Punggung",
                       },
-                      { id: "side_left" as DecalTargetSide, label: activeApparel === "pants" || activeApparel === "shorts" ? "STRIP KIRI" : "SMPG KIRI" },
-                      { id: "side_right" as DecalTargetSide, label: activeApparel === "pants" || activeApparel === "shorts" ? "STRIP KANAN" : "SMPG KANAN" },
-                      { id: "left_sleeve" as DecalTargetSide, label: "LGN KIRI" },
-                      { id: "right_sleeve" as DecalTargetSide, label: "LGN KANAN" },
-                      { id: "hood" as DecalTargetSide, label: "TUDUNG" },
+                      { id: "side_left" as DecalTargetSide, label: activeApparel === "pants" || activeApparel === "shorts" ? "Strip Kiri" : "Samping Kiri" },
+                      { id: "side_right" as DecalTargetSide, label: activeApparel === "pants" || activeApparel === "shorts" ? "Strip Kanan" : "Samping Kanan" },
+                      { id: "left_sleeve" as DecalTargetSide, label: "Lengan Kiri" },
+                      { id: "right_sleeve" as DecalTargetSide, label: "Lengan Kanan" },
+                      { id: "hood" as DecalTargetSide, label: "Tudung" },
                     ]
                   )
                     .filter((side) =>
@@ -399,7 +443,6 @@ export const SablonTabContent: React.FC<SablonTabContentProps> = ({
                         key={side.id}
                         type="button"
                         onClick={() => {
-                          // Auto-frame kamera ke sisi yang dipilih agar pengguna langsung melihat hasilnya
                           if (side.id === "left_sleeve" || side.id === "side_left") {
                             setCameraPreset("left");
                           } else if (side.id === "right_sleeve" || side.id === "side_right") {
@@ -410,7 +453,6 @@ export const SablonTabContent: React.FC<SablonTabContentProps> = ({
                             setCameraPreset("front");
                           }
 
-                          // Koordinat awal cerdas: pusatkan decal di area sablon sisi yang dipilih
                           let newX = 0;
                           let newY = 0;
                           if (side.id === "side_left" || side.id === "side_right") {
@@ -419,7 +461,7 @@ export const SablonTabContent: React.FC<SablonTabContentProps> = ({
                             newY = 0.02;
                           } else if (side.id === "front" || side.id === "back") {
                             if (activeApparel === "pants" || activeApparel === "shorts") {
-                              newX = -0.11; // Presisi paha kiri (menghindari celah selangkangan)
+                              newX = -0.11;
                               newY = activeApparel === "pants" ? 0.05 : 0.0;
                             } else if (activeApparel === "cap") {
                               newX = 0;
@@ -435,10 +477,10 @@ export const SablonTabContent: React.FC<SablonTabContentProps> = ({
                             y: newY,
                           });
                         }}
-                        className={`py-1.5 px-1 rounded-lg border font-bold text-center transition-all ${
+                        className={`py-1.5 px-1.5 rounded-lg border font-medium text-center transition-colors cursor-pointer truncate ${
                           activeDecal.targetSide === side.id
-                            ? "bg-brand-accent text-canvas border-brand-accent shadow-sm"
-                            : "bg-surface border-border-subtle text-text-muted hover:text-text-primary hover:border-brand-accent"
+                            ? "bg-brand-accent text-white border-brand-accent font-semibold"
+                            : "bg-surface border-border-subtle text-text-muted hover:text-text-primary"
                         }`}
                       >
                         {side.label}
@@ -446,32 +488,35 @@ export const SablonTabContent: React.FC<SablonTabContentProps> = ({
                     ))}
                 </div>
 
-                {/* Detail dimensi fisik terpadu di dalam kartu posisi sablon */}
+                {/* Detail dimensi fisik */}
                 {physicalDimensions && (
-                  <div className="space-y-1 pt-1.5 border-t border-border-subtle/50 text-[10.5px] font-mono text-text-muted">
+                  <div className="space-y-1 pt-2 border-t border-border-subtle/50 text-[11px] text-text-muted tabular-nums">
                     <div className="flex items-center justify-between">
                       <span className="flex items-center gap-1">
-                        <Ruler size={12} className="text-brand-accent" />
-                        Ukuran Cetak DTF:
+                        <Ruler size={11} />
+                        <span>Ukuran cetak DTF</span>
                       </span>
-                      <span className="font-bold text-brand-accent">
+                      <span className="font-semibold text-text-primary">
                         {physicalDimensions.widthCm.toFixed(1)} × {physicalDimensions.heightCm.toFixed(1)} cm
                       </span>
                     </div>
-                    <div className="flex items-center justify-between text-[10px]">
-                      <span>Jarak dari kerah:</span>
-                      <span className="font-bold text-text-primary">
-                        ↓ {physicalDimensions.offsetFromCollarCm} cm
+                    <div className="flex items-center justify-between text-[10.5px]">
+                      <span>Jarak dari kerah</span>
+                      <span className="font-semibold text-text-primary">
+                        {physicalDimensions.offsetFromCollarCm} cm
                       </span>
                     </div>
                   </div>
                 )}
 
                 {qualityReport && (
-                  <div className="flex items-center justify-between pt-1 border-t border-border-subtle/50 text-[11px] font-mono">
-                    <span className="text-text-muted">Kualitas Cetak:</span>
-                    <span className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded border ${qualityReport.badgeColor}`}>
-                      {qualityReport.badgeLabel}
+                  <div className="flex items-center justify-between pt-1.5 border-t border-border-subtle/50 text-[11px]">
+                    <span className="text-text-muted">Resolusi cetak</span>
+                    <span
+                      className={`text-[10px] font-semibold px-2 py-0.5 rounded-md border tabular-nums ${qualityReport.badgeColor}`}
+                      title={qualityReport.warningMessage || qualityReport.recommendation}
+                    >
+                      {qualityReport.badgeLabel} · {qualityReport.dpi} DPI
                     </span>
                   </div>
                 )}
@@ -479,76 +524,76 @@ export const SablonTabContent: React.FC<SablonTabContentProps> = ({
 
               {/* Enhancement Message Notification */}
               {enhancementMessage && (
-                <div className="p-2.5 rounded-xl bg-brand-accent/15 border border-brand-accent/30 text-brand-accent text-xs font-mono flex items-center gap-1.5 animate-fadeIn">
-                  <Sparkles size={14} />
+                <div className="p-2.5 rounded-xl bg-surface border border-border-subtle text-text-primary text-[11px] flex items-center gap-2 animate-fadeIn">
+                  <Info size={14} className="text-text-muted shrink-0" />
                   <span>{enhancementMessage}</span>
                 </div>
               )}
 
-              {/* Quick Edit Actions: Studio Image Editor & Clean Background Remover */}
+              {/* Quick Edit Actions */}
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
                   onClick={() => setIsImageEditorOpen(true)}
-                  className="flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl bg-brand-accent/10 border border-brand-accent/30 hover:bg-brand-accent/20 text-[11px] font-mono font-bold text-brand-accent transition-all shadow-sm"
-                  title="Buka studio edit gambar lengkap (crop, filter, AI background, warna)"
+                  className="flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl bg-surface border border-border-subtle hover:border-text-primary/40 text-xs font-semibold text-text-primary transition-colors cursor-pointer"
+                  title="Crop, putar, dan atur warna gambar"
                 >
-                  <Sparkles size={13} />
-                  <span>EDIT GAMBAR</span>
+                  <SlidersHorizontal size={13} className="text-text-secondary" />
+                  <span>Edit Gambar</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setShowBgRemover((v) => !v)}
-                  className={`flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl border text-[11px] font-mono font-bold transition-all shadow-sm ${
+                  className={`flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${
                     showBgRemover
-                      ? "bg-surface border-brand-accent text-brand-accent"
-                      : "bg-surface border-border-subtle text-text-muted hover:text-text-primary hover:border-brand-accent"
+                      ? "bg-text-primary border-text-primary text-canvas"
+                      : "bg-surface border-border-subtle text-text-primary hover:border-text-primary/40"
                   }`}
                   title="Hapus background putih atau hitam secara instan"
                 >
-                  <Wand2 size={13} />
-                  <span>HAPUS LATAR</span>
+                  <Scissors size={13} className={showBgRemover ? "text-canvas" : "text-text-secondary"} />
+                  <span>Hapus Latar</span>
                 </button>
               </div>
 
               {/* Collapsible Background Remover Panel */}
               {showBgRemover && (
-                <div className="p-3 rounded-2xl bg-surface border border-brand-accent/30 space-y-2.5 animate-fadeIn shadow-sm">
-                  <span className="block text-[11px] font-sans text-text-muted font-semibold uppercase tracking-wider">
-                    Pilihan Warna Latar:
+                <div className="p-3 rounded-xl bg-surface border border-border-subtle space-y-2.5 animate-fadeIn">
+                  <span className="block text-[11px] text-text-muted font-medium">
+                    Target Latar Belakang
                   </span>
                   <div className="grid grid-cols-2 gap-2">
                     <button
                       type="button"
                       onClick={() => setBgTarget("white")}
                       aria-pressed={bgTarget === "white"}
-                      className={`flex items-center justify-center gap-2 py-2 px-3 rounded-xl border text-xs font-sans font-semibold transition-all cursor-pointer ${
+                      className={`flex items-center justify-center gap-2 py-2 px-3 rounded-lg border text-xs font-medium transition-colors cursor-pointer ${
                         bgTarget === "white"
-                          ? "bg-brand-accent/15 border-brand-accent text-brand-accent shadow-sm"
-                          : "bg-surface border-border-subtle text-text-muted hover:text-text-primary hover:bg-surface/80"
+                          ? "bg-text-primary border-text-primary text-canvas font-semibold"
+                          : "bg-surface border-border-subtle text-text-muted hover:text-text-primary"
                       }`}
                     >
-                      <span className="w-3 h-3 rounded-full bg-white border border-neutral-300 shadow-sm shrink-0" />
-                      <span>Latar Putih</span>
+                      <span className="w-3 h-3 rounded-full bg-white border border-neutral-300 shrink-0" />
+                      <span>Putih</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => setBgTarget("black")}
                       aria-pressed={bgTarget === "black"}
-                      className={`flex items-center justify-center gap-2 py-2 px-3 rounded-xl border text-xs font-sans font-semibold transition-all cursor-pointer ${
+                      className={`flex items-center justify-center gap-2 py-2 px-3 rounded-lg border text-xs font-medium transition-colors cursor-pointer ${
                         bgTarget === "black"
-                          ? "bg-brand-accent/15 border-brand-accent text-brand-accent shadow-sm"
-                          : "bg-surface border-border-subtle text-text-muted hover:text-text-primary hover:bg-surface/80"
+                          ? "bg-text-primary border-text-primary text-canvas font-semibold"
+                          : "bg-surface border-border-subtle text-text-muted hover:text-text-primary"
                       }`}
                     >
-                      <span className="w-3 h-3 rounded-full bg-neutral-900 border border-neutral-700 shadow-sm shrink-0" />
-                      <span>Latar Hitam</span>
+                      <span className="w-3 h-3 rounded-full bg-neutral-900 border border-neutral-700 shrink-0" />
+                      <span>Hitam</span>
                     </button>
                   </div>
                   <div>
-                    <div className="flex justify-between text-xs font-sans text-text-muted mb-1">
-                      <span className="font-semibold">Toleransi Pembersihan</span>
-                      <span className="text-text-primary font-bold font-mono">{bgTolerance}</span>
+                    <div className="flex justify-between text-xs text-text-muted mb-1">
+                      <span>Toleransi</span>
+                      <span className="text-text-primary font-semibold tabular-nums">{bgTolerance}</span>
                     </div>
                     <input
                       type="range"
@@ -566,10 +611,10 @@ export const SablonTabContent: React.FC<SablonTabContentProps> = ({
                       type="button"
                       disabled={isEnhancingImage}
                       onClick={handleRemoveWhiteBg}
-                      className="flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-brand-accent text-canvas text-xs font-sans font-bold hover:brightness-110 active:scale-95 transition-all disabled:opacity-50 cursor-pointer shadow-sm"
+                      className="flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg bg-text-primary text-canvas text-xs font-semibold hover:opacity-90 active:scale-[0.98] transition-opacity disabled:opacity-50 cursor-pointer"
                     >
-                      {isEnhancingImage ? <Loader2 size={13} className="animate-spin" /> : <Wand2 size={13} />}
-                      <span>Terapkan Hapus Latar</span>
+                      {isEnhancingImage ? <Loader2 size={13} className="animate-spin" /> : <Scissors size={13} />}
+                      <span>Terapkan</span>
                     </button>
                     {(() => {
                       try {
@@ -579,7 +624,7 @@ export const SablonTabContent: React.FC<SablonTabContentProps> = ({
                         <button
                           type="button"
                           onClick={() => void handleRestoreOriginal()}
-                          className="flex items-center gap-1 py-2 px-3 rounded-xl bg-surface border border-border-subtle text-text-primary text-xs font-sans font-semibold hover:border-brand-accent transition-all cursor-pointer"
+                          className="flex items-center gap-1 py-2 px-3 rounded-lg bg-surface border border-border-subtle text-text-primary text-xs font-medium hover:border-text-primary/40 transition-colors cursor-pointer"
                           title="Pulihkan file upload awal"
                         >
                           <RotateCcw size={12} />
@@ -592,44 +637,44 @@ export const SablonTabContent: React.FC<SablonTabContentProps> = ({
               )}
 
               {/* 3-Position Fast Alignment */}
-              <div className="space-y-1.5 pt-1">
-                <span className="block text-[10px] font-sans text-text-muted font-bold uppercase">
-                  POSISI CEPAT:
+              <div className="space-y-1.5 pt-0.5">
+                <span className="block text-[11px] text-text-muted font-medium">
+                  Posisi Cepat
                 </span>
-                <div className="grid grid-cols-3 gap-1.5 font-mono text-[10px]">
+                <div className="grid grid-cols-3 gap-1.5 text-[11px]">
                   <button
                     type="button"
                     onClick={() => applyLogoPreset(0)}
-                    className="py-1.5 px-1 rounded-xl bg-surface border border-border-subtle hover:border-brand-accent hover:text-brand-accent text-text-primary font-bold transition-all text-center"
+                    className="py-1.5 px-1 rounded-lg bg-surface border border-border-subtle hover:border-text-primary/40 text-text-primary font-medium transition-colors text-center cursor-pointer"
                     title="Posisikan logo di saku dada kiri"
                   >
-                    SAKU KIRI
+                    Saku Kiri
                   </button>
                   <button
                     type="button"
                     onClick={() => applyLogoPreset(1)}
-                    className="py-1.5 px-1 rounded-xl bg-surface border border-border-subtle hover:border-brand-accent hover:text-brand-accent text-text-primary font-bold transition-all text-center"
+                    className="py-1.5 px-1 rounded-lg bg-surface border border-border-subtle hover:border-text-primary/40 text-text-primary font-medium transition-colors text-center cursor-pointer"
                     title="Posisikan logo di tengah dada"
                   >
-                    TENGAH
+                    Tengah
                   </button>
                   <button
                     type="button"
                     onClick={() => applyLogoPreset(2)}
-                    className="py-1.5 px-1 rounded-xl bg-surface border border-border-subtle hover:border-brand-accent hover:text-brand-accent text-text-primary font-bold transition-all text-center"
+                    className="py-1.5 px-1 rounded-lg bg-surface border border-border-subtle hover:border-text-primary/40 text-text-primary font-medium transition-colors text-center cursor-pointer"
                     title="Posisikan logo di saku dada kanan"
                   >
-                    SAKU KANAN
+                    Saku Kanan
                   </button>
                 </div>
               </div>
 
               {/* Collapsible Manual Sliders */}
-              <details className="group border border-border-subtle rounded-xl p-3 bg-surface/45 transition-all">
-                <summary className="cursor-pointer flex items-center justify-between text-[11px] font-mono font-bold text-text-muted hover:text-text-primary list-none select-none">
+              <details className="group border border-border-subtle rounded-xl p-3 bg-surface/50 transition-colors">
+                <summary className="cursor-pointer flex items-center justify-between text-xs font-semibold text-text-primary list-none select-none">
                   <span className="flex items-center gap-1.5">
-                    <Sliders size={12} className="text-brand-accent" />
-                    <span>PENGATURAN DETAIL (SLIDER)</span>
+                    <Sliders size={12} className="text-text-muted" />
+                    <span>Atur Presisi (Slider)</span>
                   </span>
                   <ChevronDown size={13} className="transition-transform group-open:rotate-180 text-text-muted" />
                 </summary>
@@ -645,9 +690,24 @@ export const SablonTabContent: React.FC<SablonTabContentProps> = ({
                     </div>
                   )}
                   <div>
-                    <div className="flex justify-between text-[11px] font-sans text-text-muted mb-1">
+                    <div className="flex justify-between items-center text-[11px] font-sans text-text-muted mb-1">
                       <span className="flex items-center space-x-1"><Move size={11} /> <span>GESER KIRI-KANAN</span></span>
-                      <span className="font-mono tabular-nums">{activeDecal.x.toFixed(2)}</span>
+                      <div className="flex items-center gap-2">
+                        {Math.abs(activeDecal.x) > 0.005 && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const jepit = clampDecalXY(activeDecal.targetSide, 0, activeDecal.y);
+                              updateDecal(activeDecal.id, { x: jepit.x, y: jepit.y });
+                            }}
+                            className="text-[10px] font-mono text-brand-accent hover:underline cursor-pointer"
+                            title="Pusatkan sablon di sumbu horizontal tanpa ubah ukuran & sisi"
+                          >
+                            Pusatkan (X=0)
+                          </button>
+                        )}
+                        <span className="font-mono tabular-nums">{activeDecal.x.toFixed(2)}</span>
+                      </div>
                     </div>
                     {(() => {
                       const limX =
@@ -787,7 +847,7 @@ export const SablonTabContent: React.FC<SablonTabContentProps> = ({
                               const fitFactor = fitScaleToSideBox(activeApparel, activeDecal.targetSide, preset.scale, realAspect);
                               updateDecal(activeDecal.id, { scale: Number((preset.scale * fitFactor).toFixed(4)) });
                             }}
-                            className={`py-1 rounded bg-surface border text-center transition-all ${
+                            className={`py-1 rounded bg-surface border text-center transition-[color,background-color,border-color,opacity,transform,box-shadow] ${
                               Math.abs(activeDecal.scale - preset.scale) < preset.scale * 0.15
                                 ? "border-brand-accent text-brand-accent font-bold"
                                 : "border-border-subtle text-text-muted hover:text-text-primary"
@@ -839,36 +899,32 @@ export const SablonTabContent: React.FC<SablonTabContentProps> = ({
           )}
         </div>
       ) : (
-        <div className="p-6 text-center rounded-2xl border border-dashed border-border-subtle text-text-muted font-mono text-xs space-y-1 bg-surface/30">
-          <p className="font-bold text-text-primary">Belum ada sablon</p>
-          <p className="text-[10px]">Unggah gambar atau tambahkan teks di atas.</p>
+        <div className="p-5 text-center rounded-xl border border-dashed border-border-subtle text-text-muted text-xs space-y-1 bg-surface/30">
+          <p className="font-semibold text-text-primary">Belum ada sablon</p>
+          <p className="text-[11px]">Unggah gambar atau tambahkan teks di atas.</p>
         </div>
       )}
         </>
       )}
 
-      {/* Akses Cepat Lab Kain 3D */}
-      <div className="p-3.5 rounded-2xl bg-surface/80 border border-border-subtle space-y-2.5 shadow-sm mt-3">
-        <div className="flex items-center gap-2">
-          <div className="w-7 h-7 rounded-lg bg-brand-accent/15 border border-brand-accent/30 flex items-center justify-center text-brand-accent shrink-0">
-            <FlaskConical size={15} />
-          </div>
-          <span className="text-xs font-bold text-text-primary">
-            Uji Fisika Kain &amp; Simulasi 3D
+      {/* Akses Cepat Simulasi 3D */}
+      <div className="p-3 rounded-xl bg-surface/50 border border-border-subtle/80 flex items-center justify-between gap-3 mt-2">
+        <div className="min-w-0">
+          <span className="block text-xs font-semibold text-text-primary truncate">
+            Simulasi 3D
+          </span>
+          <span className="block text-[10.5px] text-text-muted truncate">
+            Uji angin, regang, manekin &amp; cahaya
           </span>
         </div>
-        <p className="text-[11.5px] text-text-muted leading-relaxed">
-          Simulasi hembusan angin dinamis, elastisitas tarikan bahan, dan pantulan pencahayaan senter 3D.
-        </p>
         <button
           type="button"
           onClick={toggleClothLab}
-          className="w-full py-2 px-3 rounded-xl bg-brand-accent/15 border border-brand-accent/30 hover:bg-brand-accent hover:text-canvas text-brand-accent font-semibold text-xs transition-all flex items-center justify-center gap-1.5 active:scale-98 cursor-pointer shadow-sm"
+          className="px-3 py-1.5 rounded-lg bg-surface border border-border-subtle hover:border-text-primary/40 text-text-primary font-semibold text-xs transition-colors shrink-0 cursor-pointer"
         >
-          <FlaskConical size={13} />
-          <span>Buka Panel Uji Fisika</span>
+          Buka
         </button>
       </div>
-    </>
+    </div>
   );
 };

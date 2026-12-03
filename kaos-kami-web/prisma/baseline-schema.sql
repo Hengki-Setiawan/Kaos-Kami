@@ -182,7 +182,7 @@ CREATE TABLE "Order" (
     "id" TEXT NOT NULL PRIMARY KEY,
     "orderNumber" TEXT NOT NULL,
     "userId" TEXT NOT NULL,
-    "status" TEXT NOT NULL DEFAULT 'PENDING_PAYMENT',
+    "status" TEXT NOT NULL DEFAULT 'DESIGN_REVIEW',
     "deliveryMethod" TEXT NOT NULL DEFAULT 'PICKUP',
     "subtotalIdr" INTEGER NOT NULL,
     "shippingCostIdr" INTEGER NOT NULL DEFAULT 0,
@@ -462,6 +462,21 @@ CREATE INDEX "ProductReview_userId_idx" ON "ProductReview" ("userId");
 CREATE INDEX "ProductVariant_categoryId_idx" ON "ProductVariant"("categoryId");
 
 CREATE UNIQUE INDEX "ProductVariant_sku_key" ON "ProductVariant"("sku");
+
+CREATE INDEX IF NOT EXISTS "ProductionTask_orderId_idx" ON "ProductionTask"("orderId");
+CREATE INDEX IF NOT EXISTS "Session_userId_idx" ON "Session"("userId");
+CREATE INDEX IF NOT EXISTS "Session_expiresAt_idx" ON "Session"("expiresAt");
+CREATE INDEX IF NOT EXISTS "Account_userId_idx" ON "Account"("userId");
+CREATE INDEX IF NOT EXISTS "Address_userId_idx" ON "Address"("userId");
+CREATE INDEX IF NOT EXISTS "CartItem_cartId_idx" ON "CartItem"("cartId");
+CREATE INDEX IF NOT EXISTS "OrderItem_orderId_idx" ON "OrderItem"("orderId");
+CREATE INDEX IF NOT EXISTS "OrderStatusEvent_orderId_idx" ON "OrderStatusEvent"("orderId");
+CREATE INDEX IF NOT EXISTS "Order_createdAt_idx" ON "Order"("createdAt");
+CREATE INDEX IF NOT EXISTS "Order_status_createdAt_idx" ON "Order"("status", "createdAt");
+CREATE INDEX IF NOT EXISTS "Order_userId_createdAt_idx" ON "Order"("userId", "createdAt");
+CREATE INDEX IF NOT EXISTS "Payment_status_idx" ON "Payment"("status");
+CREATE INDEX IF NOT EXISTS "Design_userId_status_idx" ON "Design"("userId", "status");
+CREATE INDEX IF NOT EXISTS "Verification_expiresAt_idx" ON "Verification"("expiresAt");
 
 CREATE INDEX "ProductionTask_assignedToUserId_idx" ON "ProductionTask"("assignedToUserId");
 

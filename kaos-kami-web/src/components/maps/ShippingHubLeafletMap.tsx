@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { MapPin, Navigation, Compass, Layers, Info } from "lucide-react";
 import "leaflet/dist/leaflet.css";
 import { type MasterCityRateData } from "@/lib/shipping/data/indonesia514Cities";
+import { WORKSHOP_LOCATION } from "@/lib/shipping/deliveryOptions";
 
 interface ShippingHubLeafletMapProps {
   selectedCity?: MasterCityRateData | null;
@@ -11,12 +12,12 @@ interface ShippingHubLeafletMapProps {
   heightClass?: string;
 }
 
-// Origin: Workshop Kaos Kami (Kota Makassar - Hub Logistik UPG)
+// Origin: Workshop Kaos Kami (Kota Makassar - Hub Logistik UPG) — SSOT deliveryOptions
 const ORIGIN_MAKASSAR = {
-  lat: -5.106018,
-  lng: 119.432396,
+  lat: WORKSHOP_LOCATION.lat,
+  lng: WORKSHOP_LOCATION.lng,
   label: "Workshop Kaos Kami (Origin UPG Makassar)",
-  address: "Komp. Tallo Lama No. 14, Makassar, Sulawesi Selatan",
+  address: WORKSHOP_LOCATION.address,
 };
 
 // Koordinat Referensi 38 Provinsi & Titik Kunci Kota Indonesia
@@ -271,7 +272,7 @@ export const ShippingHubLeafletMap: React.FC<ShippingHubLeafletMapProps> = ({
   }, [selectedCity]);
 
   return (
-    <div className={`relative w-full ${heightClass} rounded-2xl overflow-hidden border border-border-subtle bg-surface-elevated shadow-md`}>
+    <div className={`relative isolate w-full ${heightClass} rounded-2xl overflow-hidden border border-border-subtle bg-surface-elevated shadow-md`}>
       <div ref={mapContainerRef} className="w-full h-full z-0" />
 
       {/* Floating Info Header Overlay */}

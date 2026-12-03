@@ -5,23 +5,45 @@ import * as THREE from 'three';
 import { useFrame, useThree } from '@react-three/fiber';
 import {
   useMobileStudioStore,
+  type MobileDecalSide,
   type StretchDirection,
   type WindDirection,
 } from '@/store/useMobileStudioStore';
 import { useMobileDeviceTier } from '@/hooks/useMobileDeviceTier';
-import { getStretchFactors } from '@/lib/3d/stretchPhysics';
-import { writeMobileStretchScale } from '@/lib/3d/mobileStretchRegistry';
+import { U_MAX_ELONG, POISSON_EFF } from '@/lib/3d/stretchPhysics';
+import { sharedMobileStretchUniforms } from '@/lib/3d/mobileStretchDeform';
+import {
+  grazingToOffset,
+  estimateLux,
+  QC_LAMP_CD,
+  MOBILE_WIND_GUST,
+} from '@/lib/3d/mobileQcLighting';
+import { surfaceZForMobileApparel } from '@/lib/3d/mobileScaleCalibration';
 
-// GATING angin: high 50 / mid 50 / low 30 (hemat baterai HP kentang).
 function windCountForTier(tier: string): number {
   return tier === 'low' || tier === 'no-webgl' ? 30 : 50;
 }
 
+function targetPointForSide(side: MobileDecalSide, surfaceZ: number): [number, number, number] {
+  switch (side) {
+    case 'back':
+      return [0, 0, -surfaceZ];
+    case 'left_sleeve':
+      return [-0.24, 0.06, 0.04];
+    case 'right_sleeve':
+      return [0.24, 0.06, 0.04];
+    case 'side_left':
+      return [-0.15, -0.05, 0.05];
+    case 'side_right':
+      return [0.15, -0.05, 0.05];
+    case 'front':
+    default:
+      return [0, 0, surfaceZ];
+  }
+}
+
 /**
- * F1 Test Lab — salinan web WindTunnelStreamlines (TestLabOverlay3D.tsx).
- * Partikel garis arus aerodinamis bercahaya sesuai arah angin (depan/samping/bawah).
- * frustumCulled={false} WAJIB (instanced matrix di-update per-frame; culling
- * default membuat streaks hilang saat kamera bergerak).
+ * F1 Test Lab — WindTunnelStreamlines mobile tersinkronisasi dengan MOBILE_WIND_GUST.
  */
 export const MobileWindStreamlines: React.FC<{
   speed: number;
@@ -75,16 +97,33 @@ export const MobileWindStreamlines: React.FC<{
       try {
         streakGeo.dispose();
       } catch {}
+    };
+  }, [streakGeo]);
+
+  useEffect(() => {
+    return () => {
       try {
         streakMat.dispose();
       } catch {}
     };
-  }, [streakGeo, streakMat]);
+  }, [streakMat]);
 
-  useFrame((_, delta) => {
+  useEffect(() => {
+    if (!meshRef.current) return;
+    particles.forEach((p, i) => {
+      dummy.position.set(p.x, p.y, p.z);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      meshRef.current!.setMatrixAt(i, dummy.matrix);
+    });
+    meshRef.current.instanceMatrix.needsUpdate = true;
+  }, [particles, dummy, streakGeo]);
+
+  useFrame((state, delta) => {
     const mesh = meshRef.current;
     if (!mesh) return;
-    const velocity = (speed / 35) * delta * 2.4;
+    const gust = MOBILE_WIND_GUST(state.clock.elapsedTime);
+    const velocity = (speed / 35) * delta * 2.4 * (0.5 + 0.5 * gust);
 
     particles.forEach((p, i) => {
       if (direction === 'side') {
@@ -135,80 +174,86 @@ export const MobileWindStreamlines: React.FC<{
 };
 
 /**
- * F2 Test Lab — salinan web InteractiveFlashlight (TestLabOverlay3D.tsx).
- * Spot 7.2 mengikuti pointer dengan redaman; R3F menormalisasi sentuh
- * otomatis (state.pointer valid untuk touch), jadi tanpa cabang touch khusus.
+ * F2 Test Lab — Senter QC Pro Mobile dengan raking angle, sisi, & readout lux.
  */
-export const MobileFlashlight: React.FC<{ focusAngle: number }> = ({ focusAngle }) => {
+export const MobileFlashlight: React.FC<{
+  focusAngle: number;
+  grazingDeg: number;
+  side: MobileDecalSide;
+  azimuthDeg: number;
+}> = ({ focusAngle, grazingDeg, side, azimuthDeg }) => {
   const spotLightRef = useRef<THREE.SpotLight>(null);
   const targetRef = useRef<THREE.Object3D>(null);
   const { viewport } = useThree();
+  const apparelType = useMobileStudioStore((s) => s.apparelType);
+  const setQcLux = useMobileStudioStore((s) => s.setQcLux);
 
-  const currentTargetPos = useRef(new THREE.Vector3(0, 0, 0.15));
+  const surfaceZ = surfaceZForMobileApparel(apparelType) * 1.4;
+  const [sideX, sideY, sideZ] = useMemo(() => targetPointForSide(side, surfaceZ), [side, surfaceZ]);
+  const currentTargetPos = useRef(new THREE.Vector3(sideX, sideY, sideZ));
+  const luxAccumRef = useRef(0.25);
+  const tmpLightOffset = useMemo(() => new THREE.Vector3(), []);
+
+  useEffect(() => {
+    currentTargetPos.current.set(sideX, sideY, sideZ);
+  }, [sideX, sideY, sideZ]);
+
+  useEffect(() => {
+    if (spotLightRef.current && targetRef.current) {
+      spotLightRef.current.target = targetRef.current;
+    }
+  }, []);
 
   useFrame((state, delta) => {
     if (!spotLightRef.current || !targetRef.current) return;
+    if (spotLightRef.current.target !== targetRef.current) {
+      spotLightRef.current.target = targetRef.current;
+    }
 
-    // Pastikan spotlight membidik object target yang bergerak (R3F hanya
-    // menerapkan prop target sekali; penetapan idempoten per-frame aman).
-    try {
-      if (spotLightRef.current.target !== targetRef.current) {
-        spotLightRef.current.target = targetRef.current;
-      }
-    } catch {}
+    const hasPointer = Math.abs(state.pointer.x) > 0.001 || Math.abs(state.pointer.y) > 0.001;
+    const destX = hasPointer ? THREE.MathUtils.clamp(state.pointer.x * viewport.width * 0.36, -0.5, 0.5) : sideX;
+    const destY = hasPointer ? THREE.MathUtils.clamp(state.pointer.y * viewport.height * 0.36 - 0.05, -0.6, 0.45) : sideY;
 
-    const destX = state.pointer.x * viewport.width * 0.36;
-    const destY = state.pointer.y * viewport.height * 0.36 - 0.05;
+    currentTargetPos.current.x = THREE.MathUtils.damp(currentTargetPos.current.x, destX, 14, delta);
+    currentTargetPos.current.y = THREE.MathUtils.damp(currentTargetPos.current.y, destY, 14, delta);
+    currentTargetPos.current.z = THREE.MathUtils.damp(currentTargetPos.current.z, sideZ, 14, delta);
 
-    currentTargetPos.current.x = THREE.MathUtils.damp(
-      currentTargetPos.current.x,
-      destX,
-      14,
-      delta
-    );
-    currentTargetPos.current.y = THREE.MathUtils.damp(
-      currentTargetPos.current.y,
-      destY,
-      14,
-      delta
-    );
+    targetRef.current.position.copy(currentTargetPos.current);
 
-    targetRef.current.position.set(
-      currentTargetPos.current.x,
-      currentTargetPos.current.y,
-      0.15
-    );
+    const camDist = state.camera.position.distanceTo(targetRef.current.position);
+    const lightDist = Math.max(0.65, Math.min(2.6, camDist * 0.7));
+    const offset = grazingToOffset(grazingDeg, lightDist, azimuthDeg);
+    if (side === 'back') offset.z = -offset.z;
+    else if (side === 'left_sleeve' || side === 'side_left') offset.x -= lightDist * 0.35;
+    else if (side === 'right_sleeve' || side === 'side_right') offset.x += lightDist * 0.35;
 
-    spotLightRef.current.position.set(
-      currentTargetPos.current.x * 0.65,
-      currentTargetPos.current.y * 0.65,
-      1.75
-    );
+    tmpLightOffset.copy(targetRef.current.position).add(offset);
+    spotLightRef.current.position.copy(tmpLightOffset);
+
+    luxAccumRef.current += delta;
+    if (luxAccumRef.current >= 0.25) {
+      luxAccumRef.current = 0;
+      setQcLux(estimateLux(QC_LAMP_CD, lightDist));
+    }
   });
 
   return (
     <>
-      <object3D ref={targetRef} position={[0, 0, 0.15]} />
+      <object3D ref={targetRef} position={[sideX, sideY, sideZ]} />
       <spotLight
         ref={spotLightRef}
-        intensity={7.2}
+        intensity={QC_LAMP_CD}
         angle={focusAngle}
-        penumbra={0.62}
+        penumbra={0.55}
         color="#ffffff"
-        distance={5.5}
-        decay={1.1}
+        distance={6.5}
+        decay={1.2}
       />
-      {/* Cahaya ambient redup bernuansa darkroom QC */}
-      <ambientLight color="#080d1a" intensity={0.35} />
+      <ambientLight color="#080d1a" intensity={0.3} />
     </>
   );
 };
 
-/**
- * F3 Test Lab — salinan web StretchForceIndicator3D.
- * Panah vektor tegangan; dibungkus skala ulang 1.4 agar sejajar grup renderer
- * mobile (basis 1.4 uniform).
- */
 export const MobileStretchForceIndicator: React.FC<{
   intensity: number;
   direction: StretchDirection;
@@ -272,18 +317,16 @@ export const MobileStretchForceIndicator: React.FC<{
 };
 
 /**
- * F3 Test Lab — pengendali fisika tarik REF-BASED (beda sadar vs web).
- * Web memanggil setStretchIntensity per-frame (pointermove + spring) → seluruh
- * subscriber store re-render tiap frame. Mobile menulis group.scale LANGSUNG
- * via registry di pointermove/useFrame dan commit store HANYA saat pointerup
- * (nilai lepas) + saat spring selesai (0) → hemat baterai & render.
- * Panah tegangan memakai state lokal (drag) + throttle 6-frame (spring) agar
- * hanya subtree overlay yang re-render, bukan studio.
+ * F3 Test Lab — Pengendali Tarik Kain via shader uniforms (60fps mulus, paritas web).
+ * Menulis langsung ke sharedMobileStretchUniforms + mask kerah/lengan; commit store
+ * hanya saat lepas/settle untuk menghemat baterai HP.
  */
 export const MobileStretchController: React.FC = () => {
   const testLabMode = useMobileStudioStore((s) => s.testLabMode);
   const storeIntensity = useMobileStudioStore((s) => s.stretchIntensity);
   const stretchDirection = useMobileStudioStore((s) => s.stretchDirection);
+  const apparelType = useMobileStudioStore((s) => s.apparelType);
+  const { gl, camera, scene } = useThree();
   const [dragIntensity, setDragIntensity] = useState<number | null>(null);
 
   const isDraggingRef = useRef(false);
@@ -292,23 +335,32 @@ export const MobileStretchController: React.FC = () => {
   const liveIntensityRef = useRef(0);
   const springActiveRef = useRef(false);
   const frameTickRef = useRef(0);
+  const raycasterRef = useRef(new THREE.Raycaster());
+  const cachedMeshesRef = useRef<THREE.Object3D[]>([]);
 
-  // Sinkron ref saat store berubah dari luar (slider/preset) dalam keadaan idle.
+  useEffect(() => {
+    const meshes: THREE.Object3D[] = [];
+    scene.traverse((o: THREE.Object3D) => {
+      const anyO = o as unknown as { isMesh?: boolean; isInstancedMesh?: boolean };
+      if (anyO.isMesh && !anyO.isInstancedMesh) meshes.push(o);
+    });
+    cachedMeshesRef.current = meshes;
+  }, [scene, apparelType]);
+
   useEffect(() => {
     if (!isDraggingRef.current && !springActiveRef.current) {
       liveIntensityRef.current = storeIntensity;
     }
   }, [storeIntensity]);
 
-  // Keluar mode stretch / unmount: kembalikan skala basis + bersihkan flag.
   useEffect(() => {
     if (testLabMode !== 'stretch') {
       isDraggingRef.current = false;
       springActiveRef.current = false;
       springVelRef.current = 0;
       liveIntensityRef.current = 0;
+      sharedMobileStretchUniforms.uStretch.value = 0;
       setDragIntensity(null);
-      writeMobileStretchScale(1, 1, 1);
       try {
         useMobileStudioStore.getState().setStretchDragging(false);
       } catch {}
@@ -317,17 +369,11 @@ export const MobileStretchController: React.FC = () => {
         liveIntensityRef.current = useMobileStudioStore.getState().stretchIntensity;
       } catch {}
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [testLabMode]);
 
   useEffect(() => {
     return () => {
-      // Unmount (ganti mode/apparel): jangan tinggalkan skala drag menempel.
-      try {
-        if (isDraggingRef.current || springActiveRef.current) {
-          writeMobileStretchScale(1, 1, 1);
-        }
-      } catch {}
+      sharedMobileStretchUniforms.uStretch.value = 0;
       isDraggingRef.current = false;
       springActiveRef.current = false;
       try {
@@ -346,7 +392,24 @@ export const MobileStretchController: React.FC = () => {
       springActiveRef.current = false;
       springVelRef.current = 0;
       pointerStartRef.current = { x: e.clientX, y: e.clientY };
+
       try {
+        const rect = gl.domElement.getBoundingClientRect();
+        const nx = ((e.clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1;
+        const ny = -(((e.clientY - rect.top) / Math.max(1, rect.height)) * 2 - 1);
+        raycasterRef.current.setFromCamera(new THREE.Vector2(nx, ny), camera);
+        const hits =
+          cachedMeshesRef.current.length > 0
+            ? raycasterRef.current.intersectObjects(cachedMeshesRef.current, false)
+            : raycasterRef.current.intersectObject(scene, true);
+        if (hits.length > 0) {
+          const p = hits[0]!.point;
+          const lx = Math.max(-0.5, Math.min(0.5, p.x / 1.4));
+          const ly = Math.max(-0.5, Math.min(0.5, (p.y + 0.15) / 1.4));
+          useMobileStudioStore.getState().setStretchCenterXY([lx, ly]);
+        } else {
+          useMobileStudioStore.getState().setStretchCenterXY([0, 0]);
+        }
         liveIntensityRef.current = useMobileStudioStore.getState().stretchIntensity;
         useMobileStudioStore.getState().setStretchDragging(true);
       } catch {}
@@ -363,12 +426,10 @@ export const MobileStretchController: React.FC = () => {
       let dist = dx;
       if (dir === 'vertical') dist = dy;
       else if (dir === 'biaxial') dist = Math.sqrt(dx * dx + dy * dy);
-      // Konversi jarak piksel tarikan layar (0-180px) ke intensitas 0.0-1.0.
       const targetIntensity = Math.min(1.0, dist / 180);
       liveIntensityRef.current = targetIntensity;
-      const f = getStretchFactors('stretch', targetIntensity, dir);
-      writeMobileStretchScale(f.stretchX, f.stretchY, f.stretchZ);
-      setDragIntensity(targetIntensity);
+      frameTickRef.current += 1;
+      if (frameTickRef.current % 4 === 0) setDragIntensity(targetIntensity);
     };
 
     const handlePointerUp = () => {
@@ -377,10 +438,6 @@ export const MobileStretchController: React.FC = () => {
       const final = liveIntensityRef.current;
       try {
         useMobileStudioStore.getState().setStretchDragging(false);
-      } catch {}
-      // Commit SATU KALI (hemat baterai); spring recoil di bawah menulis
-      // langsung tanpa menyentuh store sampai benar-benar 0.
-      try {
         useMobileStudioStore.getState().setStretchIntensity(final);
       } catch {}
       springVelRef.current = 0;
@@ -396,43 +453,50 @@ export const MobileStretchController: React.FC = () => {
       window.removeEventListener('pointermove', handlePointerMove);
       window.removeEventListener('pointerup', handlePointerUp);
     };
-  }, [testLabMode]);
+  }, [testLabMode, gl, camera, scene]);
 
-  // Spring recoil membal (tension 34.0 / damping 7.8 cermin web) — tulis
-  // langsung ke grup; store disentuh sekali saat sudah 0.
   useFrame((_, delta) => {
-    if (isDraggingRef.current) return;
-    if (!springActiveRef.current) return;
-    let dir: StretchDirection = 'horizontal';
-    try {
-      const st = useMobileStudioStore.getState();
+    const st = useMobileStudioStore.getState();
+    const dir: StretchDirection = st.stretchDirection;
+
+    if (!isDraggingRef.current && springActiveRef.current) {
       if (st.testLabMode !== 'stretch') {
         springActiveRef.current = false;
+        sharedMobileStretchUniforms.uStretch.value = 0;
         return;
       }
-      dir = st.stretchDirection;
-    } catch {}
-    const cur = liveIntensityRef.current;
-    if (cur > 0.001 || Math.abs(springVelRef.current) > 0.001) {
-      const dt = Math.min(0.1, delta);
-      const force = -34.0 * cur;
-      springVelRef.current += (force - 7.8 * springVelRef.current) * dt;
-      const next = Math.max(0, cur + springVelRef.current * dt);
-      liveIntensityRef.current = next;
-      const f = getStretchFactors('stretch', next, dir);
-      writeMobileStretchScale(f.stretchX, f.stretchY, f.stretchZ);
-      frameTickRef.current += 1;
-      if (frameTickRef.current % 6 === 0) setDragIntensity(next);
-    } else {
-      springActiveRef.current = false;
-      springVelRef.current = 0;
-      liveIntensityRef.current = 0;
-      writeMobileStretchScale(1, 1, 1);
-      setDragIntensity(null);
-      try {
-        useMobileStudioStore.getState().setStretchIntensity(0);
-      } catch {}
+      const cur = liveIntensityRef.current;
+      if (cur > 0.002 || Math.abs(springVelRef.current) > 0.002) {
+        const dt = Math.min(0.1, delta);
+        const force = -34.0 * cur;
+        springVelRef.current += (force - 7.8 * springVelRef.current) * dt;
+        const next = Math.max(0, cur + springVelRef.current * dt);
+        liveIntensityRef.current = next;
+        frameTickRef.current += 1;
+        if (frameTickRef.current % 6 === 0) setDragIntensity(next);
+      } else {
+        springActiveRef.current = false;
+        springVelRef.current = 0;
+        liveIntensityRef.current = 0;
+        setDragIntensity(null);
+        try {
+          st.setStretchIntensity(0);
+        } catch {}
+      }
     }
+
+    sharedMobileStretchUniforms.uStretch.value =
+      st.testLabMode === 'stretch' ? liveIntensityRef.current : 0;
+    sharedMobileStretchUniforms.uStretchDir.value.set(
+      dir === 'vertical' ? 0 : dir === 'biaxial' ? Math.SQRT1_2 : 1,
+      dir === 'vertical' ? 1 : dir === 'biaxial' ? Math.SQRT1_2 : 0
+    );
+    sharedMobileStretchUniforms.uStretchCenter.value.set(
+      st.stretchCenterXY[0],
+      st.stretchCenterXY[1]
+    );
+    sharedMobileStretchUniforms.uMaxElong.value = U_MAX_ELONG[dir] ?? 0.3;
+    sharedMobileStretchUniforms.uPoisson.value = POISSON_EFF;
   });
 
   return (
@@ -443,47 +507,45 @@ export const MobileStretchController: React.FC = () => {
   );
 };
 
-/**
- * Root overlay Test Lab mobile — cermin web TestLabOverlay3D.
- * Kopling angin→animasi: mode windtunnel memetakan speed/35 ke preset
- * 'waving' (cermin web setAnimationPreset('wind') + speed/35; mobile
- * AnimationController hanya punya enum idle/walking/waving/spin/none).
- */
 export const MobileTestLabOverlay3D: React.FC = () => {
   const testLabMode = useMobileStudioStore((s) => s.testLabMode);
   const windTunnelSpeed = useMobileStudioStore((s) => s.windTunnelSpeed);
   const windDirection = useMobileStudioStore((s) => s.windDirection);
   const flashlightFocus = useMobileStudioStore((s) => s.flashlightFocus);
+  const qcGrazingDeg = useMobileStudioStore((s) => s.qcGrazingDeg);
+  const qcSide = useMobileStudioStore((s) => s.qcSide);
+  const qcAzimuth = useMobileStudioStore((s) => s.qcAzimuth);
   const { tier } = useMobileDeviceTier();
 
-  // Kopling speed/35 → waving saat masuk mode angin; keluar mode dikembalikan
-  // ke 'none' HANYA bila masih waving (jangan rebut pilihan manual user).
   useEffect(() => {
     try {
       const st = useMobileStudioStore.getState();
       if (testLabMode === 'windtunnel') {
         if (st.activeAnimation !== 'waving') st.setActiveAnimation('waving');
       } else if (st.activeAnimation === 'waving') {
-        // testLabMode di sini sudah pasti bukan 'windtunnel' (cabang else).
         st.setActiveAnimation('none');
       }
     } catch {}
   }, [testLabMode]);
 
   useEffect(() => {
-    try {
-      const st = useMobileStudioStore.getState();
-      if (st.testLabMode === 'windtunnel' && st.activeAnimation !== 'waving') {
-        st.setActiveAnimation('waving');
-      }
-    } catch {}
-  }, [windTunnelSpeed]);
+    if (testLabMode !== 'stretch') {
+      sharedMobileStretchUniforms.uStretch.value = 0;
+    }
+  }, [testLabMode]);
 
   if (testLabMode === 'none') return null;
 
   return (
     <>
-      {testLabMode === 'flashlight' && <MobileFlashlight focusAngle={flashlightFocus} />}
+      {testLabMode === 'flashlight' && (
+        <MobileFlashlight
+          focusAngle={flashlightFocus}
+          grazingDeg={qcGrazingDeg}
+          side={qcSide}
+          azimuthDeg={qcAzimuth}
+        />
+      )}
       {testLabMode === 'windtunnel' && (
         <MobileWindStreamlines
           speed={windTunnelSpeed}

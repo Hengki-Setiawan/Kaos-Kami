@@ -28,41 +28,41 @@ function buildStudioEquirect(tint: string | null, isLight = false): HTMLCanvasEl
   const ctx = canvas.getContext("2d");
   if (!ctx) return canvas;
 
-  // Langit studio — gelap obsidian vs terang gallery (hanya warna, tanpa ubah three logic).
+  // High-contrast photographic softbox studio IBL (reflections only — background stays crisp!)
   const sky = ctx.createLinearGradient(0, 0, 0, H);
   if (isLight) {
-    sky.addColorStop(0, "#FFFFFF");
-    sky.addColorStop(0.45, "#F8FAFC");
-    sky.addColorStop(0.75, "#F1F5F9");
-    sky.addColorStop(1, "#E2E8F0");
+    sky.addColorStop(0, "#384152");
+    sky.addColorStop(0.42, "#1c222e");
+    sky.addColorStop(0.75, "#151922");
+    sky.addColorStop(1, "#262d3a");
   } else {
-    sky.addColorStop(0, "#3a3f4a");
-    sky.addColorStop(0.45, "#141418");
-    sky.addColorStop(0.75, "#0c0c0e");
-    sky.addColorStop(1, "#060607");
+    sky.addColorStop(0, "#2f3542");
+    sky.addColorStop(0.45, "#111318");
+    sky.addColorStop(0.75, "#0a0b0e");
+    sky.addColorStop(1, "#050608");
   }
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, W, H);
 
-  // Softbox = radial gradient putih (didukung semua browser, tanpa ctx.filter).
-  const softboxScale = isLight ? 0.4 : 1.0;
-  const softbox = (x: number, y: number, r: number, alpha: number) => {
+  // Softbox directional panels: sharp key top-right + fill strip left + rear rim separation
+  const softboxScale = isLight ? 1.05 : 1.0;
+  const softbox = (x: number, y: number, r: number, alpha: number, rgb = "255,255,255") => {
     const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-    g.addColorStop(0, `rgba(255,255,255,${alpha})`);
-    g.addColorStop(0.55, isLight ? `rgba(241,245,249,${alpha * 0.45})` : `rgba(240,244,250,${alpha * 0.45})`);
-    g.addColorStop(1, "rgba(255,255,255,0)");
+    g.addColorStop(0, `rgba(${rgb},${alpha})`);
+    g.addColorStop(0.5, `rgba(${rgb},${alpha * 0.42})`);
+    g.addColorStop(1, `rgba(${rgb},0)`);
     ctx.fillStyle = g;
     ctx.fillRect(x - r, y - r, r * 2, r * 2);
   };
-  softbox(W * 0.5, H * 0.16, 120, 1.0 * softboxScale); // key atas (paling terang)
-  softbox(W * 0.12, H * 0.42, 60, 0.55 * softboxScale); // strip kiri
-  softbox(W * 0.88, H * 0.42, 60, 0.55 * softboxScale); // strip kanan
-  softbox(W * 0.5, H * 0.3, 200, 0.18 * softboxScale); // isi lembut tengah
+  softbox(W * 0.56, H * 0.14, 110, 1.0 * softboxScale); // key overhead-right
+  softbox(W * 0.14, H * 0.40, 65, 0.65 * softboxScale, "226,232,240"); // cool side rim left
+  softbox(W * 0.86, H * 0.36, 70, 0.72 * softboxScale, "255,247,237"); // warm fill right
+  softbox(W * 0.50, H * 0.48, 120, 0.22 * softboxScale); // soft front bounce
 
-  // Pantulan lantai hangat (bounce untuk kain bawah).
+  // Subtle floor bounce
   const floor = ctx.createLinearGradient(0, H * 0.72, 0, H);
-  floor.addColorStop(0, "rgba(42,33,24,0)");
-  floor.addColorStop(1, "rgba(66,50,32,0.55)");
+  floor.addColorStop(0, isLight ? "rgba(30,41,59,0)" : "rgba(42,33,24,0)");
+  floor.addColorStop(1, isLight ? "rgba(148,163,184,0.38)" : "rgba(66,50,32,0.45)");
   ctx.fillStyle = floor;
   ctx.fillRect(0, H * 0.72, W, H * 0.28);
 

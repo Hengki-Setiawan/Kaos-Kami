@@ -85,23 +85,8 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // 3. Jika merupakan username / nama lengkap
-    const userByName = await db.query.User.findFirst({
-      where: (t, { eq, sql }) =>
-        or(
-          eq(t.name, raw),
-          sql`LOWER(${t.name}) = LOWER(${raw})`
-        ),
-    });
-
-    if (userByName?.email) {
-      return NextResponse.json({
-        email: userByName.email,
-        type: "username",
-      });
-    }
-
-    // Fallback: kembalikan input mentah
+    // 3. Keamanan PII: JANGAN lookup user dari nama/username publik karena
+    // dapat membocorkan email user lain ke pemanggil tanpa autentikasi.
     return NextResponse.json({
       email: raw,
       type: "unknown",

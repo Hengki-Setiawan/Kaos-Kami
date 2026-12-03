@@ -20,6 +20,12 @@ export async function POST(req: NextRequest) {
   try {
     const session = await auth.api.getSession({ headers: req.headers }).catch(() => null);
     const user = session?.user;
+    if (!user?.id) {
+      return NextResponse.json(
+        { error: "Login diperlukan untuk mengunggah lampiran." },
+        { status: 401 }
+      );
+    }
     const ip = getClientIp(req);
 
     const contentType = req.headers.get("content-type") || "";
@@ -62,7 +68,14 @@ export async function POST(req: NextRequest) {
 
     const effectiveId = user?.id || guestId || `ip_${ip.replace(/[^a-zA-Z0-9]/g, "_")}`;
 
-    // 2. Rate limiting ketat: maks 5 upload screenshot per menit
+    // 2. Rate limiting ketat: anti-rotasi guestId (batas per IP + batas per sesi/identitas)
+    const ipRl = await checkRateLimitAsync(`chat:upload:ip:${ip}`, 10, 60);
+    if (ipRl.isLimited) {
+      return NextResponse.json(
+        { error: "Terlalu banyak upload dari jaringan ini. Mohon tunggu sebentar." },
+        { status: 429, headers: rateLimitHeaders(ipRl, 10) }
+      );
+    }
     const rl = await checkRateLimitAsync(`chat:upload:${effectiveId}`, 5, 60);
     if (rl.isLimited) {
       return NextResponse.json(

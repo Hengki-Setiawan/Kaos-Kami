@@ -4,6 +4,8 @@ import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { sql } from "drizzle-orm";
 import { isDevOrTest } from "@/lib/envMode";
+import { resolveFreshRole } from "@/lib/security/authGuard";
+import { checkRateLimitAsync, getClientIp, rateLimitHeaders } from "@/lib/security/rateLimiter";
 
 export const dynamic = "force-dynamic";
 
@@ -18,12 +20,20 @@ export interface ServiceHealth {
 
 export async function GET(req: NextRequest) {
   try {
-    const session = await auth.api.getSession({ headers: (await headers()) as any });
-    const role = (session?.user as any)?.role;
-    if (
-      !isDevOrTest() &&
-      (!session?.user || !["ADMIN", "SUPER_ADMIN"].includes(role))
-    ) {
+    const ip = getClientIp(req);
+    const rl = await checkRateLimitAsync(`admin-health:ip:${ip}`, 15, 60);
+    if (rl.isLimited) {
+      return NextResponse.json({ error: "Rate limited" }, { status: 429, headers: rateLimitHeaders(rl, 15) });
+    }
+    const hdrs = await headers();
+    const session = await auth.api.getSession({ headers: hdrs as any }).catch(() => null);
+    const role = session?.user?.id
+      ? await resolveFreshRole(session.user.id, (session.user as any)?.role)
+      : undefined;
+    const isAdminSession = Boolean(session?.user && role && ["ADMIN", "SUPER_ADMIN"].includes(role));
+    const hasDevAdminRole =
+      isDevOrTest() && ["ADMIN", "SUPER_ADMIN"].includes(req.cookies.get("kaos_dev_role")?.value || "");
+    if (!isAdminSession && !hasDevAdminRole) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
@@ -54,18 +64,21 @@ export async function GET(req: NextRequest) {
 
     // 2. Cloudflare R2 Object Storage
     const r2Bucket = process.env.R2_BUCKET_NAME || "kaos-kami-assets";
-    const r2Endpoint = process.env.R2_ENDPOINT || process.env.R2_PUBLIC_URL;
-    const r2Configured = Boolean(
-      (process.env.R2_ACCESS_KEY_ID && process.env.R2_SECRET_ACCESS_KEY) || r2Endpoint
-    );
+    const r2HasApi = Boolean(process.env.CLOUDFLARE_API_TOKEN && process.env.CLOUDFLARE_ACCOUNT_ID);
+    const r2HasPublic = Boolean(process.env.R2_PUBLIC_URL);
+    const r2Status: ServiceHealth["status"] =
+      r2HasApi && r2HasPublic ? "CONNECTED" : r2HasApi || r2HasPublic ? "DEGRADED" : "STANDBY";
     services.push({
       id: "cloudflare-r2",
       name: "Cloudflare R2 Object Storage",
       category: "STORAGE",
-      status: r2Configured ? "CONNECTED" : "STANDBY",
-      detail: r2Configured
-        ? `Bucket: ${r2Bucket} terhubung untuk decal & asset 300 DPI.`
-        : "Menggunakan storage fallback default.",
+      status: r2Status,
+      detail:
+        r2Status === "CONNECTED"
+          ? `Bucket ${r2Bucket} siap (API token & R2_PUBLIC_URL terkonfigurasi).`
+          : r2Status === "DEGRADED"
+            ? "Konfigurasi R2 parsial: pastikan CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, dan R2_PUBLIC_URL lengkap."
+            : "Kredensial R2 belum terkonfigurasi.",
     });
 
     // 3. Fonnte WhatsApp Gateway
@@ -77,10 +90,10 @@ export async function GET(req: NextRequest) {
           method: "POST",
           headers: { Authorization: fonnteToken },
           signal: AbortSignal.timeout(4000),
-        }).catch(() => null);
+        });
 
         const waLatency = Math.round(performance.now() - waStart);
-        if (res && res.ok) {
+        if (res.ok) {
           const body = await res.json().catch(() => null);
           const isConnected = body?.device_status === "connect" || body?.status === true;
           services.push({
@@ -91,25 +104,25 @@ export async function GET(req: NextRequest) {
             latencyMs: waLatency,
             detail: isConnected
               ? `Perangkat WhatsApp terhubung (${waLatency}ms). Siap kirim OTP & notif.`
-              : `Token terpasang namun status device: ${body?.device_status || "standby"}.`,
+              : `Token terpasang namun status device: ${body?.device_status || "disconnected/standby"}.`,
           });
         } else {
           services.push({
             id: "fonnte-wa",
             name: "Fonnte WhatsApp Gateway",
             category: "WHATSAPP",
-            status: "CONNECTED",
+            status: res.status === 401 || res.status === 403 ? "ERROR" : "DEGRADED",
             latencyMs: waLatency,
-            detail: "Token Fonnte valid & terkonfigurasi di server.",
+            detail: `Fonnte API HTTP ${res.status} — cek token atau status perangkat.`,
           });
         }
-      } catch {
+      } catch (err: any) {
         services.push({
           id: "fonnte-wa",
           name: "Fonnte WhatsApp Gateway",
           category: "WHATSAPP",
-          status: "CONNECTED",
-          detail: "Token Fonnte aktif dengan fail-safe manual wa.me.",
+          status: "DEGRADED",
+          detail: `Koneksi Fonnte timeout/gagal (${err?.message || "network error"}), fail-safe wa.me manual aktif.`,
         });
       }
     } else {
@@ -138,14 +151,15 @@ export async function GET(req: NextRequest) {
     const ipaymuVa = process.env.IPAYMU_VA || "";
     const ipaymuKey = process.env.IPAYMU_API_KEY || "";
     const isIpaymuConfigured = Boolean(ipaymuVa && ipaymuKey);
+    const ipaymuEnv = (process.env.IPAYMU_ENV || "development").trim();
     services.push({
       id: "payment-gateway",
       name: "Payment Gateway iPaymu (Direct QRIS)",
       category: "PAYMENT",
       status: isIpaymuConfigured ? "CONNECTED" : "STANDBY",
       detail: isIpaymuConfigured
-        ? `Direct QRIS Dinamis & Virtual Account iPaymu aktif (${process.env.IPAYMU_ENV || "production"}).`
-        : "Mode Sandbox / Simpanan lokal aktif.",
+        ? `Direct QRIS Dinamis & Virtual Account iPaymu aktif (${ipaymuEnv === "production" ? "production" : "sandbox/development"}).`
+        : "Kredensial iPaymu belum dikonfigurasi.",
     });
 
     // 6. Master Logistik 514 Kota & Kabupaten (5 Ekspedisi: Lion, SiCepat, Pos, JNE, J&T)

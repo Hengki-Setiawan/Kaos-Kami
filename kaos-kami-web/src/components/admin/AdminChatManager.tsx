@@ -130,6 +130,7 @@ export function AdminChatManager() {
   const [loadingThreads, setLoadingThreads] = useState(true);
   const [loadingMessages, setLoadingMessages] = useState(false);
   const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState<string | null>(null);
   // Mode CS lokal saja (tanpa ubah API/DB): false = Kamito AI aktif,
   // true = Human CS ambil alih balasan thread ini.
   const [humanTakeover, setHumanTakeover] = useState(false);
@@ -284,6 +285,7 @@ export function AdminChatManager() {
     if (!text || !selectedUserId || sending) return;
 
     setSending(true);
+    setSendError(null);
     try {
       const res = await fetch("/api/chat/messages", {
         method: "POST",
@@ -299,10 +301,10 @@ export function AdminChatManager() {
         await loadMessages(selectedUserId);
         await loadThreads();
       } else {
-        alert(data?.error || "Gagal mengirim balasan.");
+        setSendError(data?.error || "Gagal mengirim balasan.");
       }
     } catch {
-      alert("Kendala jaringan saat mengirim balasan.");
+      setSendError("Kendala jaringan saat mengirim balasan.");
     } finally {
       setSending(false);
       setTimeout(() => inputRef.current?.focus(), 50);
@@ -363,7 +365,7 @@ export function AdminChatManager() {
               <button
                 type="button"
                 onClick={() => setActiveTab("chat")}
-                className={`py-1.5 rounded-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                className={`py-1.5 rounded-lg flex items-center justify-center gap-1.5 transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer ${
                   activeTab === "chat"
                     ? "bg-brand-accent text-canvas shadow-xs font-bold"
                     : "text-text-muted hover:text-text-primary"
@@ -378,7 +380,7 @@ export function AdminChatManager() {
                   setActiveTab("complaints");
                   void loadComplaints();
                 }}
-                className={`py-1.5 rounded-lg flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+                className={`py-1.5 rounded-lg flex items-center justify-center gap-1.5 transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer ${
                   activeTab === "complaints"
                     ? "bg-amber-500 text-canvas shadow-xs font-bold"
                     : openComplaintsCount > 0
@@ -524,7 +526,7 @@ export function AdminChatManager() {
                         <span
                           className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
                             c.status === "OPEN"
-                              ? "bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30 animate-pulse"
+                              ? "bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30"
                               : c.status === "RESOLVED"
                               ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30"
                               : "bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/30"
@@ -703,7 +705,7 @@ export function AdminChatManager() {
                             href={url}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="group relative aspect-square rounded-xl overflow-hidden border border-border-subtle bg-surface hover:border-brand-accent transition-all block"
+                            className="group relative aspect-square rounded-xl overflow-hidden border border-border-subtle bg-surface hover:border-brand-accent transition-[color,background-color,border-color,opacity,transform,box-shadow] block"
                           >
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img
@@ -1034,7 +1036,16 @@ export function AdminChatManager() {
               />
 
               {/* Message Composer */}
-              <div className="p-4 bg-surface border-t border-border-subtle shrink-0">
+              <div className="p-4 bg-surface border-t border-border-subtle shrink-0 space-y-2">
+                {sendError && (
+                  <div
+                    role="alert"
+                    className="px-3 py-2 rounded-xl bg-rose-500/12 border border-rose-500/30 text-rose-700 dark:text-rose-300 text-[11px] font-medium flex items-center gap-2"
+                  >
+                    <AlertTriangle size={13} className="shrink-0" />
+                    <span>{sendError}</span>
+                  </div>
+                )}
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
@@ -1050,13 +1061,13 @@ export function AdminChatManager() {
                     rows={2}
                     maxLength={2000}
                     placeholder={`Balas pesan ke ${activeThread.userName} (sebagai Kamito / Admin)...`}
-                    className="flex-1 px-3.5 py-2.5 rounded-xl bg-canvas border border-border-subtle text-xs text-text-primary focus:outline-none focus:border-brand-accent resize-none max-h-32 leading-relaxed"
+                    className="flex-1 px-3.5 py-2.5 rounded-xl bg-canvas border border-border-subtle text-xs text-text-primary focus-visible:outline-none focus:ring-2 focus:ring-brand-accent/30 focus:border-brand-accent resize-none max-h-32 leading-relaxed"
                   />
 
                   <button
                     type="submit"
                     disabled={sending || !inputText.trim()}
-                    className="px-4 py-2.5 rounded-xl bg-brand-accent text-canvas font-bold text-xs uppercase tracking-wider hover:brightness-110 active:scale-95 transition-all flex items-center gap-1.5 disabled:opacity-40 disabled:pointer-events-none shrink-0 cursor-pointer"
+                    className="px-4 py-2.5 rounded-xl bg-brand-accent text-white font-bold text-xs uppercase tracking-wider hover:brightness-110 active:scale-[0.97] transition-[filter,transform,opacity] flex items-center gap-1.5 disabled:opacity-40 disabled:pointer-events-none shrink-0 cursor-pointer"
                   >
                     <span>KIRIM</span>
                     <Send size={13} />

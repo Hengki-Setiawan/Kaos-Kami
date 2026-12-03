@@ -17,7 +17,8 @@ import { GlassCard, Badge, HapticButton } from '@/components/ui';
 import { openPaymentBrowser } from '@/lib/payments/ipaymuMobile';
 import { DirectQrisSheet } from '@/components/commerce/DirectQrisSheet';
 import { SHOP_WHATSAPP, shopWaLink } from '@/lib/shop';
-import { mobileApiClient, MobileOrderStatus } from '@/lib/api/mobileApiClient';
+import { mobileApiClient, API_BASE_URL, MobileOrderStatus } from '@/lib/api/mobileApiClient';
+import { CapacitorHttp } from '@capacitor/core';
 import { haptic } from '@/lib/bridge/haptics';
 import { shareText } from '@/lib/bridge/share';
 import { Browser } from '@capacitor/browser';
@@ -329,9 +330,21 @@ function RequestPaymentButton({ orderId, onOpened }: { orderId: string; onOpened
     setBusy(true);
     setMsg(null);
     try {
-      const res = await fetch(`/api/orders/${orderId}/request-payment`, { method: 'POST' });
-      const data = await res.json().catch(() => null);
-      if (!res.ok || (!data?.paymentUrl && !data?.qrImage && !data?.qrString)) {
+      const response = await CapacitorHttp.post({
+        url: `${API_BASE_URL}/api/orders/${orderId}/request-payment`,
+        headers: { 'Content-Type': 'application/json' },
+        data: {
+          returnUrlOverride: `kaoskami://payment/callback?orderId=${encodeURIComponent(orderId)}`,
+        },
+        connectTimeout: 15000,
+        readTimeout: 20000,
+      });
+      const data = response.data ?? null;
+      if (
+        response.status < 200 ||
+        response.status >= 300 ||
+        (!data?.paymentUrl && !data?.qrImage && !data?.qrString)
+      ) {
         throw new Error(data?.error || 'Belum bisa bayar — pastikan admin sudah ACC.');
       }
       onOpened?.();
@@ -343,7 +356,7 @@ function RequestPaymentButton({ orderId, onOpened }: { orderId: string; onOpened
           amountIdr: data.amount || 0,
           qrImage: data.qrImage,
           qrString: data.qrString,
-          invoiceUrl: `/orders/${orderId}`,
+          invoiceUrl: `${API_BASE_URL}/orders/${orderId}`,
         });
       } else if (data.paymentUrl) {
         await openPaymentBrowser(data.paymentUrl, () => onOpened?.());

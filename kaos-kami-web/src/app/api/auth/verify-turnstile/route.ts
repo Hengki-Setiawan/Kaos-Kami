@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { verifyTurnstileToken } from "@/lib/turnstile";
-import { getClientIp } from "@/lib/security/rateLimiter";
+import { checkRateLimitAsync, getClientIp, rateLimitHeaders } from "@/lib/security/rateLimiter";
+import { isDevOrTest } from "@/lib/envMode";
 
 const Schema = z.object({
   token: z.string().min(1).max(2048),
@@ -9,14 +10,28 @@ const Schema = z.object({
 
 export async function POST(req: NextRequest) {
   try {
+    const ip = getClientIp(req);
+    const rl = await checkRateLimitAsync(`verify-turnstile:ip:${ip}`, 30, 60);
+    if (rl.isLimited) {
+      return NextResponse.json(
+        { success: false, error: "Terlalu banyak percobaan. Tunggu sebentar." },
+        { status: 429, headers: rateLimitHeaders(rl, 30) }
+      );
+    }
+
     const secretKey = process.env.CLOUDFLARE_TURNSTILE_SECRET_KEY;
-    // Jika Turnstile sengaja dinonaktifkan via environment variable atau secret belum diset di dev
     if (!secretKey) {
-      return NextResponse.json({
-        success: true,
-        bypassed: true,
-        message: "Turnstile secret belum dikonfigurasi, bypass untuk pengujian lokal.",
-      });
+      if (isDevOrTest() && process.env.TURNSTILE_ENFORCE !== "true") {
+        return NextResponse.json({
+          success: true,
+          bypassed: true,
+          message: "Turnstile secret belum dikonfigurasi, bypass untuk pengujian lokal.",
+        });
+      }
+      return NextResponse.json(
+        { success: false, error: "Verifikasi keamanan Turnstile belum dikonfigurasi di server." },
+        { status: 503 }
+      );
     }
 
     const body = await req.json().catch(() => null);
@@ -25,7 +40,6 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, error: "Token Turnstile wajib disertakan" }, { status: 400 });
     }
 
-    const ip = getClientIp(req);
     const result = await verifyTurnstileToken(parsed.data.token, ip);
 
     if (!result.success) {

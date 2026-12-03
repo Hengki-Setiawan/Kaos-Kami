@@ -1,11 +1,19 @@
 import { describe, it, expect } from "vitest";
-import { windDirectionToVec, WIND_GUST } from "@/lib/3d/windDirection";
+import * as THREE from "three";
+import {
+  windDirectionToVec,
+  WIND_GUST,
+  windAnimationSpeed,
+} from "@/lib/3d/windDirection";
 import {
   grazingToOffset,
   estimateLux,
   QC_GRAZING_PRESETS,
   QC_DEFECTS,
+  QC_LAMP_CD,
 } from "@/lib/qcLighting";
+import { ensureStretchWeights } from "@/lib/3d/stretchDeform";
+import { ensureStretchWeights as ensureStretchWeightsFromPrep } from "@/lib/geometryPrep";
 import {
   elongationPercent,
   recoveryEstimate,
@@ -72,5 +80,20 @@ describe("TestLab math murni (tanpa GPU)", () => {
     expect(recoveryEstimate(1)).toBeCloseTo(82, 6);
     // Monoton turun: makin ditarik, pemulihan makin kecil.
     expect(recoveryEstimate(0.25)).toBeGreaterThan(recoveryEstimate(0.75));
+  });
+
+  it("SSOT QC_LAMP_CD + windAnimationSpeed + ensureStretchWeights tunggal", () => {
+    expect(estimateLux(QC_LAMP_CD, 1.6)).toBe(1500);
+    expect(windAnimationSpeed(0)).toBe(0.4);
+    expect(windAnimationSpeed(20)).toBeCloseTo(20 / 35, 3);
+    expect(windAnimationSpeed(NaN)).toBe(1);
+    expect(ensureStretchWeightsFromPrep).toBe(ensureStretchWeights);
+
+    const g = new THREE.BoxGeometry(0.6, 0.6, 0.2, 4, 4, 2);
+    ensureStretchWeights(g);
+    const attr = g.getAttribute("aStretchW") as THREE.BufferAttribute;
+    expect(attr).toBeDefined();
+    expect(attr.count).toBe(g.getAttribute("position").count);
+    g.dispose();
   });
 });

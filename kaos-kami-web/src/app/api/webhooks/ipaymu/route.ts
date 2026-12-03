@@ -5,7 +5,7 @@ import { OrderRefund, OrderStatusEvent } from "@/lib/drizzle-schema";
 import { ipaymuProvider } from "@/lib/payments/ipaymu";
 import { confirmOrderPaid } from "@/lib/payments/confirmOrder";
 import { settlePaymentAfterConfirm } from "@/lib/payments/settlement";
-import { checkRateLimitAsync, getClientIp, rateLimitHeaders } from "@/lib/security/rateLimiter";
+import { checkRateLimit, getClientIp, rateLimitHeaders } from "@/lib/security/rateLimiter";
 import {
   classifyOrderForWebhook,
   isIpaymuSuccessStatus,
@@ -99,12 +99,13 @@ async function recordLatePayment(
 
 export async function POST(req: NextRequest) {
   try {
-    // 1. Rate limiting per IP
-    const rl = await checkRateLimitAsync(`webhook:ipaymu:${getClientIp(req)}`, 30, 60);
+    // 1. Rate limiting per IP (in-memory agar burst webhook tidak membakar kuota KV
+    // atau terkena 1 write/dtk/key KV — keamanan utama tetap HMAC X-Signature).
+    const rl = checkRateLimit(`webhook:ipaymu:${getClientIp(req)}`, 300, 60);
     if (rl.isLimited) {
       return NextResponse.json(
         { error: "Rate limited" },
-        { status: 429, headers: rateLimitHeaders(rl, 30) }
+        { status: 429, headers: rateLimitHeaders(rl, 300) }
       );
     }
 

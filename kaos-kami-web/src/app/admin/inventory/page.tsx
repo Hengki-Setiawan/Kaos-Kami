@@ -7,6 +7,7 @@ import { ProductVariant } from "@/lib/drizzle-schema";
 import { AddProductModal } from "@/components/admin/AddProductModal";
 import { InventoryPageTabs } from "@/components/admin/CatalogPageTabs";
 import { Package, ShoppingBag, Layers, AlertTriangle } from "lucide-react";
+import { requirePageRoles } from "@/lib/security/authGuard";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -19,6 +20,7 @@ const getVariantCounts = unstable_cache(
 );
 
 export default async function AdminInventoryPage() {
+  await requirePageRoles(["ADMIN", "SUPER_ADMIN", "PRODUCTION_STAFF"]);
   const [categories, colors, materials, sablonMethods, allVariants] = await Promise.all([
     db.query.ApparelCategory.findMany({ orderBy: (t, { asc: ascc }) => ascc(t.sortOrder) }),
     db.query.ColorOption.findMany({ orderBy: (t, { asc: ascc }) => ascc(t.sortOrder) }),
@@ -62,7 +64,7 @@ export default async function AdminInventoryPage() {
         <div className="flex items-center gap-2.5 shrink-0">
           <Link
             href="/admin/distro-catalog"
-            className="px-3.5 py-2 rounded-xl bg-surface border border-border-subtle hover:border-brand-accent hover:text-brand-accent text-text-muted font-bold text-xs flex items-center gap-1.5 transition-all shadow-xs"
+            className="px-3.5 py-2 rounded-xl bg-surface border border-border-subtle hover:border-brand-accent hover:text-brand-accent text-text-muted font-bold text-xs flex items-center gap-1.5 transition-[color,background-color,border-color,opacity,transform,box-shadow] shadow-xs"
             title="Buka katalog produk jadi e-commerce yang dijual di etalase"
           >
             <ShoppingBag size={14} />

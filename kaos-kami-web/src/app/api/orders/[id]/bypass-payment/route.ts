@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { headers } from "next/headers";
 import { nanoid } from "nanoid";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { Order, OrderStatusEvent } from "@/lib/drizzle-schema";
 import { confirmOrderPaid } from "@/lib/payments/confirmOrder";
+import { getAuthenticatedUser } from "@/lib/security/authGuard";
 import { checkRateLimitAsync, getClientIp, rateLimitHeaders } from "@/lib/security/rateLimiter";
 
 /**
@@ -28,17 +28,21 @@ export async function POST(
       );
     }
 
-    // 1. Verifikasi role ADMIN (Strict Server-Side Gate)
-    const { auth } = await import("@/lib/auth");
-    const hdrs = await headers();
-    const session = await auth.api.getSession({ headers: hdrs as any });
+    const allowBypassInEnv =
+      (process.env.NODE_ENV !== "production" && process.env.IPAYMU_ENV !== "production") ||
+      process.env.ALLOW_ADMIN_BYPASS_PAYMENT === "true";
+    if (!allowBypassInEnv) {
+      return NextResponse.json(
+        { success: false, error: "Fitur bypass pembayaran dinonaktifkan di lingkungan produksi." },
+        { status: 403 }
+      );
+    }
 
-    // HANYA role dari sesi yang dipercaya. Allowlist email lama adalah backdoor:
-    // akun CUSTOMER dengan email tertentu bisa melunasi order tanpa bayar.
-    const userRole = (session?.user as any)?.role;
-    const isAdmin = ["ADMIN", "SUPER_ADMIN"].includes(userRole);
+    // 1. Verifikasi role ADMIN segar dari DB (bukan cookieCache 5 menit)
+    const user = await getAuthenticatedUser().catch(() => null);
+    const isAdmin = !!user && ["ADMIN", "SUPER_ADMIN"].includes(user.role);
 
-    if (!session?.user || !isAdmin) {
+    if (!user || !isAdmin) {
       return NextResponse.json(
         { success: false, error: "Akses ditolak: Hanya admin yang dapat melakukan bypass pembayaran" },
         { status: 403 }
@@ -55,7 +59,18 @@ export async function POST(
       return NextResponse.json({ success: false, error: "Pesanan tidak ditemukan" }, { status: 404 });
     }
 
-    if (["PAYMENT_CONFIRMED", "PRINTING", "PRESSING", "READY_TO_SHIP", "COMPLETED"].includes(order.status)) {
+    if (
+      [
+        "PAYMENT_CONFIRMED",
+        "IN_PRODUCTION_QUEUE",
+        "PRINTING",
+        "QUALITY_CHECK",
+        "READY_TO_SHIP",
+        "SHIPPED",
+        "DELIVERED",
+        "COMPLETED",
+      ].includes(order.status)
+    ) {
       return NextResponse.json({
         success: true,
         orderId: order.id,
@@ -64,22 +79,26 @@ export async function POST(
       });
     }
 
-    // 3. Jika status DESIGN_REVIEW, bawa dulu ke PENDING_PAYMENT
+    // 3. Jika status DESIGN_REVIEW, bawa dulu ke PENDING_PAYMENT secara atomik
     if (order.status === "DESIGN_REVIEW") {
-      await db
-        .update(Order)
-        .set({
+      const [upd] = await db.batch([
+        db
+          .update(Order)
+          .set({
+            status: "PENDING_PAYMENT",
+            reviewedBy: user.id || "ADMIN_BYPASS",
+          })
+          .where(and(eq(Order.id, order.id), eq(Order.status, "DESIGN_REVIEW"))),
+        db.insert(OrderStatusEvent).values({
+          id: nanoid(),
+          orderId: order.id,
           status: "PENDING_PAYMENT",
-          reviewedBy: session.user.id || "ADMIN_BYPASS",
-        })
-        .where(eq(Order.id, order.id));
-
-      await db.insert(OrderStatusEvent).values({
-        id: nanoid(),
-        orderId: order.id,
-        status: "PENDING_PAYMENT",
-        note: `Desain disetujui via Admin Test Bypass (${session.user.name || "ADMIN"}). Siap konfirmasi lunas.`,
-      });
+          note: `Desain disetujui via Admin Test Bypass (${user.name || "ADMIN"}). Siap konfirmasi lunas.`,
+        }),
+      ]);
+      if ((upd.rowsAffected ?? 0) === 0) {
+        return NextResponse.json({ success: false, error: "Status order berubah, muat ulang lalu coba lagi." }, { status: 409 });
+      }
     }
 
     // 4. Hanya order yang memang bisa dibayar yang boleh di-bypass. Jangan
@@ -106,7 +125,7 @@ export async function POST(
     const isExpress = order.courierNotes?.includes("[TIER:EXPRESS_24H]") === true;
     const bypassRef = `TEST-BYPASS-${nanoid(8).toUpperCase()}`;
     const confirmResult = await confirmOrderPaid(order.id, {
-      via: `ADMIN_BYPASS (${session.user.name || "ADMIN"})`,
+      via: `ADMIN_BYPASS (${user.name || "ADMIN"})`,
       paymentCode: "ADMIN_BYPASS",
       reference: `BYPASS-${order.orderNumber}`,
       express: isExpress,

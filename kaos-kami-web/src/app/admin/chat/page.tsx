@@ -1,5 +1,6 @@
 import React from "react";
 import { AdminChatManager } from "@/components/admin/AdminChatManager";
+import { requirePageRoles } from "@/lib/security/authGuard";
 
 export const dynamic = "force-dynamic";
 
@@ -8,7 +9,8 @@ export const metadata = {
   robots: { index: false, follow: false },
 };
 
-export default function AdminChatPage() {
+export default async function AdminChatPage() {
+  await requirePageRoles(["ADMIN", "SUPER_ADMIN", "PRODUCTION_STAFF"]);
   return (
     <div className="p-4 sm:p-6 lg:p-8 space-y-4">
       {/* Top Title Banner */}

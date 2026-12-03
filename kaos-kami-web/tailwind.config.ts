@@ -1,10 +1,15 @@
 import type { Config } from "tailwindcss";
 
 const config: Config = {
-  // Keputusan owner #15=A (23 Okt 2026): dark: HARUS mengikuti tema aplikasi
-  // ([data-theme=obsidian]), BUKAN prefers-color-scheme OS. Sebelumnya varian
-  // dark: menyala di OS gelap walau tema situs terang (kontras rusak).
-  darkMode: ["selector", "[data-theme=obsidian]"],
+  // Keputusan owner #15=A (23 Okt 2026): dark: HARUS mengikuti kedua tema gelap
+  // aplikasi ([data-theme=obsidian] dan [data-theme=concrete]), BUKAN OS.
+  darkMode: [
+    "variant",
+    [
+      "&:where([data-theme=obsidian], [data-theme=obsidian] *)",
+      "&:where([data-theme=concrete], [data-theme=concrete] *)",
+    ],
+  ],
   content: [
     "./src/components/**/*.{js,ts,jsx,tsx,mdx}",
     "./src/app/**/*.{js,ts,jsx,tsx,mdx}",
@@ -23,10 +28,10 @@ const config: Config = {
         "border-strong": "var(--color-border-strong)",
       },
       fontFamily: {
-        display: ["var(--font-display)", "sans-serif"],
-        // CWV: next/font JetBrains_Mono dicabut (layout.tsx) — font-mono
-        // pakai monospace sistem agar tak ada unduhan font tambahan.
-        mono: ["ui-monospace", "SFMono-Regular", "Menlo", "Consolas", "monospace"],
+        display: ["var(--font-display)", "var(--font-sans)", "sans-serif"],
+        // Opsi A (2-font global): Plus Jakarta Sans dipakai untuk UI & angka
+        // (tabular-nums) agar seluruh website konsisten tanpa Consolas/Courier.
+        mono: ["var(--font-sans)", "sans-serif"],
         sans: ["var(--font-sans)", "sans-serif"],
       },
       transitionTimingFunction: {

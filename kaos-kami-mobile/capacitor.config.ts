@@ -8,7 +8,9 @@ const config: CapacitorConfig = {
   server: {
     androidScheme: 'https',
     iosScheme: 'capacitor',
-    hostname: 'kaoskami.biz.id',
+    // Hostname lokal terpisah dari domain API (kaoskami.biz.id) agar Capacitor
+    // native-bridge tidak membajak fetch('https://kaoskami.biz.id/api/...') ke aset lokal out/.
+    hostname: 'app.kaoskami.local',
     cleartext: false,
   },
   ios: {

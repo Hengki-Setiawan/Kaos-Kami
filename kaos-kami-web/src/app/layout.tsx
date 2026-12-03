@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Syne, Plus_Jakarta_Sans } from "next/font/google";
+import { Space_Grotesk, Plus_Jakarta_Sans } from "next/font/google";
 import { SmoothScrollProvider } from "@/components/providers/SmoothScrollProvider";
 import { QueryProvider } from "@/components/providers/QueryProvider";
 import { DesignSyncProvider } from "@/components/providers/DesignSyncProvider";
@@ -9,13 +9,11 @@ import { KamitoChatWidget } from "@/components/chat/KamitoChatWidget";
 import Script from "next/script";
 import "./globals.css";
 
-const syne = Syne({
+const spaceGrotesk = Space_Grotesk({
   subsets: ["latin"],
-  weight: ["700", "800"],
+  weight: ["600", "700"],
   variable: "--font-display",
   display: "swap",
-  // CWV: font hero/LCP — preload woff2 eksplisit (next/font menyuntik
-  // <link rel="preload" as="font"> untuk file ini).
   preload: true,
 });
 
@@ -57,11 +55,13 @@ export const metadata: Metadata = {
     siteName: "Kaos Kami",
     locale: "id_ID",
     type: "website",
+    images: [{ url: "/brand/og-image.png", width: 1200, height: 630, alt: "Kaos Kami | Sablon DTF & Kaos Custom Makassar" }],
   },
   twitter: {
     card: "summary_large_image",
     title: "Kaos Kami | Sablon Kaos & Streetwear Makassar",
     description: "Jasa sablon DTF satuan tanpa minimal order & kaos polos berkualitas di Kota Makassar.",
+    images: ["/brand/og-image.png"],
   },
   icons: {
     icon: [
@@ -88,7 +88,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       lang="id"
       data-theme="gallery"
       suppressHydrationWarning
-      className={`${syne.variable} ${jakarta.variable}`}
+      className={`${spaceGrotesk.variable} ${jakarta.variable}`}
     >
       <head>
         {/* P0 fondasi tema: blocking pre-paint — set data-theme + theme-color

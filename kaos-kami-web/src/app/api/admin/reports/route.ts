@@ -1,15 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
-import { headers } from "next/headers";
+import { getAuthenticatedUser } from "@/lib/security/authGuard";
 import {
   and,
   count,
   eq,
   gte,
   inArray,
+  isNull,
   like,
   lt,
   notInArray,
   notLike,
+  or,
   sum,
 } from "drizzle-orm";
 import { db } from "@/lib/db";
@@ -53,12 +55,8 @@ const KNOWN_DEFECTS = ["LUBANG", "NODA", "MISPRINT", "CRACKING"] as const;
 
 async function requireAdmin() {
   try {
-    const { auth } = await import("@/lib/auth");
-    const session = await auth.api.getSession({
-      headers: (await headers()) as any,
-    });
-    const role = (session?.user as any)?.role;
-    if (!session?.user) {
+    const user = await getAuthenticatedUser();
+    if (!user) {
       return {
         error: NextResponse.json(
           { success: false, error: "Unauthorized: silakan login dulu" },
@@ -66,7 +64,7 @@ async function requireAdmin() {
         ),
       };
     }
-    if (!["ADMIN", "SUPER_ADMIN"].includes(role)) {
+    if (!["ADMIN", "SUPER_ADMIN"].includes(user.role)) {
       return {
         error: NextResponse.json(
           { success: false, error: "Forbidden: khusus ADMIN / SUPER_ADMIN" },
@@ -74,7 +72,7 @@ async function requireAdmin() {
         ),
       };
     }
-    return { role: role as string };
+    return { role: user.role };
   } catch {
     // Fail-closed: error auth = tolak, jangan lolos.
     return {
@@ -146,7 +144,7 @@ export async function GET(req: NextRequest) {
   const validInWindow = and(
     notInArray(Order.status, EXCLUDED_FROM_GROSS),
     gte(Order.createdAt, from),
-    notLike(Order.notes, "%TEST_ORDER%"),
+    or(isNull(Order.notes), notLike(Order.notes, "%TEST_ORDER%")),
   );
 
   // -- Kueri utama (paralel; semua read-only) -------------------------------
@@ -389,22 +387,26 @@ export async function GET(req: NextRequest) {
   }
   const workload = [...workloadAgg.values()].sort((a, b) => b.active - a.active);
 
-  // -- Forecast stok (burn dari OrderItem 30 hari ÷ 4 minggu) ------------------
-  const orderIds30 = orders30d.map((o) => o.id);
+  // -- Forecast stok (agregasi SQL OrderItem 30 hari ÷ 4 minggu, bebas limit) --
+  const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+  const burnRows = await db
+    .select({
+      variantId: OrderItem.productVariantId,
+      sold: sum(OrderItem.quantity),
+    })
+    .from(OrderItem)
+    .innerJoin(Order, eq(OrderItem.orderId, Order.id))
+    .where(
+      and(
+        notInArray(Order.status, EXCLUDED_FROM_GROSS),
+        gte(Order.createdAt, thirtyDaysAgo),
+      ),
+    )
+    .groupBy(OrderItem.productVariantId);
   const burnMap = new Map<string, number>();
-  if (orderIds30.length > 0) {
-    const items = await db.query.OrderItem.findMany({
-      where: inArray(OrderItem.orderId, orderIds30),
-      columns: { productVariantId: true, quantity: true },
-      limit: 5000,
-    });
-    for (const it of items) {
-      if (!it.productVariantId) continue;
-      burnMap.set(
-        it.productVariantId,
-        (burnMap.get(it.productVariantId) ?? 0) + it.quantity,
-      );
-    }
+  for (const r of burnRows) {
+    if (!r.variantId) continue;
+    burnMap.set(r.variantId, Number(r.sold ?? 0));
   }
   const stockForecast = variants
     .map((v) => {
@@ -447,7 +449,7 @@ export async function GET(req: NextRequest) {
       },
     },
     orderBy: (t, { asc }) => asc(t.createdAt),
-    limit: 2000,
+    limit: 10000,
   });
 
   let customStudioGross = 0;

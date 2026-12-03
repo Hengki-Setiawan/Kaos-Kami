@@ -10,6 +10,7 @@ import { useCartStore } from "@/store/useCartStore";
 import { useConfiguratorStore } from "@/store/useConfiguratorStore";
 import { useShallow } from "zustand/shallow";
 import { APPAREL_CATALOG, type ApparelType } from "@/lib/constants";
+import { ProductDetailModal, type ProductModalData } from "@/components/commerce/ProductDetailModal";
 import {
   ShoppingBag,
   Filter,
@@ -24,6 +25,7 @@ import {
   Plus,
   Shirt,
   SlidersHorizontal,
+  ExternalLink,
 } from "lucide-react";
 
 // Lazy-load 3D Orbit Viewer (Cloudflare Rule 6: Worker lean < 1.2MB, zero SSR Three.js)
@@ -52,6 +54,7 @@ interface ProductVariantItem {
   isPreDesigned: boolean;
   tagline?: string;
   description?: string;
+  shopeeUrl?: string | null;
   sizes?: ProductSizeOption[];
   mockup3D?: {
     frontDecalUrl?: string;
@@ -111,9 +114,31 @@ export function CatalogClient() {
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  // Search & Filter state
+  // Search & Filter state (inisialisasi "ALL" identik SSR & CSR agar bebas hydration mismatch #418, lalu baca ?cat= di useEffect)
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [selectedCategory, setSelectedCategory] = useState<string>("ALL");
+
+  useEffect(() => {
+    const cat = new URLSearchParams(window.location.search).get("cat")?.trim().toLowerCase();
+    if (!cat) return;
+    const map: Record<string, string> = {
+      kaos: "KAOS",
+      tee: "KAOS",
+      tshirt: "KAOS",
+      longsleeve: "KAOS",
+      hoodie: "HOODIE",
+      crewneck: "HOODIE",
+      sweater: "HOODIE",
+      kemeja: "JAKET",
+      jacket: "JAKET",
+      jaket: "JAKET",
+      topi: "AKSESORI",
+      cap: "AKSESORI",
+      aksesoris: "AKSESORI",
+      aksesori: "AKSESORI",
+    };
+    setSelectedCategory(map[cat] || cat.toUpperCase());
+  }, []);
   const [selectedSizeFilter, setSelectedSizeFilter] = useState<string>("ALL");
   const [sortBy, setSortBy] = useState<"default" | "price-asc" | "price-desc" | "stock-desc">("default");
 
@@ -146,7 +171,7 @@ export function CatalogClient() {
   useEffect(() => {
     async function fetchProducts() {
       try {
-        const res = await fetch(`/api/catalog/variants?t=${Date.now()}`, { cache: "no-store" });
+        const res = await fetch("/api/catalog/variants");
         const data = await res.json().catch(() => null);
         if (res.ok && data?.success && Array.isArray(data.variants)) {
           setProducts(data.variants);
@@ -255,11 +280,15 @@ export function CatalogClient() {
     // Cari varian size yang sesuai
     let matchedStock = product.stockQty ?? 0;
     let matchedVariantId = product.id;
+    let matchedPrice = product.priceIdr;
     if (Array.isArray(product.sizes) && product.sizes.length > 0) {
       const found = product.sizes.find((s) => s.size === chosenSize);
       if (found) {
         matchedStock = found.stockQty;
         matchedVariantId = found.variantId || product.id;
+        if (typeof found.priceIdr === "number" && Number.isFinite(found.priceIdr)) {
+          matchedPrice = found.priceIdr;
+        }
       }
     }
 
@@ -271,7 +300,7 @@ export function CatalogClient() {
     addItem({
       id: matchedVariantId,
       name: product.name,
-      priceIdr: product.priceIdr,
+      priceIdr: matchedPrice,
       size: chosenSize,
       colorName: product.colorName,
       colorHex: product.colorHex,
@@ -306,11 +335,15 @@ export function CatalogClient() {
     if (!quickViewProduct) return;
     let matchedStock = quickViewProduct.stockQty ?? 0;
     let matchedVariantId = quickViewProduct.id;
+    let matchedPrice = quickViewProduct.priceIdr;
     if (Array.isArray(quickViewProduct.sizes) && quickViewProduct.sizes.length > 0) {
       const found = quickViewProduct.sizes.find((s) => s.size === modalSize);
       if (found) {
         matchedStock = found.stockQty;
         matchedVariantId = found.variantId || quickViewProduct.id;
+        if (typeof found.priceIdr === "number" && Number.isFinite(found.priceIdr)) {
+          matchedPrice = found.priceIdr;
+        }
       }
     }
 
@@ -322,7 +355,7 @@ export function CatalogClient() {
     addItem({
       id: matchedVariantId,
       name: quickViewProduct.name,
-      priceIdr: quickViewProduct.priceIdr,
+      priceIdr: matchedPrice,
       size: modalSize,
       colorName: quickViewProduct.colorName,
       colorHex: quickViewProduct.colorHex,
@@ -362,27 +395,20 @@ export function CatalogClient() {
       <Navbar />
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-3.5 sm:px-6 lg:px-8 pt-20 sm:pt-24 pb-16 space-y-5">
-        {/* Header Bersih & Ringkas — Standar E-Commerce Startup */}
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-2 pb-4 border-b border-border-subtle/80">
+        {/* Header Bersih & Ringkas — Pilihan 2 Streetwear Editorial */}
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-2 pb-4 border-b border-border-subtle">
           <div>
-            <div className="flex items-center gap-2 mb-1">
-              <span className="text-[10px] font-mono text-brand-accent font-bold tracking-widest uppercase">
-                KATALOG STREETWEAR MAKASSAR
-              </span>
-              <span className="text-[10px] text-text-muted">·</span>
-              <span className="text-[10px] text-emerald-400 font-semibold flex items-center gap-1 font-mono">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                Ready Stock
-              </span>
-            </div>
-            <h1 className="font-sans font-black text-xl sm:text-2xl tracking-tight text-text-primary uppercase">
-              Koleksi Pakaian Jadi
+            <p className="text-xs font-semibold text-brand-accent tracking-wide uppercase mb-1">
+              Katalog Siap Kirim
+            </p>
+            <h1 className="font-display font-bold text-2xl sm:text-3xl tracking-[-0.025em] uppercase text-text-primary">
+              Koleksi Pakaian
             </h1>
           </div>
 
           <div className="text-right">
-            <span className="font-mono text-[11px] text-text-muted">
-              Menampilkan <span className="text-text-primary font-bold">{processedProducts.length}</span> produk
+            <span className="font-sans text-xs text-text-muted tabular-nums">
+              {processedProducts.length} produk tersedia
             </span>
           </div>
         </div>
@@ -398,7 +424,7 @@ export function CatalogClient() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Cari nama pakaian, oranye, hitam, hoodie..."
-                className="w-full pl-8 pr-8 py-1.5 rounded-lg bg-canvas border border-border-subtle text-xs text-text-primary placeholder:text-text-muted/60 focus:outline-none focus:border-brand-accent/60 transition-all font-sans"
+                className="w-full pl-8 pr-8 py-1.5 rounded-lg bg-canvas border border-border-subtle text-xs text-text-primary placeholder:text-text-muted/60 focus:outline-none focus:border-brand-accent/60 transition-[color,background-color,border-color,opacity,transform,box-shadow] font-sans"
               />
               {searchQuery && (
                 <button
@@ -449,7 +475,7 @@ export function CatalogClient() {
                 <button
                   key={c.id}
                   onClick={() => setSelectedCategory(c.id)}
-                  className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all shrink-0 ${
+                  className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-[color,background-color,border-color,opacity,transform,box-shadow] shrink-0 ${
                     selectedCategory === c.id
                       ? "bg-brand-accent text-canvas font-bold shadow-xs"
                       : "text-text-muted hover:text-text-primary hover:bg-surface"
@@ -467,7 +493,7 @@ export function CatalogClient() {
                 <button
                   key={sz}
                   onClick={() => setSelectedSizeFilter(sz)}
-                  className={`min-w-[24px] h-6 px-1 rounded text-[10px] font-mono font-bold transition-all flex items-center justify-center ${
+                  className={`min-w-[24px] h-6 px-1 rounded text-[10px] font-mono font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center justify-center ${
                     selectedSizeFilter === sz
                       ? "bg-brand-accent text-canvas"
                       : "text-text-muted hover:text-text-primary hover:bg-surface"
@@ -482,10 +508,10 @@ export function CatalogClient() {
 
         {/* Global Notice Toast / Alert */}
         {notice && (
-          <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 font-sans text-xs text-amber-300 flex justify-between items-center animate-fadeIn">
+          <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 font-sans text-xs text-amber-700 dark:text-amber-300 flex justify-between items-center">
             <span>{notice}</span>
-            <button onClick={() => setNotice(null)} className="font-bold px-2 hover:text-white" aria-label="Tutup pemberitahuan">
-              ✕
+            <button onClick={() => setNotice(null)} className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-lg hover:bg-amber-500/15" aria-label="Tutup pemberitahuan">
+              <X size={14} />
             </button>
           </div>
         )}
@@ -532,16 +558,16 @@ export function CatalogClient() {
               const activeSize = cardSelectedSizes[p.id] || p.size || "L";
               const isAdded = addedCardId === p.id;
               const hasSizesArr = Array.isArray(p.sizes) && p.sizes.length > 0;
-              const currentStock = hasSizesArr
-                ? p.sizes?.find((s) => s.size === activeSize)?.stockQty ?? p.stockQty ?? 0
-                : p.stockQty ?? 0;
+              const activeOpt = hasSizesArr ? p.sizes?.find((s) => s.size === activeSize) : undefined;
+              const currentStock = activeOpt?.stockQty ?? p.stockQty ?? 0;
+              const activePriceIdr = activeOpt?.priceIdr ?? p.priceIdr;
               const isOutOfStock = currentStock <= 0;
 
               return (
                 <div
                   key={p.id}
                   onClick={() => handleOpenQuickView(p, "photo")}
-                  className="group relative flex flex-col justify-between rounded-xl sm:rounded-2xl bg-surface/70 dark:bg-zinc-950/60 border border-border-subtle hover:border-brand-accent/50 shadow-xs hover:shadow-lg transition-all duration-200 overflow-hidden cursor-pointer"
+                  className="group relative flex flex-col justify-between rounded-xl sm:rounded-2xl bg-surface/70 dark:bg-zinc-950/60 border border-border-subtle hover:border-brand-accent/50 shadow-xs hover:shadow-lg transition-[color,background-color,border-color,opacity,transform,box-shadow] duration-200 overflow-hidden cursor-pointer"
                 >
                   {/* Foto Produk Murni & Bersih (Zero Clutter — Tanpa Badge 'PRODUK JADI') */}
                   <div className="relative aspect-[4/5] bg-surface overflow-hidden">
@@ -562,29 +588,20 @@ export function CatalogClient() {
                       }}
                     />
 
-                    {/* Titik Warna Minimalis di Sudut Kanan Atas */}
-                    <div className="absolute top-2.5 right-2.5 pointer-events-none">
-                      <span
-                        className="block w-3.5 h-3.5 rounded-full border border-white shadow-sm"
-                        style={{ backgroundColor: p.colorHex }}
-                        title={p.colorName}
-                      />
-                    </div>
-
-                    {/* Tag Stok Halus Hanya Jika Habis atau Sedikit */}
+                    {/* Tag Stok Halus Hanya Jika Habis */}
                     {isOutOfStock && (
                       <div className="absolute inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center pointer-events-none">
-                        <span className="px-2.5 py-1 rounded-md bg-rose-500 text-white font-mono text-[10px] font-bold uppercase tracking-wider">
-                          HABIS
+                        <span className="px-2.5 py-1 rounded-md bg-rose-500 text-white font-sans text-[11px] font-semibold">
+                          Stok Habis
                         </span>
                       </div>
                     )}
 
                     {/* Hover Quick View Pill */}
-                    <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity bg-black/20 pointer-events-none">
-                      <span className="px-3 py-1 rounded-full bg-canvas/90 text-text-primary text-[10px] font-sans font-bold flex items-center gap-1 shadow-md border border-border-subtle">
-                        <Eye size={11} className="text-brand-accent" />
-                        Detail & 3D
+                    <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity bg-black/15 pointer-events-none">
+                      <span className="px-3 py-1.5 rounded-full bg-surface/95 text-text-primary text-[11px] font-sans font-semibold flex items-center gap-1.5 shadow-md border border-border-subtle">
+                        <Eye size={12} className="text-brand-accent" />
+                        Lihat Detail &amp; 3D
                       </span>
                     </div>
                   </div>
@@ -592,19 +609,21 @@ export function CatalogClient() {
                   {/* Body Kartu: Ramping, Elegan & Proporsional */}
                   <div className="p-3 sm:p-3.5 space-y-2 flex-1 flex flex-col justify-between">
                     <div>
-                      {/* Kategori & Warna Minimalis */}
-                      <span className="block text-[10px] font-mono text-text-muted uppercase tracking-wider truncate">
-                        {p.category?.name || "Distro"} · {p.colorName}
-                      </span>
-
-                      {/* Judul Produk Ramping 1-2 baris */}
-                      <h3 className="font-sans font-bold text-xs sm:text-[13px] text-text-primary mt-0.5 group-hover:text-brand-accent transition-colors line-clamp-1 leading-snug">
+                      <h3 className="font-sans font-semibold text-xs sm:text-[13px] text-text-primary group-hover:text-brand-accent transition-colors line-clamp-1 leading-snug">
                         {p.name}
                       </h3>
 
-                      {/* Harga Monospace */}
-                      <div className="mt-1 text-xs sm:text-sm font-mono tabular-nums font-bold text-text-primary">
-                        Rp {p.priceIdr.toLocaleString("id-ID")}
+                      <div className="mt-1 flex items-center justify-between gap-2">
+                        <span className="text-xs sm:text-sm font-sans tabular-nums font-bold text-text-primary">
+                          Rp {activePriceIdr.toLocaleString("id-ID")}
+                        </span>
+                        <span className="inline-flex items-center gap-1 text-[11px] text-text-muted truncate">
+                          <span
+                            className="w-2.5 h-2.5 rounded-full border border-border-strong shrink-0"
+                            style={{ backgroundColor: p.colorHex }}
+                          />
+                          <span className="truncate">{p.colorName}</span>
+                        </span>
                       </div>
                     </div>
 
@@ -625,7 +644,7 @@ export function CatalogClient() {
                                 setCardSelectedSizes((prev) => ({ ...prev, [p.id]: sz.size }));
                               }}
                               disabled={!isAvail}
-                              className={`w-5 h-5 rounded text-[9px] font-mono font-bold transition-all flex items-center justify-center ${
+                              className={`min-w-[22px] h-5 px-1 rounded text-[9px] font-mono font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center justify-center shrink-0 ${
                                 isSelected
                                   ? "bg-text-primary text-canvas font-black shadow-xs"
                                   : isAvail
@@ -650,7 +669,7 @@ export function CatalogClient() {
                         type="button"
                         onClick={(e) => handleCardQuickBuy(p, e)}
                         disabled={isOutOfStock}
-                        className={`flex-1 h-8 px-2 rounded-lg text-[10px] sm:text-[11px] font-sans font-bold uppercase transition-all flex items-center justify-center gap-1 active:scale-95 disabled:opacity-40 disabled:pointer-events-none ${
+                        className={`flex-1 h-8 px-2 rounded-lg text-[10px] sm:text-[11px] font-sans font-bold uppercase transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center justify-center gap-1 active:scale-95 disabled:opacity-40 disabled:pointer-events-none ${
                           isAdded
                             ? "bg-emerald-500 text-white"
                             : "bg-brand-accent text-canvas hover:brightness-110 shadow-xs"
@@ -660,14 +679,15 @@ export function CatalogClient() {
                         {isAdded ? (
                           <>
                             <Check size={12} />
-                            <span>✓ Masuk</span>
+                            <span>Masuk Keranjang</span>
                           </>
                         ) : isOutOfStock ? (
                           <span>Habis</span>
                         ) : (
                           <>
                             <ShoppingBag size={12} className="shrink-0" />
-                            <span>+ Keranjang</span>
+                            <span className="sm:hidden">+ Beli</span>
+                            <span className="hidden sm:inline">+ Keranjang</span>
                           </>
                         )}
                       </button>
@@ -679,11 +699,27 @@ export function CatalogClient() {
                           e.stopPropagation();
                           handleOpenQuickView(p, "3d");
                         }}
-                        className="w-8 h-8 rounded-lg bg-canvas border border-border-subtle hover:border-brand-accent text-text-muted hover:text-brand-accent transition-all flex items-center justify-center shrink-0 active:scale-95"
+                        className="w-8 h-8 rounded-lg bg-canvas border border-border-subtle hover:border-brand-accent text-text-muted hover:text-brand-accent transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center justify-center shrink-0 active:scale-95"
                         title="Lihat model 3D baju ini berputar 360°"
                       >
                         <Box size={13} />
                       </button>
+
+                      {/* Tombol Shopee (Direct Storefront Link) */}
+                      {p.shopeeUrl && (
+                        <a
+                          href={p.shopeeUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={(e) => e.stopPropagation()}
+                          className="w-8 sm:w-auto h-8 sm:px-2 rounded-lg bg-[#EE4D2D]/12 hover:bg-[#EE4D2D] text-[#EE4D2D] hover:text-white border border-[#EE4D2D]/30 transition-colors flex items-center justify-center gap-1 shrink-0 text-[10px] font-sans font-bold"
+                          title="Beli produk ini langsung di toko resmi Shopee Kaos Kami"
+                          aria-label="Beli di Shopee"
+                        >
+                          <span className="hidden sm:inline">Shopee</span>
+                          <ExternalLink size={12} />
+                        </a>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -693,274 +729,50 @@ export function CatalogClient() {
         )}
       </main>
 
-      {/* QUICK VIEW & 3D DETAIL MODAL (RESPONSIF, ANTI-TERPOTONG DI LAPTOP 100%) */}
-      {quickViewProduct && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/75 backdrop-blur-sm animate-fadeIn"
-          role="dialog"
-          aria-modal="true"
-          data-lenis-prevent="true"
-          onWheel={(e) => e.stopPropagation()}
-          onClick={() => setQuickViewProduct(null)}
-        >
-          <div
-            className="relative w-full max-w-2xl lg:max-w-3xl max-h-[85vh] sm:max-h-[88vh] flex flex-col bg-surface border border-border-subtle rounded-2xl sm:rounded-3xl shadow-2xl text-text-primary overflow-hidden my-auto"
-            data-lenis-prevent="true"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Header Modal Ringkas */}
-            <div className="px-4 sm:px-5 py-3 border-b border-border-subtle flex items-center justify-between bg-surface shrink-0">
-              <div className="flex items-center gap-2">
-                <span className="text-[10px] font-mono text-brand-accent font-bold uppercase tracking-wider">
-                  DISTRO READY STOCK
-                </span>
-                <span className="text-text-muted text-xs hidden sm:inline">·</span>
-                <span className="text-xs text-text-muted truncate max-w-xs hidden sm:inline">
-                  {quickViewProduct.name}
-                </span>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setQuickViewProduct(null)}
-                className="w-7 h-7 rounded-full bg-canvas border border-border-subtle flex items-center justify-center text-text-muted hover:text-text-primary transition-colors"
-                aria-label="Tutup modal"
-              >
-                <X size={14} />
-              </button>
-            </div>
-
-            {/* Body Modal dengan Inner Scroll (Mencegah Terpotong di Layar Kecil & Mencegah Scroll Background) */}
-            <div
-              ref={modalScrollRef}
-              data-lenis-prevent="true"
-              onWheel={(e) => e.stopPropagation()}
-              className="flex-1 overflow-y-auto overscroll-y-contain p-4 sm:p-6 grid grid-cols-1 md:grid-cols-2 gap-5 items-start focus:outline-none"
-              style={{
-                scrollbarWidth: "thin",
-                scrollbarColor: "rgba(255, 122, 26, 0.4) transparent",
-              }}
-            >
-              {/* Kolom Kiri: Visual (Foto vs 3D Orbit Viewer) */}
-              <div className="space-y-3">
-                {/* Switcher Foto vs 3D */}
-                <div className="inline-flex items-center gap-1 bg-canvas border border-border-subtle p-0.5 rounded-lg text-xs font-sans font-bold">
-                  <button
-                    type="button"
-                    onClick={() => setModalMode("photo")}
-                    className={`px-3 py-1 rounded-md flex items-center gap-1.5 transition-all ${
-                      modalMode === "photo"
-                        ? "bg-brand-accent text-canvas shadow-xs"
-                        : "text-text-muted hover:text-text-primary"
-                    }`}
-                  >
-                    <Eye size={12} />
-                    Foto
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setModalMode("3d")}
-                    className={`px-3 py-1 rounded-md flex items-center gap-1.5 transition-all ${
-                      modalMode === "3d"
-                        ? "bg-brand-accent text-canvas shadow-xs"
-                        : "text-text-muted hover:text-text-primary"
-                    }`}
-                  >
-                    <Box size={12} />
-                    3D Orbit
-                  </button>
-                </div>
-
-                {/* Box Gambar / 3D Canvas */}
-                <div
-                  className="relative aspect-[4/5] w-full max-h-[350px] sm:max-h-[380px] rounded-2xl overflow-hidden bg-canvas border border-border-subtle flex items-center justify-center shadow-xs"
-                  data-lenis-prevent="true"
-                  onWheel={(e) => {
-                    e.stopPropagation();
-                    if (modalScrollRef.current) {
-                      modalScrollRef.current.scrollTop += e.deltaY;
-                    }
-                  }}
-                >
-                  {modalMode === "photo" ? (
-                    <Image
-                      src={
-                        (Array.isArray(quickViewProduct.images) && quickViewProduct.images[activePhotoIndex]) ||
-                        "/products/tshirt-orange-makassar.jpg"
-                      }
-                      alt={quickViewProduct.name}
-                      width={500}
-                      height={625}
-                      className="w-full h-full object-cover"
-                      unoptimized={true}
-                    />
-                  ) : (
-                    <div className="w-full h-full relative" data-lenis-prevent="true">
-                      <Showcase3DOrbitViewer
-                        apparelSlug={canonicalSlugOf(quickViewProduct)}
-                        colorHex={quickViewProduct.colorHex}
-                        frontDecalUrl={quickViewProduct.mockup3D?.frontDecalUrl || null}
-                        className="h-full min-h-0 border-none rounded-none"
-                      />
-                    </div>
-                  )}
-                </div>
-
-                {/* Thumbnail Galeri Foto jika ada */}
-                {modalMode === "photo" && Array.isArray(quickViewProduct.images) && quickViewProduct.images.length > 1 && (
-                  <div className="flex items-center gap-2">
-                    {quickViewProduct.images.map((img, i) => (
-                      <button
-                        key={i}
-                        type="button"
-                        onClick={() => setActivePhotoIndex(i)}
-                        className={`w-10 h-10 rounded-lg overflow-hidden border-2 transition-all ${
-                          activePhotoIndex === i ? "border-brand-accent" : "border-border-subtle opacity-70"
-                        }`}
-                      >
-                        <Image src={img} alt={`Thumb ${i}`} width={40} height={40} className="w-full h-full object-cover" unoptimized />
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {/* Kolom Kanan: Rincian Produk, Spesifikasi Otentik, & Form Beli */}
-              <div className="space-y-4">
-                <div>
-                  <span className="text-[10px] font-mono text-text-muted uppercase tracking-wider block">
-                    {quickViewProduct.category?.name || "Distro"} · {quickViewProduct.colorName}
-                  </span>
-                  <h2 className="font-sans font-black text-base sm:text-lg text-text-primary uppercase leading-tight mt-0.5">
-                    {quickViewProduct.name}
-                  </h2>
-                  <div className="mt-1 text-lg sm:text-xl font-mono tabular-nums font-black text-brand-accent">
-                    Rp {quickViewProduct.priceIdr.toLocaleString("id-ID")}
-                  </div>
-                </div>
-
-                {/* Spesifikasi Kain Otentik Sesuai Jenis Apparel (Bukan Combed 24s di Hoodie!) */}
-                {(() => {
-                  const specs = getApparelSpecs(canonicalSlugOf(quickViewProduct));
-                  return (
-                    <div className="p-3 rounded-xl bg-canvas border border-border-subtle space-y-1.5 text-xs font-sans">
-                      <div className="flex items-start gap-2 text-text-muted">
-                        <Shirt size={13} className="text-brand-accent shrink-0 mt-0.5" />
-                        <span>Kain: <strong className="text-text-primary">{specs.fabric}</strong></span>
-                      </div>
-                      <div className="flex items-start gap-2 text-text-muted">
-                        <Check size={13} className="text-emerald-400 shrink-0 mt-0.5" />
-                        <span>Sablon: <strong className="text-text-primary">{specs.curing}</strong></span>
-                      </div>
-                      <div className="flex items-start gap-2 text-text-muted">
-                        <Check size={13} className="text-brand-accent shrink-0 mt-0.5" />
-                        <span>Model: <strong className="text-text-primary">{specs.fit}</strong></span>
-                      </div>
-                    </div>
-                  );
-                })()}
-
-                {/* Pilihan Ukuran */}
-                <div>
-                  <div className="flex justify-between items-center mb-1">
-                    <span className="text-xs font-sans font-bold text-text-primary">Pilih Ukuran:</span>
-                    <span className="text-[11px] font-mono text-brand-accent">
-                      Terpilih: <strong>{modalSize}</strong>
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-5 gap-1.5">
-                    {["S", "M", "L", "XL", "XXL"].map((sz) => {
-                      const szObj = quickViewProduct.sizes?.find((s) => s.size === sz);
-                      const isAvail = szObj ? (szObj.stockQty ?? 0) > 0 : true;
-                      const isSelected = modalSize === sz;
-
-                      return (
-                        <button
-                          key={sz}
-                          type="button"
-                          onClick={() => isAvail && setModalSize(sz)}
-                          disabled={!isAvail}
-                          className={`py-1.5 rounded-lg text-xs font-mono font-bold border transition-all flex flex-col items-center justify-center ${
-                            isSelected
-                              ? "bg-brand-accent text-canvas border-brand-accent font-black shadow-xs"
-                              : isAvail
-                              ? "bg-canvas border-border-subtle text-text-primary hover:border-brand-accent/50"
-                              : "bg-canvas/30 text-text-muted/30 border-transparent line-through cursor-not-allowed"
-                          }`}
-                        >
-                          <span>{sz}</span>
-                          <span className="text-[8px] opacity-75">
-                            {szObj ? `${szObj.stockQty}` : "Ready"}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Kuantitas Stepper */}
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-sans font-bold text-text-primary">Jumlah:</span>
-                  <div className="flex items-center border border-border-subtle rounded-lg bg-canvas overflow-hidden">
-                    <button
-                      type="button"
-                      onClick={() => setModalQty((q) => Math.max(1, q - 1))}
-                      className="w-7 h-7 flex items-center justify-center text-text-muted hover:text-text-primary hover:bg-surface transition-colors"
-                    >
-                      <Minus size={12} />
-                    </button>
-                    <span className="w-8 text-center font-mono font-bold text-xs tabular-nums">
-                      {modalQty}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setModalQty((q) => Math.min(25, q + 1))}
-                      className="w-7 h-7 flex items-center justify-center text-text-muted hover:text-text-primary hover:bg-surface transition-colors"
-                    >
-                      <Plus size={12} />
-                    </button>
-                  </div>
-                </div>
-
-                {/* Tombol Aksi di Modal (Selalu Terlihat, Tidak Pernah Terpotong) */}
-                <div className="space-y-2 pt-2 border-t border-border-subtle">
-                  <button
-                    type="button"
-                    onClick={handleModalAddToCart}
-                    className={`w-full py-2.5 rounded-xl font-sans font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-sm transition-all active:scale-[0.98] ${
-                      modalAdded
-                        ? "bg-emerald-500 text-white"
-                        : "bg-brand-accent text-canvas hover:brightness-110"
-                    }`}
-                  >
-                    {modalAdded ? (
-                      <>
-                        <Check size={14} />
-                        <span>Berhasil Masuk Keranjang!</span>
-                      </>
-                    ) : (
-                      <>
-                        <ShoppingBag size={14} />
-                        <span>+ Masukkan Keranjang (Rp {(quickViewProduct.priceIdr * modalQty).toLocaleString("id-ID")})</span>
-                      </>
-                    )}
-                  </button>
-
-                  <Link
-                    href={`/studio?apparel=${encodeURIComponent(canonicalSlugOf(quickViewProduct))}&color=${encodeURIComponent(quickViewProduct.colorHex)}&title=${encodeURIComponent(quickViewProduct.name)}`}
-                    onClick={() => handleOpenInStudio(quickViewProduct)}
-                    className="w-full py-2 rounded-xl bg-canvas border border-border-subtle hover:border-brand-accent text-text-muted hover:text-brand-accent font-sans text-[11px] font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all text-center"
-                  >
-                    <span>Buka Penuh di Studio 3D</span>
-                    <ArrowRight size={12} />
-                  </Link>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* SHARED UNIFIED PRODUCT DETAIL & 3D MODAL */}
+      <ProductDetailModal
+        product={
+          quickViewProduct
+            ? ({
+                id: quickViewProduct.id,
+                name: quickViewProduct.name,
+                colorHex: quickViewProduct.colorHex,
+                colorName: quickViewProduct.colorName,
+                size: quickViewProduct.size,
+                priceIdr: quickViewProduct.priceIdr,
+                stockQty: quickViewProduct.stockQty,
+                images:
+                  Array.isArray(quickViewProduct.images) && quickViewProduct.images.length > 0
+                    ? quickViewProduct.images
+                    : ["/products/tshirt-orange-makassar.jpg"],
+                apparelSlug: canonicalSlugOf(quickViewProduct),
+                description: quickViewProduct.description,
+                sizes: Array.isArray(quickViewProduct.sizes) ? quickViewProduct.sizes : [],
+                frontDecalUrl: quickViewProduct.mockup3D?.frontDecalUrl || null,
+                shopeeUrl: quickViewProduct.shopeeUrl || null,
+              } satisfies ProductModalData)
+            : null
+        }
+        initialMode={modalMode}
+        onClose={() => setQuickViewProduct(null)}
+        onOpenInStudio={() => handleOpenInStudio(quickViewProduct!)}
+        onAddToCart={({ product, size, quantity, variantId, priceIdr }) => {
+          addItem({
+            id: variantId,
+            name: product.name,
+            priceIdr,
+            size,
+            colorName: product.colorName,
+            colorHex: product.colorHex,
+            image: product.images[0] || "/products/tshirt-orange-makassar.jpg",
+            apparelSlug: product.apparelSlug,
+            productVariantId: variantId,
+            stockQty: product.stockQty,
+            quantity,
+          });
+          return true;
+        }}
+      />
 
       <Footer />
     </div>

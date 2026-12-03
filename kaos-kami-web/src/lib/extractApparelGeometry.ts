@@ -7,14 +7,28 @@ export interface ExtractGeometryOptions {
   crownYOffset?: number;
 }
 
+function findBakedAoMap(mat: THREE.Material | THREE.Material[] | null | undefined): THREE.Texture | null {
+  if (!mat) return null;
+  const arr = Array.isArray(mat) ? mat : [mat];
+  for (const m of arr) {
+    const std = m as THREE.MeshStandardMaterial;
+    if (std?.aoMap) {
+      std.aoMap.channel = 1;
+      std.aoMap.colorSpace = THREE.NoColorSpace;
+      std.aoMap.needsUpdate = true;
+      return std.aoMap;
+    }
+  }
+  return null;
+}
+
 /**
  * Standardized Apparel Geometry Extractor for Kaos Kami:
- * 1. Traverses scene to collect all meshes.
- * 2. Applies child.matrixWorld to each geometry clone so Sketchfab node
- *    rotations (e.g. -90 deg X-axis) and scales are properly baked in.
- * 3. Merges multi-part meshes (e.g. Coach Jacket with 10 parts) into a single buffer geometry.
- * 4. Centers the geometry so origin is at the center of the apparel.
- * 5. Computes vertex normals, box UVs, and wind displacement weights.
+ * 1. Traverses scene to collect all meshes & any GLB baked occlusionTexture (aoMap).
+ * 2. Applies child.matrixWorld to each geometry clone so rotations and scales are baked in.
+ * 3. Preserves `uv1` (TEXCOORD_1) & `morphAttributes.position` (Blender Cloth Sim morphs).
+ * 4. Merges multi-part meshes cleanly into a single buffer geometry.
+ * 5. Centers the geometry at origin, applies calibrated world scale, normals, box UVs, and wind/stretch weights.
  */
 export function extractApparelGeometry(
   scene: THREE.Group | THREE.Object3D,
@@ -24,14 +38,23 @@ export function extractApparelGeometry(
   scene.updateMatrixWorld(true);
 
   const geoms: THREE.BufferGeometry[] = [];
+  let bakedAoMap: THREE.Texture | null = null;
+
   scene.traverse((child: any) => {
     if (child.isMesh && child.geometry) {
+      if (!bakedAoMap) {
+        bakedAoMap = findBakedAoMap(child.material);
+      }
       const cloned = child.geometry.clone();
       cloned.applyMatrix4(child.matrixWorld);
       const tang = cloned.getAttribute("tangent");
       const posAttr = cloned.getAttribute("position");
       if (tang && posAttr && tang.count !== posAttr.count) {
         cloned.deleteAttribute("tangent");
+      }
+      // Pastikan uv1 tersedia bila mesh punya uv (dibutuhkan aoMap channel=1)
+      if (!cloned.getAttribute("uv1") && cloned.getAttribute("uv")) {
+        cloned.setAttribute("uv1", cloned.getAttribute("uv").clone());
       }
       geoms.push(cloned);
     }
@@ -53,9 +76,13 @@ export function extractApparelGeometry(
       }
       for (const g of geoms) {
         for (const name of Object.keys(g.attributes)) {
-          if (attrCounts[name] !== geoms.length || name === "uv1" || name === "tangent") {
+          if (attrCounts[name] !== geoms.length || name === "tangent") {
             g.deleteAttribute(name);
           }
+        }
+        // Sinkronkan morphAttributes jika hanya sebagian submesh punya morph
+        if (g.morphAttributes?.position && geoms.some((o) => !o.morphAttributes?.position?.length)) {
+          g.morphAttributes = {};
         }
       }
 
@@ -70,7 +97,19 @@ export function extractApparelGeometry(
     if (!merged) return null;
 
     if (options?.scaleMultiplier && options.scaleMultiplier !== 1.0) {
-      merged.scale(options.scaleMultiplier, options.scaleMultiplier, options.scaleMultiplier);
+      const s = options.scaleMultiplier;
+      merged.scale(s, s, s);
+      // Skala delta morph target (ClothBreeze) ikut scaleMultiplier agar perpindahan konsisten di meter
+      const morphPos = merged.morphAttributes?.position;
+      if (Array.isArray(morphPos)) {
+        for (const mAttr of morphPos) {
+          const arr = mAttr.array as Float32Array;
+          for (let i = 0; i < arr.length; i++) {
+            arr[i]! *= s;
+          }
+          mAttr.needsUpdate = true;
+        }
+      }
     }
 
     merged.center();
@@ -79,10 +118,17 @@ export function extractApparelGeometry(
       merged.translate(0, options.crownYOffset, 0);
     }
 
-    merged.computeVertexNormals();
-    // SATU pass: bobot wind + bobot stretch uji-tarik (geometryPrep).
+    if (!merged.getAttribute("normal")) {
+      merged.computeVertexNormals();
+    }
     ensureWindAndStretchWeights(merged);
     ensureBoxUV(merged);
+    if (!merged.getAttribute("uv1") && merged.getAttribute("uv")) {
+      merged.setAttribute("uv1", merged.getAttribute("uv").clone());
+    }
+    if (bakedAoMap) {
+      merged.userData.bakedAoMap = bakedAoMap;
+    }
 
     return merged;
   } catch (err) {

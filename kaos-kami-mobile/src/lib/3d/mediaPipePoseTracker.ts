@@ -1,12 +1,12 @@
 /**
  * ==============================================================================
- * MEDIAPIPE POSE LANDMARK TRACKER FOR VIRTUAL TRY-ON (M7 §4)
+ * MEDIAPIPE POSE LANDMARK TRACKER FOR VIRTUAL TRY-ON
  * ==============================================================================
- * PoseLandmarker ASLI (@mediapipe/tasks-vision, model lite) — lazy-load via
- * dynamic import agar tidak membebani bundle awal. Inferensi 15 FPS + lerp 60 FPS.
- * Gagal load model (offline) → detected:false → UI menampilkan panduan siluet.
- *
- * Landmark: 11 bahu kiri, 12 bahu kanan, 23 pinggul kiri, 24 pinggul kanan.
+ * PoseLandmarker (@mediapipe/tasks-vision, model lite) — lazy-load via
+ * dynamic import agar tidak membebani bundle awal.
+ * Menggunakan 4 landmark utama torso:
+ * - Bahu kiri (11) & bahu kanan (12) -> lebar bahu, kemiringan (roll), yaw (z)
+ * - Pinggul kiri (23) & pinggul kanan (24) -> pusat torso & tinggi badan (opsional fallback)
  */
 
 export interface PoseTransform3D {
@@ -16,20 +16,26 @@ export interface PoseTransform3D {
   scale: number;
 }
 
+export type PoseTrackerStatus = 'idle' | 'loading' | 'ready' | 'fallback';
+
 const MODEL_URL =
   'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
+const WASM_URL = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision/wasm';
 
+type Landmark = { x: number; y: number; z?: number; visibility?: number };
 type Landmarker = {
-  detectForVideo(video: HTMLVideoElement, nowMs: number): { landmarks?: Array<Array<{ x: number; y: number; visibility?: number }>> };
+  detectForVideo(video: HTMLVideoElement, nowMs: number): { landmarks?: Landmark[][] };
   close(): void;
 };
 
 export class MediaPipePoseTracker {
   private lastInferenceTime = 0;
-  private inferenceIntervalMs = 66; // ~15 FPS default; tier-low → 133ms via setter
+  private lastVideoTime = -1;
+  private inferenceIntervalMs = 66; // ~15 FPS default; tier-low -> 133ms
   private landmarker: Landmarker | null = null;
   private loading: Promise<void> | null = null;
-  private loadFailed = false;
+  private status: PoseTrackerStatus = 'idle';
+
   private currentTransform: PoseTransform3D = {
     detected: false,
     position: [0, -0.1, 0],
@@ -43,12 +49,29 @@ export class MediaPipePoseTracker {
     scale: 1.0,
   };
 
+  public getStatus(): PoseTrackerStatus {
+    return this.status;
+  }
+
+  public isDetected(): boolean {
+    return this.targetTransform.detected;
+  }
+
   private ensureLoaded(): void {
-    if (this.landmarker || this.loading || this.loadFailed || typeof window === 'undefined') return;
+    if (
+      this.landmarker ||
+      this.loading ||
+      this.status === 'fallback' ||
+      typeof window === 'undefined'
+    ) {
+      return;
+    }
+    this.status = 'loading';
     this.loading = (async () => {
       try {
         const vision = await import('@mediapipe/tasks-vision');
-        const landmarker = await (vision.PoseLandmarker as any).createFromOptions({
+        const wasmFileset = await vision.FilesetResolver.forVisionTasks(WASM_URL);
+        const landmarker = await vision.PoseLandmarker.createFromOptions(wasmFileset, {
           baseOptions: { modelAssetPath: MODEL_URL, delegate: 'GPU' },
           runningMode: 'VIDEO',
           numPoses: 1,
@@ -56,32 +79,43 @@ export class MediaPipePoseTracker {
           minTrackingConfidence: 0.5,
         });
         this.landmarker = landmarker as unknown as Landmarker;
+        this.status = 'ready';
       } catch {
-        this.loadFailed = true;
+        this.status = 'fallback';
       } finally {
         this.loading = null;
       }
     })();
   }
 
-  /**
-   * Atur throttle inferensi per-tier (hemat baterai/CPU HP low-end).
-   * low → 133ms (~7.5 FPS, cukup untuk anchor bahu) | mid/high → 66ms (~15 FPS).
-   */
+  public retryLoad(): void {
+    if (this.status === 'fallback') {
+      this.status = 'idle';
+      this.ensureLoaded();
+    }
+  }
+
   public setInferenceIntervalMs(ms: number): void {
     if (Number.isFinite(ms) && ms >= 16 && ms <= 1000) this.inferenceIntervalMs = ms;
   }
 
   /**
-   * Inferensi bahu & torso dari frame video (maks 15 FPS).
-   * @returns true bila inferensi benar-benar dijalankan tick ini (untuk
-   * throttle setState di loop AR — panggil updateSmooth+set hanya bila true).
+   * Inferensi bahu (11,12) & pinggul (23,24) dari frame video.
+   * Mendukung mode mirror kamera depan (`mirrored: true`) maupun kamera belakang.
    */
-  public processVideoFrame(video: HTMLVideoElement, now: number): boolean {
+  public processVideoFrame(
+    video: HTMLVideoElement,
+    now: number,
+    opts?: { mirrored?: boolean }
+  ): boolean {
     this.ensureLoaded();
     if (now - this.lastInferenceTime < this.inferenceIntervalMs) return false;
-    this.lastInferenceTime = now;
     if (!this.landmarker || !video || video.readyState < 2) return false;
+    if (video.currentTime === this.lastVideoTime) return false;
+
+    this.lastInferenceTime = now;
+    this.lastVideoTime = video.currentTime;
+    const mirrored = opts?.mirrored ?? true;
 
     try {
       const res = this.landmarker.detectForVideo(video, now);
@@ -92,19 +126,55 @@ export class MediaPipePoseTracker {
         this.targetTransform.detected = false;
         return true;
       }
-      // Lebar bahu (0..1) → skala baju; kemiringan → roll; offset tengah → anchor.
-      const dx = R.x - L.x;
+
+      const LH = lm?.[23];
+      const RH = lm?.[24];
+      const hasHips =
+        !!LH &&
+        !!RH &&
+        (LH.visibility ?? 1) >= 0.35 &&
+        (RH.visibility ?? 1) >= 0.35;
+
+      const xSign = mirrored ? -1 : 1;
+      const lx = mirrored ? 1 - L.x : L.x;
+      const rx = mirrored ? 1 - R.x : R.x;
+      const dx = rx - lx;
       const dy = R.y - L.y;
-      const shoulderWidth = Math.max(0.05, Math.hypot(dx, dy));
-      const roll = Math.max(-0.4, Math.min(0.4, Math.atan2(dy, dx)));
-      const midX = (L.x + R.x) / 2 - 0.5; // -0.5..0.5
-      const midY = (L.y + R.y) / 2;
-      const scale = Math.max(0.7, Math.min(1.6, 0.32 / shoulderWidth));
+      const shoulderSpan = Math.max(0.06, Math.hypot(dx, dy));
+
+      const shoulderMidX = (lx + rx) * 0.5;
+      const shoulderMidY = (L.y + R.y) * 0.5;
+
+      let anchorX = shoulderMidX;
+      let anchorY = shoulderMidY + 0.14;
+      let scale = 0.34 / shoulderSpan;
+
+      if (hasHips && LH && RH) {
+        const lhx = mirrored ? 1 - LH.x : LH.x;
+        const rhx = mirrored ? 1 - RH.x : RH.x;
+        const hipMidX = (lhx + rhx) * 0.5;
+        const hipMidY = (LH.y + RH.y) * 0.5;
+        // Jangkar dada ~34% dari garis bahu menuju garis pinggul
+        anchorX = shoulderMidX * 0.72 + hipMidX * 0.28;
+        anchorY = shoulderMidY * 0.66 + hipMidY * 0.34;
+        const torsoHeight = Math.max(0.1, Math.hypot(hipMidX - shoulderMidX, hipMidY - shoulderMidY));
+        const heightScale = 0.48 / torsoHeight;
+        scale = scale * 0.65 + heightScale * 0.35;
+      }
+
+      const clampedScale = Math.max(0.65, Math.min(1.75, scale));
+      const roll = Math.max(-0.42, Math.min(0.42, Math.atan2(dy, dx)));
+      const dz = (L.z ?? 0) - (R.z ?? 0);
+      const yaw = Math.max(-0.45, Math.min(0.45, Math.atan2(dz, shoulderSpan) * xSign * 0.65));
+
+      const worldX = (anchorX - 0.5) * 1.45;
+      const worldY = (0.5 - anchorY) * 1.45;
+
       this.targetTransform = {
         detected: true,
-        position: [-midX * 1.2, 0.35 - midY * 1.4, 0],
-        rotation: [0, -midX * 0.6, -roll],
-        scale,
+        position: [worldX, worldY, 0],
+        rotation: [0, yaw, -roll],
+        scale: clampedScale,
       };
       return true;
     } catch {
@@ -113,11 +183,10 @@ export class MediaPipePoseTracker {
     }
   }
 
-  /**
-   * Smoothly interpolates to 60 FPS in Three.js render loop.
-   */
+  /** Interpolasi 60 FPS langsung di dalam loop Three.js tanpa React setState. */
   public updateSmooth(dt: number): PoseTransform3D {
-    const lerpFactor = Math.min(1.0, dt * 10); // Smooth 60 FPS interpolation
+    const safeDt = Number.isFinite(dt) && dt > 0 ? Math.min(0.1, dt) : 0.016;
+    const lerpFactor = Math.min(1.0, safeDt * 12);
     const c = this.currentTransform;
     const t = this.targetTransform;
     c.position[0] += (t.position[0] - c.position[0]) * lerpFactor;
@@ -131,16 +200,13 @@ export class MediaPipePoseTracker {
     return c;
   }
 
-  /**
-   * Bebaskan landmarker + GPU delegate saat AR ditutup/unmount.
-   * Tanpa ini WASM/GPU MediaPipe bocor tiap buka-tutup AR (temuan 3D mobile).
-   * Idempoten — aman dipanggil ganda (StrictMode / tombol X + unmount).
-   */
   public dispose(): void {
     try {
       this.landmarker?.close();
     } catch {}
     this.landmarker = null;
     this.loading = null;
+    this.lastVideoTime = -1;
+    this.status = 'idle';
   }
 }

@@ -7,18 +7,21 @@ import { ChevronRight } from "lucide-react";
 /** Label hierarkis per segmen admin (UI-only, tanpa ubah API/DB). */
 const SEGMENT_LABELS: Record<string, string> = {
   admin: "Admin",
-  production: "Workshop Sablon DTF",
-  deliveries: "Hub Pengiriman & Kurir",
-  chat: "Live Chat CS",
-  settings: "Pengaturan Toko",
+  production: "Produksi & Sablon",
+  deliveries: "Pengiriman",
+  chat: "Arsip Chat",
+  settings: "Pengaturan",
   orders: "Pesanan",
-  catalog: "Katalog",
-  coupons: "Kupon",
+  catalog: "Stok & Harga 3D",
+  inventory: "Stok & Harga 3D",
+  "distro-catalog": "Produk Toko",
+  designs: "Desain User",
+  coupons: "Kupon Promo",
   customers: "Pelanggan",
-  cms: "CMS",
+  cms: "Konten Website",
   laporan: "Laporan",
   shipping: "Ongkir",
-  "gang-sheet": "Gang Sheet",
+  "gang-sheet": "Gang Sheet Roll",
   "job-ticket": "SPK Kerja",
 };
 
@@ -43,9 +46,9 @@ export function AdminBreadcrumbs() {
     crumbs.push({ href: acc, label: labelFor(s) });
   }
   if (crumbs.length === 0) crumbs.push({ href: "/admin", label: "Admin" });
-  // Halaman dashboard root: "Admin > Pesanan & Analitik" agar hierarkis jelas.
+  // Halaman dashboard root: "Admin > Ringkasan".
   if (crumbs.length === 1 && crumbs[0]?.href === "/admin") {
-    crumbs.push({ href: "/admin", label: "Pesanan & Analitik" });
+    crumbs.push({ href: "/admin", label: "Ringkasan" });
   }
   return (
     <nav aria-label="Breadcrumb admin" className="px-1 py-0.5">

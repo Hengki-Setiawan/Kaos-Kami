@@ -55,6 +55,7 @@ button, a, [role="button"] {
 html,
 body {
   overscroll-behavior-x: none;
+  overflow-x: clip;
 }
 
 [role="dialog"] {
@@ -315,9 +316,13 @@ textarea {
   animation: dialog-fade-in 200ms var(--ease-out-expo);
   will-change: opacity;
 }
+.animate-fadeIn {
+  animation: dialog-fade-in 220ms var(--ease-out-expo) both;
+}
 @media (prefers-reduced-motion: reduce) {
   .dialog-spring-in,
-  .dialog-overlay-expo {
+  .dialog-overlay-expo,
+  .animate-fadeIn {
     animation: none;
   }
 }

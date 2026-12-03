@@ -12,6 +12,7 @@ export const metadata = {
   title: "Syarat & Ketentuan · Kaos Kami Makassar",
   description:
     "Syarat dan ketentuan layanan pemesanan sablon DTF dan produk apparel Kaos Kami Kota Makassar.",
+  alternates: { canonical: "/terms" },
 };
 
 const UPDATED = new Date().toLocaleDateString("id-ID", {

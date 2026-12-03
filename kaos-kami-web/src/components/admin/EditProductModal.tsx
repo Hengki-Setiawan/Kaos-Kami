@@ -240,7 +240,7 @@ export function EditProductModal({ variant, categories }: EditProductModalProps)
 
       {isOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-in fade-in duration-200"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-fadeIn"
           onClick={() => !busy && setIsOpen(false)}
           role="dialog"
           aria-modal="true"
@@ -365,7 +365,7 @@ export function EditProductModal({ variant, categories }: EditProductModalProps)
                     <button
                       type="button"
                       onClick={handleMassApply}
-                      className="w-full sm:w-auto ml-auto px-3 py-1.5 rounded-lg bg-brand-accent text-canvas font-bold text-[10px] uppercase hover:brightness-110 active:scale-95 transition-all shadow-sm"
+                      className="w-full sm:w-auto ml-auto px-3 py-1.5 rounded-lg bg-brand-accent text-canvas font-bold text-[10px] uppercase hover:brightness-110 active:scale-95 transition-[color,background-color,border-color,opacity,transform,box-shadow] shadow-sm"
                     >
                       Terapkan ke Semua Ukuran
                     </button>
@@ -483,7 +483,7 @@ export function EditProductModal({ variant, categories }: EditProductModalProps)
                           key={sz}
                           type="button"
                           onClick={() => setSize(sz)}
-                          className={`flex-1 py-2 rounded-xl font-bold border transition-all ${
+                          className={`flex-1 py-2 rounded-xl font-bold border transition-[color,background-color,border-color,opacity,transform,box-shadow] ${
                             size === sz
                               ? "bg-brand-accent text-canvas border-brand-accent"
                               : "bg-canvas border-border-subtle text-text-primary hover:border-brand-accent/50"
@@ -512,7 +512,7 @@ export function EditProductModal({ variant, categories }: EditProductModalProps)
                       key={ip.url}
                       type="button"
                       onClick={() => setImageUrl(ip.url)}
-                      className={`p-2 rounded-xl border text-left flex items-center gap-1.5 transition-all ${
+                      className={`p-2 rounded-xl border text-left flex items-center gap-1.5 transition-[color,background-color,border-color,opacity,transform,box-shadow] ${
                         imageUrl === ip.url
                           ? "bg-brand-accent/15 border-brand-accent text-brand-accent font-bold"
                           : "bg-canvas border-border-subtle text-text-muted hover:text-text-primary"
@@ -559,7 +559,7 @@ export function EditProductModal({ variant, categories }: EditProductModalProps)
                 <button
                   type="submit"
                   disabled={busy}
-                  className="w-full py-3.5 px-6 rounded-2xl bg-brand-accent text-canvas font-bold text-xs uppercase tracking-wider hover:brightness-110 active:scale-[0.98] transition-all flex items-center justify-center gap-2 shadow-lg disabled:opacity-40"
+                  className="w-full py-3.5 px-6 rounded-2xl bg-brand-accent text-canvas font-bold text-xs uppercase tracking-wider hover:brightness-110 active:scale-[0.98] transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center justify-center gap-2 shadow-lg disabled:opacity-40"
                 >
                   <Sparkles size={15} />
                   <span>{busy ? "MENYIMPAN PERUBAHAN..." : "SIMPAN PERUBAHAN KE ETALASE"}</span>

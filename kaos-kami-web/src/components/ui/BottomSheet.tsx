@@ -9,9 +9,10 @@ import { Z_CLASS_DRAWER } from "@/lib/zIndex";
  */
 export const BottomSheet: React.FC<{
   children: React.ReactNode;
+  footer?: React.ReactNode;
   defaultSnap?: "peek" | "half" | "full";
   onClose?: () => void;
-}> = ({ children, defaultSnap = "half", onClose }) => {
+}> = ({ children, footer, defaultSnap = "half", onClose }) => {
   const [snap, setSnap] = useState<"peek" | "half" | "full">(defaultSnap);
   const [dragY, setDragY] = useState<number | null>(null);
   const startY = useRef(0);
@@ -48,12 +49,37 @@ export const BottomSheet: React.FC<{
   const onPointerUp = () => {
     if (dragY === null) return;
     const idx = ORDER.indexOf(startSnap.current);
-    // Ambang 60px untuk pindah snap.
+    // Swipe jauh ke bawah saat sudah di "peek" -> minimize penuh (onClose)
+    if (dragY > 50 && idx === 0 && onClose) {
+      setDragY(null);
+      onClose();
+      return;
+    }
+    // Ambang 50px untuk pindah snap.
     const next =
-      dragY < -60 ? ORDER[Math.min(2, idx + 1)]! : dragY > 60 ? ORDER[Math.max(0, idx - 1)]! : startSnap.current;
+      dragY < -50 ? ORDER[Math.min(2, idx + 1)]! : dragY > 50 ? ORDER[Math.max(0, idx - 1)]! : startSnap.current;
     setSnap(next);
     setDragY(null);
   };
+
+  // Sinkronkan tinggi sheet ke CSS variable agar StudioHUD mobile selalu duduk tepat di atas bibir sheet.
+  useEffect(() => {
+    const offset =
+      snap === "peek"
+        ? "calc(13dvh + 10px)"
+        : snap === "half"
+          ? "calc(42dvh + 10px)"
+          : "calc(82dvh + 10px)";
+    document.documentElement.style.setProperty("--studio-mobile-hud-bottom", offset);
+    document.documentElement.dataset.studioSheetSnap = snap;
+    return () => {
+      document.documentElement.style.removeProperty("--studio-mobile-hud-bottom");
+      delete document.documentElement.dataset.studioSheetSnap;
+    };
+  }, [snap]);
+
+  const heightClass =
+    snap === "peek" ? "h-[13dvh]" : snap === "half" ? "h-[42dvh]" : "h-[82dvh]";
 
   return (
     <div
@@ -61,31 +87,38 @@ export const BottomSheet: React.FC<{
       role="dialog"
       aria-modal="true"
       aria-label="Panel kustomisasi"
-      className={`fixed bottom-0 left-0 right-0 ${Z_CLASS_DRAWER} md:hidden bg-surface/90 dark:bg-black/85 backdrop-blur-2xl border-t border-white/10 rounded-t-[28px] sm:rounded-t-[32px] shadow-[0_-12px_40px_rgba(0,0,0,0.45)] pb-safe transition-transform duration-300 ${
-        snap === "peek" ? "translate-y-[70%]" : snap === "half" ? "translate-y-[30%]" : "translate-y-0"
-      }`}
-      style={{ maxHeight: "85dvh", transform: dragY !== null ? `translateY(${Math.max(-40, Math.min(200, dragY))}px)` : undefined }}
+      className={`fixed bottom-0 left-0 right-0 ${Z_CLASS_DRAWER} md:hidden bg-white dark:bg-[#0B0C10] border-t border-border-subtle rounded-t-[22px] shadow-[0_-14px_40px_rgba(0,0,0,0.18)] flex flex-col transition-[height] duration-300 ease-out ${heightClass}`}
     >
       <div
         role="button"
         tabIndex={0}
-        aria-label="Geser untuk ubah ukuran panel (ketuk untuk penuh/separuh)"
-        onClick={() => setSnap(snap === "full" ? "half" : "full")}
+        aria-label="Geser atau ketuk untuk buka atau kecilkan panel studio"
+        onClick={() => setSnap(snap === "full" ? "half" : snap === "half" ? "peek" : "half")}
         onKeyDown={(e) => {
           if (e.key === "Enter" || e.key === " ") {
             e.preventDefault();
-            setSnap(snap === "full" ? "half" : "full");
+            setSnap(snap === "full" ? "half" : snap === "half" ? "peek" : "half");
           }
         }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={() => setDragY(null)}
-        className="mx-auto my-1 flex items-center justify-center min-h-[44px] min-w-[44px] cursor-grab active:cursor-grabbing touch-none select-none"
+        className="mx-auto w-full flex flex-col items-center justify-center pt-2 pb-1.5 px-6 cursor-grab active:cursor-grabbing touch-none select-none shrink-0"
       >
-        <div className="w-12 h-1.5 bg-text-muted/30 rounded-full" />
+        <div className="w-9 h-1 bg-text-muted/30 rounded-full" />
+        {snap === "peek" && (
+          <span className="text-[10px] font-sans text-text-muted mt-1">
+            Tarik / ketuk untuk buka panel
+          </span>
+        )}
       </div>
-      <div className="overflow-y-auto max-h-[75dvh] p-4 pb-6">{children}</div>
+      <div className="flex-1 overflow-y-auto min-h-0 px-4 pb-3">{children}</div>
+      {footer && (
+        <div className="shrink-0 border-t border-border-subtle bg-white dark:bg-[#0B0C10] px-4 py-2.5 pb-safe">
+          {footer}
+        </div>
+      )}
     </div>
   );
 };

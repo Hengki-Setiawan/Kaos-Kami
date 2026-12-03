@@ -1,11 +1,12 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef } from "react";
+import React, { Suspense, useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { useTexture } from "@react-three/drei";
 import { CleanDecal } from "@/components/3d/CleanDecal";
-import { useFrame } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import { useConfiguratorStore } from "@/store/useConfiguratorStore";
+import { useDeviceTier } from "@/hooks/useDeviceTier";
 import { useShallow } from "zustand/shallow";
 import {
   APPAREL_PHYSICAL_SPECS,
@@ -16,6 +17,7 @@ import {
   getDecal3DPlacement,
   imageAspectCache,
 } from "@/lib/scaleCalibration";
+import { getApparelSizeScaleFactors } from "@/lib/apparelSizing";
 import { isSafeImageUrl } from "@/lib/safeUrl";
 import { getFabricNormalMapForArchetype } from "@/lib/proceduralTextures";
 import { applyStretchToMaterial, sharedStretchUniforms } from "@/lib/3d/stretchDeform";
@@ -27,14 +29,19 @@ const SingleDecalItem: React.FC<{
   surfaceZ: number;
   order: number;
 }> = ({ decal, surfaceZ, order }) => {
-  const uploaded = useTexture(isSafeImageUrl(decal.url) ? decal.url : "/textures/fallback-transparent.png");
+  const rawDecalUrl = isSafeImageUrl(decal.url) ? decal.url : "/textures/fallback-transparent.png";
+  const proxiedDecalUrl =
+    rawDecalUrl.startsWith("http://") || rawDecalUrl.startsWith("https://")
+      ? `/api/proxy-image?url=${encodeURIComponent(rawDecalUrl)}`
+      : rawDecalUrl;
+  const uploaded = useTexture(proxiedDecalUrl);
 
   // JANGAN dispose: drei useTexture cache per-URL dipakai bersama —
   // dispose di sini = flicker/use-after-dispose di decal lain (audit #5c).
   // Cache drei + unmount GC sudah cukup untuk sesi studio.
 
   const apparel = useConfiguratorStore.getState().activeApparel;
-  const { animationPreset, animationSpeed, specialInkEffect, testLabMode, windTunnelSpeed, windDirection } =
+  const { animationPreset, animationSpeed, specialInkEffect, testLabMode, windTunnelSpeed, windDirection, selectedSize } =
     useConfiguratorStore(
       useShallow((s) => ({
         animationPreset: s.animationPreset,
@@ -43,6 +50,7 @@ const SingleDecalItem: React.FC<{
         testLabMode: s.testLabMode,
         windTunnelSpeed: s.windTunnelSpeed,
         windDirection: s.windDirection,
+        selectedSize: s.selectedSize,
       }))
     );
 
@@ -64,12 +72,13 @@ const SingleDecalItem: React.FC<{
     return [e.x, e.y, e.z] as [number, number, number];
   }, [placement.rotation, decal.rotation]);
 
-  // PERF #6: Starklord anisotropy 16→8 + depth tuning. 8× cukup untuk decal
-  // tegak di dada (grazing ekstrem dipegang weave kain, bukan decal); 16× =
-  // 2× tap sampler tanpa beda visual di mockup. Guard set-sekali — tanpa ini
-  // needsUpdate=true tiap render memaksa re-upload GPU tiap frame (stutter).
-  if ((uploaded as any).anisotropy !== undefined && (uploaded as any).anisotropy !== 8) {
-    (uploaded as any).anisotropy = 8;
+  // Gunakan anisotropy maksimal GPU (hingga 16x) agar sablon tetap tajam pada sudut miring.
+  const gl = useThree((s) => s.gl);
+  const invalidate = useThree((s) => s.invalidate);
+  const { tier } = useDeviceTier();
+  const maxAniso = Math.min(16, Math.max(4, gl.capabilities.getMaxAnisotropy?.() || 8));
+  if ((uploaded as any).anisotropy !== undefined && (uploaded as any).anisotropy !== maxAniso) {
+    (uploaded as any).anisotropy = maxAniso;
     uploaded.needsUpdate = true;
   }
   // M2.8: decal = gambar warna → SRGB eksplisit agar warna layar = file
@@ -121,25 +130,31 @@ const SingleDecalItem: React.FC<{
     scaleX = normalizedScale * aspect;
   }
 
+  // Kompensasi skala S-XXL dari parent apparelMotionGroupRef:
+  // Ukuran sablon DTF fisik (cm) HARUS KONSTAN di dunia nyata — pada XXL sablon
+  // tampak lebih kecil relatif terhadap lebar kaos, pada S tampak lebih besar.
+  const sizeFactors = getApparelSizeScaleFactors(apparel, selectedSize);
+  const isSideTarget = decal.targetSide === "side_left" || decal.targetSide === "side_right";
+  const renderScaleX = scaleX / (isSideTarget ? sizeFactors.scaleZ : sizeFactors.scaleX);
+  const renderScaleY = scaleY / sizeFactors.scaleY;
+  const renderDepthZ = depthZ / (isSideTarget ? sizeFactors.scaleX : sizeFactors.scaleZ);
+
   // 🧲 FISIKA ELASTISITAS DTF (Pull & Stretch Test REAL):
   // Sablon ikut deformasi via SHADER yg sama dengan kain (uniforms bersama di
   // bawah) — bukan lagi diskala terpisah (= double-transform dengan group-scale).
   // scaleX/scaleY di sini murni skala desain (1:1 produksi).
 
-  // PERF #6: downscale artwork >1024 ke sisi-panjang 1024 untuk PREVIEW 3D
-  // saja (master cetak 300 DPI tak tersentuh — tersimpan terpisah untuk
-  // produksi). 2048²→1024² = −75% VRAM (16MB→4MB RGBA), upload GPU + filter
-  // fragmen jauh lebih murah; di mockup ±600px layar, 1024 sudah >2×
-  // oversample (bedanya dengan 2K/4K ≈nol). Kecil (≤1024) = pakai asli
-  // (nol copy). Copy hasil di-dispose saat ganti; cache drei tak disentuh.
+  // Gunakan resolusi pratinjau hingga 2048px untuk desktop & HP modern agar teks/garis kecil tajam;
+  // hanya perangkat low-tier yang dibatasi 1024px untuk efisiensi VRAM.
+  const previewMaxDim = tier === "low" ? 1024 : 2048;
   const displayMap = useMemo(() => {
     try {
       const img = (uploaded.image as unknown as { width?: number; height?: number }) || {};
       const w = Number((img as { width?: number }).width) || 0;
       const h = Number((img as { height?: number }).height) || 0;
-      if (!w || !h || (w <= 1024 && h <= 1024)) return uploaded;
+      if (!w || !h || (w <= previewMaxDim && h <= previewMaxDim)) return uploaded;
       if (typeof document === "undefined") return uploaded;
-      const s = Math.min(1024 / w, 1024 / h);
+      const s = Math.min(previewMaxDim / w, previewMaxDim / h);
       const cw = Math.max(1, Math.round(w * s));
       const ch = Math.max(1, Math.round(h * s));
       const canvas = document.createElement("canvas");
@@ -147,23 +162,28 @@ const SingleDecalItem: React.FC<{
       canvas.height = ch;
       const ctx = canvas.getContext("2d");
       if (!ctx) return uploaded;
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
       ctx.drawImage(uploaded.image as unknown as CanvasImageSource, 0, 0, cw, ch);
       const tex = new THREE.CanvasTexture(canvas);
       tex.colorSpace = THREE.SRGBColorSpace;
-      tex.anisotropy = 8;
+      tex.generateMipmaps = true;
+      tex.minFilter = THREE.LinearMipmapLinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      tex.anisotropy = maxAniso;
       tex.needsUpdate = true;
       return tex;
     } catch {
       return uploaded;
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [uploaded]);
+  }, [uploaded, previewMaxDim, maxAniso]);
 
   useEffect(() => {
     return () => {
       try {
         if (displayMap !== uploaded) (displayMap as unknown as { dispose?: () => void }).dispose?.();
-      } catch {}
+      } catch { }
     };
   }, [displayMap, uploaded]);
 
@@ -183,17 +203,17 @@ const SingleDecalItem: React.FC<{
       map: displayMap,
       transparent: true,
       opacity: decal.opacity,
-      roughness: is3M ? 0.15 : isGold ? 0.22 : isHolo ? 0.12 : 0.92,
+      roughness: is3M ? 0.15 : isGold ? 0.22 : isHolo ? 0.12 : 0.72,
       metalness: is3M ? 0.88 : isGold ? 0.95 : isHolo ? 0.82 : 0,
-      sheen: is3M ? 1.0 : isHolo ? 1.0 : 0.5,
-      sheenRoughness: is3M ? 0.1 : isHolo ? 0.2 : 0.7,
+      sheen: is3M ? 1.0 : isHolo ? 1.0 : 0.0,
+      sheenRoughness: is3M ? 0.1 : isHolo ? 0.2 : 0.85,
       sheenColor: is3M
         ? new THREE.Color("#ffffff")
         : isGold
-        ? new THREE.Color("#ffe099")
-        : isHolo
-        ? new THREE.Color("#93c5fd")
-        : new THREE.Color("#ffffff"),
+          ? new THREE.Color("#ffe099")
+          : isHolo
+            ? new THREE.Color("#93c5fd")
+            : new THREE.Color("#ffffff"),
       clearcoat: is3M ? 1.0 : isGold ? 0.85 : isHolo ? 1.0 : 0.0,
       clearcoatRoughness: 0.1,
       iridescence: isHolo ? 1.0 : 0.0,
@@ -202,7 +222,7 @@ const SingleDecalItem: React.FC<{
       emissive: isGlow ? new THREE.Color("#10e870") : new THREE.Color(0x000000),
       emissiveIntensity: isGlow ? 1.0 : 0.0,
       normalMap: typeof window !== "undefined" ? getFabricNormalMapForArchetype(apparel) : null,
-      normalScale: new THREE.Vector2(0.15, 0.15),
+      normalScale: new THREE.Vector2(0.08, 0.08),
       depthTest: true,
       depthWrite: false,
       polygonOffset: true,
@@ -210,11 +230,8 @@ const SingleDecalItem: React.FC<{
       polygonOffsetUnits: -6,
       alphaTest: 0.01,
     });
-    // Stretch shader BERSAMA kain (sinkron per-frame, tanpa recompile).
-    applyStretchToMaterial(m, sharedStretchUniforms);
-    m.envMapIntensity = is3M ? 2.5 : isGold ? 2.2 : isHolo ? 2.8 : 0.3;
-
-    // M2.3: alpha-feather tepi ±1–2px via shader — menghaluskan tangga piksel
+    // M2.3: alpha-feather tepi ±1–2px via shader — HARUS sebelum applyStretchToMaterial
+    // agar applyStretchToMaterial merantai onBeforeCompile & customProgramCacheKey tanpa saling menimpa.
     m.onBeforeCompile = (shader) => {
       shader.fragmentShader = shader.fragmentShader.replace(
         "#include <map_fragment>",
@@ -223,6 +240,9 @@ const SingleDecalItem: React.FC<{
     };
     m.customProgramCacheKey = () =>
       `kaos-kami-decal-v2-${specialInkEffect}-${order}`;
+    // Stretch shader BERSAMA kain (merantai prevOnBeforeCompile di atas).
+    applyStretchToMaterial(m, sharedStretchUniforms);
+    m.envMapIntensity = is3M ? 2.5 : isGold ? 2.2 : isHolo ? 2.8 : 0.12;
     return m;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [displayMap, order, decal.opacity, apparel, specialInkEffect]);
@@ -230,12 +250,14 @@ const SingleDecalItem: React.FC<{
   // Material milik sendiri → buang saat ganti (tekstur uploaded + weave milik
   // cache bersama — material.dispose() tak menyentuh tekstur, aman).
   useEffect(() => {
+    invalidate();
     return () => {
       try {
         decalMaterial.dispose();
-      } catch {}
+      } catch { }
+      invalidate();
     };
-  }, [decalMaterial]);
+  }, [decalMaterial, displayMap, invalidate]);
 
 
 
@@ -279,7 +301,7 @@ const SingleDecalItem: React.FC<{
       targetSide={decal.targetSide}
       position={[posX, posY, posZ]}
       rotation={finalRotation}
-      scale={[scaleX, scaleY, depthZ]}
+      scale={[renderScaleX, renderScaleY, renderDepthZ]}
       onPointerDown={(e) => {
         e.stopPropagation();
         setSelectedDecalId(decal.id);
@@ -304,29 +326,30 @@ export const DecalLayerRenderer: React.FC<{
   surfaceZFront,
   surfaceZBack,
 }) => {
-  const { decals, activeApparel } = useConfiguratorStore(
-    useShallow((s) => ({ decals: s.decals, activeApparel: s.activeApparel }))
-  );
-  // surfaceZ SSOT per apparel (audit #6 — fallback literal lama 0.176 salah
-  // untuk shirt 0.24). Model selalu kirim prop SSOT; fallback ini pengaman
-  // bila dipakai tanpa prop. Blok skala/cm di bawah TIDAK diubah (SUCI).
-  const zFront = surfaceZFront ?? surfaceZForApparel(activeApparel);
-  const zBack = surfaceZBack ?? surfaceZForApparel(activeApparel);
+    const { decals, activeApparel } = useConfiguratorStore(
+      useShallow((s) => ({ decals: s.decals, activeApparel: s.activeApparel }))
+    );
+    // surfaceZ SSOT per apparel (audit #6 — fallback literal lama 0.176 salah
+    // untuk shirt 0.24). Model selalu kirim prop SSOT; fallback ini pengaman
+    // bila dipakai tanpa prop. Blok skala/cm di bawah TIDAK diubah (SUCI).
+    const zFront = surfaceZFront ?? surfaceZForApparel(activeApparel);
+    const zBack = surfaceZBack ?? surfaceZForApparel(activeApparel);
 
-  if (!decals || decals.length === 0) {
-    return null;
-  }
+    if (!decals || decals.length === 0) {
+      return null;
+    }
 
-  return (
-    <>
-      {decals.map((decal, i) => (
-        <SingleDecalItem
-          key={decal.id}
-          decal={decal}
-          order={i}
-          surfaceZ={decal.targetSide === "back" ? zBack : zFront}
-        />
-      ))}
-    </>
-  );
-};
+    return (
+      <>
+        {decals.map((decal, i) => (
+          <Suspense key={decal.id} fallback={null}>
+            <SingleDecalItem
+              decal={decal}
+              order={i}
+              surfaceZ={decal.targetSide === "back" ? zBack : zFront}
+            />
+          </Suspense>
+        ))}
+      </>
+    );
+  };

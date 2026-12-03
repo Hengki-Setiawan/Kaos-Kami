@@ -1,26 +1,12 @@
 /**
- * Wind displacement shader — port dari BLUEPRINT-02 §4
- * Cheap cloth-look tanpa physics, via vertex sine
- */
-export const windVertexShader = `
-uniform float uTime;
-uniform float uWindStrength;
-attribute float windWeight;
-varying vec3 vWorldPos;
-
-void main() {
-  vec3 transformed = position;
-  float wave = sin(uTime * 2.0 + position.y * 4.0) * uWindStrength;
-  transformed.x += wave * windWeight * 0.04;
-  transformed.z += cos(uTime * 1.6 + position.x * 3.0) * uWindStrength * windWeight * 0.03;
-  vWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(transformed, 1.0);
-}
-`;
-
-/**
- * Uniforms angin BERSAMA (by-reference): arah + hembusan ditulis per-frame oleh
- * TestLabOverlay (WindUniformWriter) tanpa recompile. Default = tiupan depan.
+ * Wind displacement shader — injeksi vertex/fragment via onBeforeCompile.
+ * Uniforms `sharedWindUniforms` dibagi by-reference sehingga update per-frame
+ * tidak memicu recompile material WebGL.
+ *
+ * Upgrade startup cloth wave:
+ * - Multi-gust envelope breathing (gelombang angin datang bertahap, bukan osilasi mekanis datar)
+ * - Traveling wave + secondary diagonal fabric ripple pada tepi hem/lengan (`pow(windWeight, 1.35)`)
+ * - Pinning kerah & dada tengah tetap stabil untuk presisi proyeksi DTF
  */
 export const sharedWindUniforms = {
   uWindDir: { value: null as unknown as { x: number; y: number; z: number } },
@@ -59,19 +45,32 @@ export function applyWindToMaterial(
     shader.uniforms.uGust = sharedWindUniforms.uGust as never;
     shader.vertexShader = shader.vertexShader.replace(
       "#include <common>",
-      `#include <common>\nuniform float uTime;\nuniform float uWindStrength;\nuniform vec3 uWindDir;\nuniform float uGust;\nattribute float windWeight;`
+      `#include <common>\nuniform float uTime;\nuniform float uWindStrength;\nuniform vec3 uWindDir;\nuniform float uGust;\nattribute float windWeight;\nvarying float vWindRipple;`
     );
     shader.vertexShader = shader.vertexShader.replace(
       "#include <begin_vertex>",
       `#include <begin_vertex>
 {
   float g = uWindStrength * uGust;
-  float w1 = sin(uTime * 2.2 + dot(position.xy, vec2(4.0, 5.0)));
-  float w2 = sin(uTime * 4.1 + position.y * 9.0 + position.x * 6.0) * 0.35;
-  vec3 flutter = uWindDir * (w1 + w2) * windWeight * 0.045 * g;
-  flutter.y += w2 * windWeight * 0.012 * g;
+  float edgeMask = pow(clamp(windWeight, 0.0, 1.0), 1.35);
+  float gustEnv = 0.65 + 0.35 * sin(uTime * 0.9 + position.x * 2.2);
+  float w1 = sin(uTime * 2.8 - dot(position.xy, vec2(4.2, 5.5)));
+  float w2 = sin(uTime * 5.2 + position.y * 10.5 - position.x * 7.5) * 0.42;
+  float wave = (w1 + w2) * gustEnv;
+  vec3 flutter = uWindDir * wave * edgeMask * 0.072 * g;
+  flutter.y += w2 * edgeMask * 0.022 * g;
+  flutter.x += sin(uTime * 2.3 + position.y * 6.0) * edgeMask * 0.014 * g;
   transformed += flutter;
+  vWindRipple = (w1 + w2 * 1.4) * gustEnv * edgeMask * g;
 }`
+    );
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <common>",
+      `#include <common>\nvarying float vWindRipple;`
+    );
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <color_fragment>",
+      `#include <color_fragment>\ndiffuseColor.rgb *= (1.0 + clamp(vWindRipple, -1.0, 1.0) * 0.11);`
     );
     material.userData.shader = shader;
   };

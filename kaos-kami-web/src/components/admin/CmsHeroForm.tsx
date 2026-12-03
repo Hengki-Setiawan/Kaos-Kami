@@ -608,7 +608,7 @@ export function CmsHeroForm() {
           Simulasi Pratinjau ({previewMode === "desktop" ? "Layar Laptop / Lebar" : "Layar Smartphone"}):
         </span>
         <div
-          className={`mx-auto rounded-xl border border-border-subtle bg-canvas p-4 space-y-3 transition-all ${
+          className={`mx-auto rounded-xl border border-border-subtle bg-canvas p-4 space-y-3 transition-[color,background-color,border-color,opacity,transform,box-shadow] ${
             previewMode === "mobile" ? "max-w-[320px]" : "w-full"
           }`}
         >

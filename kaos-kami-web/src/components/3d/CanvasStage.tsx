@@ -1,7 +1,6 @@
 "use client";
 
-import React, { Suspense, useEffect, useState, useRef } from "react";
-import dynamic from "next/dynamic";
+import React, { Suspense, useEffect, useState, useRef, lazy } from "react";
 import { Canvas, useThree, type RootState } from "@react-three/fiber";
 import * as THREE from "three";
 import { AdaptiveDpr, PerformanceMonitor, useGLTF } from "@react-three/drei";
@@ -10,6 +9,47 @@ import { ApparelMeshRenderer } from "./ApparelMeshRenderer";
 import { CameraRig } from "./CameraRig";
 import { TestLabOverlay3D } from "./TestLabOverlay3D";
 import { PrintZoneGuide } from "./PrintZoneGuide";
+import { SilentModelFallback } from "@/components/ui/ModelErrorBoundary";
+
+const LazyHighTierPostFX = lazy(async () => {
+  const mod = await import("@react-three/postprocessing");
+  const HighTierEffects: React.FC = () => {
+    const gl = useThree((s) => s.gl);
+    const isSoftwareOrAutomated = React.useMemo(() => {
+      try {
+        if (typeof navigator !== "undefined" && navigator.webdriver) return true;
+        const ctx = gl.getContext();
+        const rawRenderer = String(ctx?.getParameter(ctx.RENDERER) || "").toLowerCase();
+        if (rawRenderer.includes("swiftshader") || rawRenderer.includes("llvmpipe") || rawRenderer.includes("software")) {
+          return true;
+        }
+        const dbg = ctx?.getExtension("WEBGL_debug_renderer_info");
+        if (dbg) {
+          const r = String(ctx.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || "").toLowerCase();
+          if (r.includes("swiftshader") || r.includes("llvmpipe") || r.includes("software")) return true;
+        }
+        return false;
+      } catch {
+        return false;
+      }
+    }, [gl]);
+    if (isSoftwareOrAutomated || !gl.capabilities.isWebGL2) return null;
+    return (
+      <mod.EffectComposer multisampling={4} enableNormalPass>
+        <mod.N8AO
+          aoRadius={0.26}
+          distanceFalloff={0.85}
+          intensity={1.05}
+          aoSamples={8}
+          denoiseSamples={4}
+          quality="performance"
+          halfRes
+        />
+      </mod.EffectComposer>
+    );
+  };
+  return { default: HighTierEffects };
+});
 
 /**
  * Cermin transform grup model agar overlay kain (PrintZoneGuide) menempel 1:1
@@ -34,7 +74,6 @@ const ModelTransformMirror: React.FC = () => {
     </group>
   );
 };
-import { Preloader } from "@/components/ui/Preloader";
 import { disposeSceneHierarchy } from "@/lib/3d/disposeScene";
 import { useConfiguratorStore } from "@/store/useConfiguratorStore";
 import { useShallow } from "zustand/shallow";
@@ -55,40 +94,17 @@ if (typeof window !== "undefined") {
   } catch { }
 }
 
-// B2: PerformanceMonitor (turun ke DPR 1 setelah 3x flip-flop, satu arah agar
-// tidak flip-flop naik-turun) + AdaptiveDpr (modulasi DPR kontinu dalam batas
-// prop dpr Canvas). Berjalan di semua tier; tier-low praktis no-op (DPR 1).
-const PerfAdaptive: React.FC = () => {
+// B2: PerformanceMonitor (pada high-tier turun minimal ke 1.25 bukan 1.0 agar
+// tetap tajam di layar HiDPI) + AdaptiveDpr hanya di mid/low.
+const PerfAdaptive: React.FC<{ isHighTier: boolean }> = ({ isHighTier }) => {
   const setDpr = useThree((s) => s.setDpr);
   return (
     <>
-      <PerformanceMonitor flipflops={3} onFallback={() => setDpr(1)} />
-      <AdaptiveDpr />
+      <PerformanceMonitor flipflops={3} onFallback={() => setDpr(isHighTier ? 1.25 : 1)} />
+      {!isHighTier && <AdaptiveDpr />}
     </>
   );
 };
-
-// D1: EffectComposer + Bloom + Vignette + SMAA, HANYA tier-high, client-only
-// (next/dynamic ssr:false). Tier low/mid tidak pernah mengunduh chunk
-// @react-three/postprocessing → nol biaya. multisampling={0}+SMAA: MSAA bawaan
-// tak berlaku di buffer composer, SMAA lebih hemat di HP.
-// M2.9: Bloom 0.35→0.15, Vignette darkness 0.55→0.28 (rentang 0.25–0.3).
-// Mode akurat-warna (store isAccurateColor): Bloom+Vignette MATI agar mockup
-// = warna cetak; SMAA tetap karena AA tak menggeser warna.
-const HighTierEffects = dynamic(
-  () =>
-    import("@react-three/postprocessing").then(({ EffectComposer, SMAA }) => {
-      const HighTierEffectsInner: React.FC = () => {
-        return (
-          <EffectComposer multisampling={0}>
-            <SMAA />
-          </EffectComposer>
-        );
-      };
-      return { default: HighTierEffectsInner };
-    }),
-  { ssr: false }
-);
 
 // D3: Dev-only tuning overlay (leva + r3f-perf opsional). NOL BYTE di build prod:
 // - Tanpa top-level import "leva"/"r3f-perf".
@@ -124,8 +140,8 @@ function SceneDisposer() {
 }
 
 interface CanvasStageProps {
-  camPos?: THREE.Vector3;
-  lookAtPos?: THREE.Vector3;
+  camPos?: { x: number; y: number; z: number };
+  lookAtPos?: { x: number; y: number; z: number };
 }
 
 export const CanvasStage: React.FC<CanvasStageProps> = ({ camPos, lookAtPos }) => {
@@ -133,6 +149,7 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ camPos, lookAtPos }) =
     viewMode,
     studioTheme,
     isHideWebsiteUI,
+    interactionTool,
     isRotating,
     animationPreset,
     cameraPreset,
@@ -144,11 +161,21 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ camPos, lookAtPos }) =
     activeColorMode,
     isWireframe,
     testLabMode,
+    showMannequin,
+    npcClip,
+    ragdollImpulseNonce,
+    isArModalOpen,
+    isAccurateColor,
+    mannequinSkin,
+    mannequinColorHex,
+    npcLayeringEnabled,
+    npcBodyMorphs,
   } = useConfiguratorStore(
     useShallow((s) => ({
       viewMode: s.viewMode,
       studioTheme: s.studioTheme,
       isHideWebsiteUI: s.isHideWebsiteUI,
+      interactionTool: s.interactionTool,
       isRotating: s.isRotating,
       animationPreset: s.animationPreset,
       cameraPreset: s.cameraPreset,
@@ -160,9 +187,59 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ camPos, lookAtPos }) =
       activeColorMode: s.activeColorMode,
       isWireframe: s.isWireframe,
       testLabMode: s.testLabMode,
+      showMannequin: s.showMannequin,
+      npcClip: s.npcClip,
+      ragdollImpulseNonce: s.ragdollImpulseNonce,
+      isArModalOpen: s.isArModalOpen,
+      isAccurateColor: s.isAccurateColor,
+      mannequinSkin: s.mannequinSkin,
+      mannequinColorHex: s.mannequinColorHex,
+      npcLayeringEnabled: s.npcLayeringEnabled,
+      npcBodyMorphs: s.npcBodyMorphs,
     }))
   );
   const deviceTier = useDeviceTier();
+
+  // Sinkronkan isMobile dengan viewport nyata (<768px) agar Landing Page &
+  // Studio selalu menata posisi/skala 3D dengan benar di HP maupun saat resize.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const mq = window.matchMedia("(max-width: 767px)");
+    const sync = () => useConfiguratorStore.getState().setIsMobile(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
+
+  // Track real THREE.DefaultLoadingManager progress -> store studioLoadProgress for Preloader
+  useEffect(() => {
+    const store = useConfiguratorStore.getState();
+    store.setStudioLoadProgress(30);
+    const mgr = THREE.DefaultLoadingManager;
+    const prevStart = mgr.onStart;
+    const prevProgress = mgr.onProgress;
+    const prevLoad = mgr.onLoad;
+    mgr.onStart = (url, loaded, total) => {
+      try { prevStart?.(url, loaded, total); } catch {}
+      useConfiguratorStore.getState().setStudioLoadProgress(40);
+    };
+    mgr.onProgress = (url, loaded, total) => {
+      try { prevProgress?.(url, loaded, total); } catch {}
+      if (total > 0) {
+        const pct = 40 + Math.round((loaded / total) * 52);
+        useConfiguratorStore.getState().setStudioLoadProgress(pct);
+      }
+    };
+    mgr.onLoad = () => {
+      try { prevLoad?.(); } catch {}
+      useConfiguratorStore.getState().setStudioLoadProgress(94);
+    };
+    return () => {
+      mgr.onStart = prevStart;
+      mgr.onProgress = prevProgress;
+      mgr.onLoad = prevLoad;
+    };
+  }, []);
 
   // PERF 14 Sep 2026 cermin CanvasStageMobile: dengar webglcontextlost/
   // restored di kanvas R3F. Hilang → tampilkan tombol reload (remount Canvas
@@ -204,11 +281,12 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ camPos, lookAtPos }) =
     // untuk easing.dampC konvergen; idle lebih cepat turun ke demand (0fps).
     const t = setTimeout(() => setTransientMotion(false), 800);
     return () => clearTimeout(t);
-  }, [selectedColor, materialFinish, activeApparel, partColors, activeColorMode, isWireframe]);
+  }, [selectedColor, materialFinish, activeApparel, partColors, activeColorMode, isWireframe, showMannequin, npcClip, ragdollImpulseNonce, isArModalOpen, mannequinSkin, mannequinColorHex, npcLayeringEnabled, npcBodyMorphs]);
   const needsContinuous =
     viewMode === "story" ||
     isRotating ||
     animationPreset !== "static" ||
+    (showMannequin && npcClip !== "idle") ||
     testLabMode !== "none" ||
     cameraPreset !== null ||
     isGizmoDragging ||
@@ -224,6 +302,7 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ camPos, lookAtPos }) =
   // sehingga frameloop otomatis 'always'.
   const handleCreated = (state: RootState) => {
     try {
+      useConfiguratorStore.getState().setStudioLoadProgress(38);
       const { gl, scene, camera } = state;
       const canvas = gl.domElement;
       // Cermin CanvasStageMobile: context hilang → fallback + tombol reload.
@@ -290,8 +369,8 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ camPos, lookAtPos }) =
           typeof options?.aspectRatio === "number" && options.aspectRatio > 0
             ? options.aspectRatio
             : rect.width && rect.height
-            ? rect.width / rect.height
-            : 1;
+              ? rect.width / rect.height
+              : 1;
 
         let w = targetDim;
         let h = Math.round(targetDim / aspect);
@@ -325,6 +404,11 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ camPos, lookAtPos }) =
               }
             }
           });
+        } else {
+          const stTheme = useConfiguratorStore.getState().studioTheme;
+          const solidHex =
+            stTheme === "gallery" ? "#D8E0EC" : stTheme === "concrete" ? "#141518" : "#0A0B10";
+          gl.setClearColor(solidHex, 1);
         }
 
         try {
@@ -391,10 +475,10 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ camPos, lookAtPos }) =
               apparel === "hoodie"
                 ? 1.25
                 : apparel === "pants"
-                ? 1.45
-                : apparel === "cap"
-                ? 0.70
-                : 1.10;
+                  ? 1.45
+                  : apparel === "cap"
+                    ? 0.70
+                    : 1.10;
             targetY = apparel === "pants" ? cy - 0.25 : cy - 0.08;
           }
 
@@ -420,6 +504,8 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ camPos, lookAtPos }) =
             obj.visible = true;
           }
           if (isTransparent) {
+            gl.setClearColor(prevClearColor, prevClearAlpha);
+          } else {
             gl.setClearColor(prevClearColor, prevClearAlpha);
           }
           camera.position.copy(prevCamPos);
@@ -455,7 +541,7 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ camPos, lookAtPos }) =
   // Urutan = urutan picker katalog. Celana coming-soon (pants/shorts):
   // file tunggal non-Draco, ikut diprefetch sebagai tetangga (murah).
   useEffect(() => {
-    if (!deviceTier.isResolved) return;
+    if (!deviceTier.isResolved || showMannequin) return;
     const set = deviceTier.tier === "low" || deviceTier.tier === "no-webgl" ? "low" : "high";
     const firstOf = (c: { high: string[]; low: string[] }) => c[set][0] as string | undefined;
     const priorityFor = (apparel: string): string | undefined => {
@@ -513,15 +599,11 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ camPos, lookAtPos }) =
         }
       } catch { }
     };
-  }, [deviceTier.isResolved, deviceTier.tier, activeApparel]);
+  }, [deviceTier.isResolved, deviceTier.tier, activeApparel, showMannequin]);
 
-  // D1: gate ganda — tier high DAN deteksi selesai (nilai awal "high" adalah
-  // placeholder SSR; tanpa isResolved, HP low ikut unduh chunk effects).
-  const showEffects = deviceTier.isResolved && deviceTier.tier === "high";
-  // PERF: high maxDpr 2→1.5 (piksel 2.25×→1.5² = −44% fill-rate; beda visual
-  // di mockup kain nyaris nol, SMAA composer menutup tepi). Ekspor PNG tetap
-  // KUNCI 2 via handleCreated di bawah — tak tersentuh.
-  const cappedMaxDpr = deviceTier.tier === "high" ? 1.5 : deviceTier.maxDpr;
+  // Tajamkan render desktop high-tier hingga DPR 2 dengan hardware MSAA native
+  // (menghilangkan softening dari EffectComposer offscreen multisampling=0).
+  const cappedMaxDpr = deviceTier.tier === "high" ? 2 : deviceTier.maxDpr;
 
   const isFlashlightMode = testLabMode === "flashlight";
 
@@ -550,7 +632,6 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ camPos, lookAtPos }) =
   return (
     <>
       {process.env.NODE_ENV !== "production" ? <DevLevaPanel /> : null}
-      <Preloader />
       {contextLost ? (
         <div className="webgl-canvas-container w-full h-full flex flex-col items-center justify-center p-6 text-center rounded-3xl border border-border-subtle transition-colors">
           <p className="text-sm font-bold text-amber-400 mb-1">Akselerasi Grafis 3D Terputus</p>
@@ -563,13 +644,13 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ camPos, lookAtPos }) =
                 setCanvasKey((k) => k + 1);
                 setContextLost(false);
               }}
-              className="px-4 py-2 rounded-xl bg-brand-accent text-white text-xs font-bold transition-all shadow-md hover:brightness-110 active:scale-95"
+              className="px-4 py-2 rounded-xl bg-brand-accent text-white text-xs font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] shadow-md hover:brightness-110 active:scale-95"
             >
               Muat Ulang Studio 3D
             </button>
             <button
               onClick={() => window.location.reload()}
-              className="px-3 py-2 rounded-xl bg-surface border border-border-subtle text-text-muted hover:text-text-primary text-xs font-mono transition-all active:scale-95"
+              className="px-3 py-2 rounded-xl bg-surface border border-border-subtle text-text-muted hover:text-text-primary text-xs font-mono transition-[color,background-color,border-color,opacity,transform,box-shadow] active:scale-95"
             >
               Segarkan Halaman (F5)
             </button>
@@ -577,35 +658,36 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ camPos, lookAtPos }) =
         </div>
       ) : (
         <div
-          className={`webgl-canvas-container transition-colors duration-500 ${isInteractive ? "interactive cursor-grab active:cursor-grabbing" : ""
-            }`}
+          className={`webgl-canvas-container transition-colors duration-500 ${
+            isInteractive
+              ? interactionTool === "pan"
+                ? "interactive cursor-move"
+                : "interactive cursor-grab active:cursor-grabbing"
+              : ""
+          }`}
           // TOUCH: pan-y agar 1-jari horizontal = rotate 3D, swipe vertikal =
           // scroll halaman (cermin perilaku mobile TouchOrbitControls).
           style={{
             backgroundColor: themeBgHex,
             backgroundImage:
               studioTheme === "gallery" && !isFlashlightMode
-                ? "radial-gradient(ellipse at 65% 42%, #F3F6FA 0%, #E5EBF2 55%, #DCE3EC 100%)"
+                ? "radial-gradient(ellipse at 60% 42%, #E2E8F0 0%, #D3DCE8 55%, #C3CFDF 100%)"
                 : `linear-gradient(180deg, ${themeBgHex} 0%, ${themeGradientTo} 100%)`,
             touchAction: "pan-y",
           }}
         >
           <Canvas
-            // PERF: key = antialias WebGL hanya berlaku saat konteks dibuat;
-            // remount sekali saat composer on/off agar nilai di bawah mengikat.
+            // PERF: stabilkan key agar transisi isResolved tidak memaksa WebGL remount + re-compile shader.
             // TOUCH: pan-y selaras container (swipe vertikal = scroll halaman).
             style={{ touchAction: "pan-y" }}
-            key={`${showEffects ? "fx" : "no-fx"}-k${canvasKey}`}
+            key={`k${canvasKey}`}
             shadows={deviceTier.enableShadows}
             dpr={[1, cappedMaxDpr]}
-            frameloop={needsContinuous ? "always" : "demand"}
+            frameloop={isArModalOpen ? "never" : needsContinuous ? "always" : "demand"}
             // M2.10: fov 40 TETAP (klaim skala cm/DPI tak boleh drift). Z=1.46 untuk tampilan megah dengan elevasi aman dari HUD dock. near 0.02 anti-clipping macro zoom
             camera={{ position: [0, 0.01, 1.46], fov: 40, near: 0.02, far: 20 }}
             gl={{
-              // PERF: antialias:false saat composer aktif — MSAA bawaan tak
-              // berlaku di buffer EffectComposer (mubazir penuh), SMAA di
-              // dalam composer yang menangani tepi. Composer mati = MSAA on.
-              antialias: !showEffects,
+              antialias: true,
               powerPreference: "high-performance",
               toneMapping: THREE.ACESFilmicToneMapping,
               // M2.9: exposure KUNCI 1.0 semua tema (dulu 1.05/1.15 = hitam
@@ -615,7 +697,7 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ camPos, lookAtPos }) =
             }}
             onCreated={handleCreated}
           >
-            <PerfAdaptive />
+            <PerfAdaptive isHighTier={deviceTier.tier === "high"} />
             {process.env.NODE_ENV !== "production" ? (
               <DevPerfInCanvas baseMaxDpr={cappedMaxDpr} />
             ) : null}
@@ -625,8 +707,14 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ camPos, lookAtPos }) =
               <TestLabOverlay3D />
               <ModelTransformMirror />
               <CameraRig targetPosition={camPos} targetLookAt={lookAtPos} />
+              {deviceTier.tier === "high" && !isAccurateColor && !isArModalOpen && viewMode === "studio" && (
+                <SilentModelFallback fallback={null}>
+                  <Suspense fallback={null}>
+                    <LazyHighTierPostFX />
+                  </Suspense>
+                </SilentModelFallback>
+              )}
             </Suspense>
-            {showEffects && <HighTierEffects />}
           </Canvas>
         </div>
       )}

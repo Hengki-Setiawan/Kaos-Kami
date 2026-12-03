@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { nanoid } from "nanoid";
-import { eq } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { siteUrl } from "@/lib/siteUrl";
-import { Address, ApparelCategory, CatalogProduct, Design, Order, OrderItem, OrderStatusEvent, Payment, User, Verification } from "@/lib/drizzle-schema";
+import { Address, ApparelCategory, CatalogProduct, Design, Order, OrderItem, OrderStatusEvent, Payment, ShopConfig, User, Verification } from "@/lib/drizzle-schema";
 import { calculate6VariablePrice, materialFinishToPricing } from "@/lib/pricingEngine";
 import { APPAREL_CATALOG, PRODUCT_COLORS, type ApparelType } from "@/lib/constants";
 // Alur pembayaran: charge via POST /api/orders/[id]/request-payment.
@@ -19,6 +19,7 @@ import { uploadBase64ToR2 } from "@/lib/r2";
 import { maskEmail, maskPhone } from "@/lib/mask";
 import { isDevOrTest } from "@/lib/envMode";
 import { withBusyRetry } from "@/lib/dbRetry";
+import { formatCatalogStockMarker, getCatalogInFlightQty, getCatalogSizeStock, hasWonCatalogInFlightRace, parseCatalogSizes } from "@/lib/catalogStock";
 
 /**
  * Arsip checkout: hosting-kan decal base64 ke R2 server-side (paritas
@@ -27,9 +28,13 @@ import { withBusyRetry } from "@/lib/dbRetry";
  */
 async function archiveDecalsToR2(decals: any[], tag: string): Promise<any[]> {
   try {
+    // Batasi max 6 upload base64 per checkout agar tetap aman di bawah kuota 50 subrequest Workers Free.
+    let uploadedCount = 0;
     return await Promise.all(
       (decals || []).map(async (d: any, idx: number) => {
         if (typeof d?.url === "string" && d.url.startsWith("data:image")) {
+          if (uploadedCount >= 6) return d;
+          uploadedCount += 1;
           try {
             const up = await uploadBase64ToR2(
               d.url,
@@ -95,6 +100,7 @@ const CheckoutPayloadSchema = z.object({
   courierNotes: z.string().max(500).optional(),
   items: z.array(CheckoutItemSchema).min(1, "Minimal 1 item di keranjang").max(20, "Maksimal 20 item per checkout"),
   turnstileToken: z.string().max(2048).optional(),
+  paymentMode: z.enum(["qris", "redirect"]).optional(),
   // P0-3: bukti kepemilikan nomor WA (kode 6 digit dari /api/auth/send-otp).
   // Alias code/otp/otpToken/proof dibaca dari body mentah (lihat gerbang OTP).
   otpCode: z.string().max(32).optional(),
@@ -217,25 +223,63 @@ export async function POST(req: NextRequest) {
       courierNotes,
       items,
       turnstileToken,
+      paymentMode,
       couponCode,
       adminBypassPayment,
       adminDirectConfirm,
     } = validation.data;
 
-    // Strict Server-Side Gate: Bypass pembayaran hanya untuk ADMIN
-    if (adminBypassPayment && !isAdminUser) {
+    const allowBypassInEnv =
+      (process.env.NODE_ENV !== "production" && process.env.IPAYMU_ENV !== "production") ||
+      process.env.ALLOW_ADMIN_BYPASS_PAYMENT === "true";
+
+    // Strict Server-Side Gate: Bypass pembayaran hanya untuk ADMIN & non-prod
+    if (adminBypassPayment && (!isAdminUser || !allowBypassInEnv)) {
       return NextResponse.json(
-        { error: "Akses ditolak: Fitur bypass pembayaran hanya diizinkan untuk akun Admin" },
+        {
+          error: !isAdminUser
+            ? "Akses ditolak: Fitur bypass pembayaran hanya diizinkan untuk akun Admin"
+            : "Fitur bypass pembayaran dinonaktifkan di lingkungan produksi.",
+        },
         { status: 403 }
       );
     }
-    const isAdminBypassActive = Boolean(adminBypassPayment && isAdminUser);
+    const isAdminBypassActive = Boolean(adminBypassPayment && isAdminUser && allowBypassInEnv);
+
+    // Enforcement Kontrol Fitur Website (ShopConfig Turso)
+    const featureRows = await db
+      .select()
+      .from(ShopConfig)
+      .where(inArray(ShopConfig.key, ["maintenance_mode", "express_sla_enabled"]))
+      .catch(() => []);
+    const featureMap = new Map(featureRows.map((c) => [c.key, c.value]));
+    if (featureMap.get("maintenance_mode") === "true" && !isAdminUser) {
+      return NextResponse.json(
+        { error: "Toko sedang dalam mode maintenance sementara. Silakan coba beberapa saat lagi." },
+        { status: 503 }
+      );
+    }
+    if (featureMap.get("express_sla_enabled") === "false" && turnaroundTier === "EXPRESS_24H") {
+      return NextResponse.json(
+        { error: "Layanan Sablon Express 24 Jam sedang dinonaktifkan sementara oleh admin." },
+        { status: 400 }
+      );
+    }
 
     // P0-3 GUARD FREE_MAKASSAR: kecamatan wajib & harus dalam whitelist kota
     // (paritas dropdown CheckoutModal←MAKASSAR_SUBDISTRICTS) — tolak 400,
     // JANGAN diam-diam memperlakukan sebagai PICKUP/Makassar generik.
     if (deliveryMethod === "FREE_MAKASSAR") {
       const pickedDistrict = (district || "").trim();
+      const pickedCity = (destinationCity || "").trim();
+      if (pickedCity && !/makassar|ujung\s*pandang/i.test(pickedCity)) {
+        return NextResponse.json(
+          {
+            error: `Kota "${pickedCity}" berada di luar layanan antar gratis Makassar. Gunakan metode Ekspedisi Nasional.`,
+          },
+          { status: 400 }
+        );
+      }
       if (!pickedDistrict) {
         return NextResponse.json(
           { error: "Kecamatan wajib diisi untuk pengiriman antar gratis Makassar" },
@@ -300,6 +344,9 @@ export async function POST(req: NextRequest) {
     // 1. Re-calculate entire price server-side (Never trust client prices)
     let computedSubtotalIdr = 0;
     const validatedItems: any[] = [];
+    // Akumulasi qty per SKU agar dua baris identik dalam 1 keranjang tidak lolos limit stok.
+    const variantChecks = new Map<string, { name: string; stockQty: number; requestedQty: number }>();
+    const catalogChecks = new Map<string, { cpId: string; name: string; size: string; availableStock: number; requestedQty: number }>();
 
     for (const item of items) {
       // Pigment surcharge DITENTUKAN server dari colorHex (client tak
@@ -313,15 +360,53 @@ export async function POST(req: NextRequest) {
 
       // Item katalog: harga dari varian DB atau CatalogProduct (pakaian jadi)
       if (item.productVariantId) {
+        if (Array.isArray(item.decals) && item.decals.length > 0) {
+          return NextResponse.json(
+            { error: "Item katalog siap kirim tidak dapat digabung dengan desain sablon kustom." },
+            { status: 400 }
+          );
+        }
         const variant = await db.query.ProductVariant.findFirst({
           where: (t, { eq }) => eq(t.id, item.productVariantId!),
           with: { category: { columns: { slug: true } } },
         });
 
         if (variant && variant.isActive) {
-          if (variant.stockQty < item.quantity) {
+          const cumulativeVariantQty = (variantChecks.get(variant.id)?.requestedQty || 0) + item.quantity;
+          if (variant.stockQty < cumulativeVariantQty) {
             return NextResponse.json({ error: `Stok ${variant.name} kurang` }, { status: 400 });
           }
+          // Cegah oversell bersamaan di SEMUA level stok: hitung unit yang sedang menunggu bayar/review dalam 60 menit terakhir.
+          if (typeof db.select === "function") {
+            const cutoff = new Date(Date.now() - 60 * 60 * 1000);
+            const pendingRows = await db
+              .select({
+                qty: sql<number>`COALESCE(SUM(${OrderItem.quantity}), 0)`,
+              })
+              .from(OrderItem)
+              .innerJoin(Order, eq(OrderItem.orderId, Order.id))
+              .where(
+                and(
+                  eq(OrderItem.productVariantId, variant.id),
+                  inArray(Order.status, ["PENDING_PAYMENT", "DESIGN_REVIEW"]),
+                  gte(Order.createdAt, cutoff)
+                )
+              );
+            const inFlightQty = Number(pendingRows[0]?.qty || 0);
+            if (variant.stockQty - inFlightQty < cumulativeVariantQty) {
+              return NextResponse.json(
+                {
+                  error: `Stok ${variant.name} sedang dipesan pembeli lain (${Math.max(0, variant.stockQty - inFlightQty)} tersisa). Coba beberapa menit lagi.`,
+                },
+                { status: 409 }
+              );
+            }
+          }
+          variantChecks.set(variant.id, {
+            name: variant.name,
+            stockQty: variant.stockQty,
+            requestedQty: cumulativeVariantQty,
+          });
           const lineTotal = variant.priceIdr * item.quantity;
           if (!Number.isSafeInteger(lineTotal) || lineTotal < 0) {
             return NextResponse.json({ error: "Hitungan harga tidak valid" }, { status: 400 });
@@ -345,7 +430,57 @@ export async function POST(req: NextRequest) {
         });
 
         if (catalogProduct && catalogProduct.isActive) {
-          const lineTotal = catalogProduct.basePriceIdr * item.quantity;
+          const allowedSizes = parseCatalogSizes(catalogProduct.sizes);
+          const normSize = String(item.size || "").trim().toUpperCase();
+          if (!normSize || (allowedSizes.length > 0 && !allowedSizes.includes(normSize))) {
+            return NextResponse.json(
+              { error: `Ukuran ${item.size || "(kosong)"} tidak tersedia untuk ${catalogProduct.name}.` },
+              { status: 400 }
+            );
+          }
+          const catKey = `${catalogProduct.id}:${normSize}`;
+          const cumulativeCatQty = (catalogChecks.get(catKey)?.requestedQty || 0) + item.quantity;
+          const [availableStock, inFlightCat] = await Promise.all([
+            getCatalogSizeStock(catalogProduct.id, normSize),
+            getCatalogInFlightQty(catalogProduct.id, normSize),
+          ]);
+          if (availableStock < cumulativeCatQty) {
+            return NextResponse.json(
+              { error: `Stok ${catalogProduct.name} ukuran ${normSize} habis/kurang (${availableStock} tersisa).` },
+              { status: 400 }
+            );
+          }
+          if (availableStock - inFlightCat < cumulativeCatQty) {
+            return NextResponse.json(
+              {
+                error: `Stok ${catalogProduct.name} (${normSize}) sedang dipesan pembeli lain (${Math.max(0, availableStock - inFlightCat)} tersisa). Coba sebentar lagi.`,
+              },
+              { status: 409 }
+            );
+          }
+          catalogChecks.set(catKey, {
+            cpId: catalogProduct.id,
+            name: catalogProduct.name,
+            size: normSize,
+            availableStock,
+            requestedQty: cumulativeCatQty,
+          });
+          let parsedTags: any = null;
+          try {
+            if (catalogProduct.tags) {
+              parsedTags =
+                typeof catalogProduct.tags === "string"
+                  ? JSON.parse(catalogProduct.tags)
+                  : catalogProduct.tags;
+            }
+          } catch {}
+          const rawSizePrice = Number(parsedTags?.sizePrices?.[normSize]);
+          const unitPriceIdr =
+            Number.isSafeInteger(rawSizePrice) && rawSizePrice >= 1000
+              ? rawSizePrice
+              : catalogProduct.basePriceIdr;
+
+          const lineTotal = unitPriceIdr * item.quantity;
           if (!Number.isSafeInteger(lineTotal) || lineTotal < 0) {
             return NextResponse.json({ error: "Hitungan harga tidak valid" }, { status: 400 });
           }
@@ -353,9 +488,13 @@ export async function POST(req: NextRequest) {
           validatedItems.push({
             ...item,
             apparelSlug: (catalogProduct.apparelSlug || item.apparelSlug) as any,
-            unitPriceIdr: catalogProduct.basePriceIdr,
+            unitPriceIdr,
             lineTotalIdr: lineTotal,
-            pricingSnapshot: { source: "catalog", catalogProductId: catalogProduct.id },
+            pricingSnapshot: {
+              source: "catalog",
+              catalogProductId: catalogProduct.id,
+              size: normSize,
+            },
           });
           continue;
         }
@@ -363,31 +502,37 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: "Varian produk tidak tersedia" }, { status: 400 });
       }
 
-      // Desain kustom tersimpan dari lemari (wardrobe) / reorder: bila decals kosong, muat dari DB
-      if (item.designId && (!Array.isArray(item.decals) || item.decals.length === 0)) {
-        try {
-          const savedDesign = await db.query.Design.findFirst({
-            where: (t, { eq: eqD }) => eqD(t.id, item.designId!),
-            with: { category: { columns: { slug: true } } },
-          });
-          if (savedDesign) {
-            item.decals = JSON.parse(savedDesign.decals || "[]");
-            if (savedDesign.category?.slug) {
-              item.apparelSlug = savedDesign.category.slug as any;
-            }
-            if (savedDesign.colorHex) item.colorHex = savedDesign.colorHex;
-            if (savedDesign.colorName) item.colorName = savedDesign.colorName;
-            if (savedDesign.size && !item.size) item.size = savedDesign.size;
-            if (savedDesign.masterAssetUrl && !item.masterAssetUrl) {
-              try {
-                item.masterAssetUrl = JSON.parse(savedDesign.masterAssetUrl);
-              } catch {
-                item.masterAssetUrl = savedDesign.masterAssetUrl as any;
-              }
+      // Desain kustom tersimpan dari lemari (wardrobe) / reorder: selalu cek kepemilikan
+      // jika designId dikirim (meski item.decals diisi oleh client).
+      if (item.designId) {
+        const savedDesign = await db.query.Design.findFirst({
+          where: (t, { eq: eqD }) => eqD(t.id, item.designId!),
+          with: { category: { columns: { slug: true } } },
+        });
+        if (!savedDesign) {
+          return NextResponse.json({ error: "Desain tersimpan tidak ditemukan" }, { status: 404 });
+        }
+        const isStaffSession =
+          Boolean(sessionUser?.role) &&
+          ["ADMIN", "SUPER_ADMIN", "PRODUCTION_STAFF"].includes(sessionUser.role);
+        if (savedDesign.userId && (!sessionUser || (savedDesign.userId !== sessionUser.id && !isStaffSession))) {
+          return NextResponse.json({ error: "Akses ditolak ke desain milik pengguna lain" }, { status: 403 });
+        }
+        if (!Array.isArray(item.decals) || item.decals.length === 0) {
+          item.decals = JSON.parse(savedDesign.decals || "[]");
+          if (savedDesign.category?.slug) {
+            item.apparelSlug = savedDesign.category.slug as any;
+          }
+          if (savedDesign.colorHex) item.colorHex = savedDesign.colorHex;
+          if (savedDesign.colorName) item.colorName = savedDesign.colorName;
+          if (savedDesign.size && !item.size) item.size = savedDesign.size;
+          if (savedDesign.masterAssetUrl && !item.masterAssetUrl) {
+            try {
+              item.masterAssetUrl = JSON.parse(savedDesign.masterAssetUrl);
+            } catch {
+              item.masterAssetUrl = savedDesign.masterAssetUrl as any;
             }
           }
-        } catch (e: any) {
-          console.warn("Gagal memuat detail designId saat checkout:", item.designId, e?.message);
         }
       }
 
@@ -438,8 +583,14 @@ export async function POST(req: NextRequest) {
               (r) =>
                 (!wantCourier || r.courierCode === wantCourier) &&
                 (!wantService || r.serviceCode === wantService)
-            ) || masterQuote.rates[0]!
+            )
           : masterQuote.rates[0]!;
+        if (!pick) {
+          return NextResponse.json(
+            { error: "Kurir/layanan ekspedisi yang dipilih tidak tersedia untuk kota tujuan." },
+            { status: 400 }
+          );
+        }
         shippingCostIdr = pick.costIdr;
         expeditionLabel = `${pick.courierName} ${pick.serviceName} ke ${masterQuote.city.city} (est. ${pick.etdText})`;
         resolved = true;
@@ -505,7 +656,9 @@ export async function POST(req: NextRequest) {
     const isAllCatalogReadyStock = items.every(
       (it) => !!it.productVariantId && (!Array.isArray(it.decals) || it.decals.length === 0)
     );
-    const isSandboxMode = process.env.IPAYMU_ENV === "sandbox";
+    // Hanya bypass mode sandbox di dev/test (di production IPAYMU_ENV=sandbox TIDAK boleh mematikan OTP).
+    const isSandboxMode = isDevOrTest() && process.env.IPAYMU_ENV === "sandbox";
+    let otpVerifiedFresh = false;
     if (
       isAllCatalogReadyStock ||
       process.env.CHECKOUT_OTP_REQUIRED === "false" ||
@@ -551,6 +704,13 @@ export async function POST(req: NextRequest) {
       const { canonicalPhone } = await import("@/lib/phone");
       const cleanProofPhone = canonicalPhone(otpParsed.data.phoneNumber);
       const cleanOrderPhoneCanon = canonicalPhone(cleanOrderPhone);
+      const otpGuess = await checkRateLimitAsync(`otp-check:phone:${cleanProofPhone || "unknown"}`, 6, 300);
+      if (otpGuess.isLimited) {
+        return NextResponse.json(
+          { error: `Terlalu banyak tebakan OTP. Tunggu ${otpGuess.resetSeconds} detik lalu minta kode baru.` },
+          { status: 429, headers: rateLimitHeaders(otpGuess, 6) }
+        );
+      }
       const otpRecord = await db.query.Verification.findFirst({
         where: (t, { and, eq }) =>
           and(eq(t.identifier, `otp:${cleanProofPhone}`), eq(t.value, hashOtp(otpParsed.data.otp))),
@@ -566,6 +726,7 @@ export async function POST(req: NextRequest) {
       }
       // Satu-pakai: hanguskan seperti verify-otp / repay / track/orders.
       await db.delete(Verification).where(eq(Verification.identifier, `otp:${cleanProofPhone}`)).catch(() => {});
+      otpVerifiedFresh = true;
     } // end CHECKOUT_OTP_REQUIRED / isAlreadyVerified;
 
     // P0-2 KLAIM: tandai key sedang diproses SEBELUM reservasi kuota kupon /
@@ -579,12 +740,14 @@ export async function POST(req: NextRequest) {
         // atomik. Dua request paralel dengan key sama: satu menang, satu
         // kena unique constraint dan berhenti 409 (tidak ada delete-then-insert
         // yang bisa saling menimpa).
-        await db.insert(Verification).values({
-          id: nanoid(),
-          identifier: claimId,
-          value: `claim:${ip}:${Date.now()}`,
-          expiresAt: new Date(Date.now() + 10 * 60 * 1000),
-        });
+        await withBusyRetry(() =>
+          db.insert(Verification).values({
+            id: nanoid(),
+            identifier: claimId,
+            value: `claim:${ip}:${Date.now()}`,
+            expiresAt: new Date(Date.now() + 10 * 60 * 1000),
+          })
+        );
       } catch (claimErr: any) {
         const prior = await db.query.Verification.findFirst({
           where: (t, { eq }) => eq(t.identifier, claimId),
@@ -618,10 +781,24 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // 2b. Kupon: reservasi kuota atomik SESUDAH klaim (B3 — validasi READ-ONLY
-    // + hitung total sudah dilakukan SEBELUM gerbang OTP di atas; OTP tak
-    // hangus bila kupon invalid). consumeCoupon tetap di sini (tulis, bukan
-    // sebelum OTP) agar retry tak bakar kuota ganda.
+    // Cek apakah item adalah kustom (memiliki decal atau designId) atau pakaian jadi katalog siap kirim
+    const isCustomDesign = validatedItems.some(
+      (it) => (Array.isArray(it.decals) && it.decals.length > 0) || Boolean(it.designId)
+    );
+
+    // K-ARCH: Cek auth custom-design SEBELUM consumeCoupon agar 401 tak pernah membakar kupon.
+    if (isCustomDesign && !sessionUser) {
+      await releaseIdemClaim();
+      return NextResponse.json(
+        {
+          error: "Pemesanan sablon kustom 3D Studio wajib masuk / buat akun terlebih dahulu agar desain Anda tersimpan dan dapat ditinjau oleh tim workshop.",
+          requiresAuth: true,
+        },
+        { status: 401 }
+      );
+    }
+
+    // 2b. Kupon: reservasi kuota atomik SESUDAH klaim & cek auth
     if (appliedCoupon) {
       try {
         const { consumeCoupon } = await import("@/lib/coupons");
@@ -636,71 +813,67 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    // 3. User: gunakan sesi login jika ada, atau buatkan akun tamu otomatis dari data pemesan
+    // 3. User: gunakan sesi login jika ada, atau buatkan akun tamu non-verified terpisah
+    // (cegah guest menempelkan order/alamat ke akun user terdaftar lewat email/HP orang lain).
     const cleanPhone = cleanOrderPhone;
     let user: any = sessionUser;
 
-    // Cek apakah item adalah kustom (memiliki decal atau designId) atau pakaian jadi katalog siap kirim
-    const isCustomDesign = validatedItems.some(
-      (it) => (Array.isArray(it.decals) && it.decals.length > 0) || Boolean(it.designId)
-    );
-
-    // K-ARCH: Pesanan kustom 3D Studio WAJIB memiliki akun pengguna terdaftar agar desain terikat ke akun & bisa direvisi
-    if (isCustomDesign && !user) {
-      await releaseIdemClaim();
-      return NextResponse.json(
-        {
-          error: "Pemesanan sablon kustom 3D Studio wajib masuk / buat akun terlebih dahulu agar desain Anda tersimpan dan dapat ditinjau oleh tim workshop.",
-          requiresAuth: true,
-        },
-        { status: 401 }
-      );
-    }
-
     if (!user) {
-      const guestEmail = (email || "").trim() || `${cleanPhone}@kaoskami.phone`;
-      let userRow = await db.query.User.findFirst({
-        where: (t, { eq, or }) => or(eq(t.phoneNumber, cleanPhone), eq(t.email, guestEmail)),
-      });
-      if (!userRow) {
-        const [created] = await db
-          .insert(User)
-          .values({
-            id: nanoid(),
-            name: recipientName.trim(),
-            email: guestEmail,
-            phoneNumber: cleanPhone,
-            role: "CUSTOMER",
-            phoneVerified: true,
-            emailVerified: true,
+      const placeholderEmail = `${cleanPhone}@kaoskami.phone`;
+      let userRow = otpVerifiedFresh
+        ? await db.query.User.findFirst({
+            where: (t, { eq, or }) => or(eq(t.phoneNumber, cleanPhone), eq(t.email, placeholderEmail)),
           })
-          .returning();
+        : await db.query.User.findFirst({
+            where: (t, { and, eq }) =>
+              and(eq(t.email, placeholderEmail), eq(t.phoneVerified, false)),
+          });
+      if (!userRow) {
+        const safeGuestEmail = `${cleanPhone}.${nanoid(6).toLowerCase()}@guest.kaoskami.local`;
+        const [created] = await withBusyRetry(() =>
+          db
+            .insert(User)
+            .values({
+              id: nanoid(),
+              name: recipientName.trim(),
+              email: otpVerifiedFresh ? placeholderEmail : safeGuestEmail,
+              phoneNumber: otpVerifiedFresh ? cleanPhone : null,
+              role: "CUSTOMER",
+              phoneVerified: otpVerifiedFresh,
+              emailVerified: false,
+            })
+            .returning()
+        );
         userRow = created;
       }
       user = userRow;
-    } else {
+    } else if (otpVerifiedFresh) {
       try {
-        await db
-          .update(User)
-          .set({ phoneNumber: cleanPhone, phoneVerified: true })
-          .where(eq(User.id, user.id));
+        await withBusyRetry(() =>
+          db
+            .update(User)
+            .set({ phoneNumber: cleanPhone, phoneVerified: true })
+            .where(eq(User.id, user.id))
+        );
       } catch {}
     }
 
     // 4. Save Address
-    const [address] = await db
-      .insert(Address)
-      .values({
-        id: nanoid(),
-        userId: user.id,
-        label: deliveryMethod === "PICKUP" ? "Workshop Pickup" : "Alamat Kirim",
-        recipientName,
-        phoneNumber: cleanPhone,
-        district: deliveryMethod === "EXPEDITION_MANUAL" ? destinationCity || district || "Luar Kota" : district || "Makassar",
-        fullAddress,
-        notes: courierNotes,
-      })
-      .returning({ id: Address.id });
+    const [address] = await withBusyRetry(() =>
+      db
+        .insert(Address)
+        .values({
+          id: nanoid(),
+          userId: user.id,
+          label: deliveryMethod === "PICKUP" ? "Workshop Pickup" : "Alamat Kirim",
+          recipientName,
+          phoneNumber: cleanPhone,
+          district: deliveryMethod === "EXPEDITION_MANUAL" ? destinationCity || district || "Luar Kota" : district || "Makassar",
+          fullAddress,
+          notes: courierNotes,
+        })
+        .returning({ id: Address.id })
+    );
 
     const isSandbox = isSandboxMode;
     // Produk katalog ready-stock: bayar langsung via Direct QRIS (isImmediatePayment: true).
@@ -720,6 +893,13 @@ export async function POST(req: NextRequest) {
     const testTag = isAdminBypassActive ? "[TEST_ORDER:ADMIN_BYPASS]" : null;
     const combinedNotes = [appliedCoupon ? `COUPON:${appliedCoupon}` : null, testTag].filter(Boolean).join(" | ") || null;
     const testCourierTag = isAdminBypassActive ? "[UJI COBA ADMIN]" : "";
+
+    const catalogStockEntries = Array.from(catalogChecks.values()).map((c) => ({
+      cpId: c.cpId,
+      size: c.size,
+      qty: c.requestedQty,
+    }));
+    const catalogStockMarker = formatCatalogStockMarker(catalogStockEntries);
 
     for (let attempt = 0; attempt < 5 && !orderBase; attempt++) {
       try {
@@ -743,12 +923,15 @@ export async function POST(req: NextRequest) {
               shippingAddressId: address?.id,
               // Marker kupon untuk restore kuota saat batal/refund + marker test order
               notes: combinedNotes,
-              // Marker tier SERVER-ONLY: notes user dibersihkan dari pola [TIER:*]
-              // agar tak bisa klaim prioritas gratis (audit: substring EXPRESS).
+              // Marker tier/stok SERVER-ONLY: notes user dibersihkan agar tak bisa spoof.
               courierNotes: [
-                (courierNotes || "").replace(/\[TIER:[^\]]*\]/g, "").trim(),
+                (courierNotes || "")
+                  .replace(/\[(TIER|STOCK_OK|REVIEW|CATSTOCK):[^\]]*\]/gi, "")
+                  .replace(/\[STOCK_OK[^\]]*\]/gi, "")
+                  .trim(),
                 expeditionLabel,
                 turnaroundTier === "EXPRESS_24H" ? "EXPRESS 24H [TIER:EXPRESS_24H]" : "",
+                catalogStockMarker,
                 testCourierTag,
               ]
                 .filter(Boolean)
@@ -810,6 +993,56 @@ export async function POST(req: NextRequest) {
           }),
         ])
       );
+
+      // Tie-breaker anti-TOCTOU pasca-komit antrean (menghilangkan race condition antar checkout bersamaan).
+      if (typeof db.select === "function") {
+        const cutoff = new Date(Date.now() - 60 * 60 * 1000);
+        for (const [variantId, meta] of variantChecks.entries()) {
+          const activeRows = await db
+            .select({ orderId: Order.id, qty: OrderItem.quantity })
+            .from(OrderItem)
+            .innerJoin(Order, eq(OrderItem.orderId, Order.id))
+            .where(
+              and(
+                eq(OrderItem.productVariantId, variantId),
+                inArray(Order.status, ["PENDING_PAYMENT", "DESIGN_REVIEW"]),
+                gte(Order.createdAt, cutoff)
+              )
+            )
+            .orderBy(asc(Order.createdAt), asc(Order.id));
+          let cumulative = 0;
+          let won = true;
+          for (const row of activeRows) {
+            cumulative += Number(row.qty) || 0;
+            if (row.orderId === orderRow.id) {
+              won = cumulative <= meta.stockQty;
+              break;
+            }
+          }
+          if (!won) {
+            const conflictErr: any = new Error(
+              `Stok ${meta.name} baru saja dipesan habis oleh pembeli lain. Silakan coba beberapa menit lagi.`
+            );
+            conflictErr.status = 409;
+            throw conflictErr;
+          }
+        }
+        for (const catMeta of catalogChecks.values()) {
+          const won = await hasWonCatalogInFlightRace(
+            catMeta.cpId,
+            catMeta.size,
+            catMeta.availableStock,
+            orderRow.id
+          );
+          if (!won) {
+            const conflictErr: any = new Error(
+              `Stok ${catMeta.name} (${catMeta.size}) baru saja dipesan habis oleh pembeli lain. Silakan coba beberapa menit lagi.`
+            );
+            conflictErr.status = 409;
+            throw conflictErr;
+          }
+        }
+      }
     } catch (itemsErr: any) {
       console.error("Checkout items gagal, kompensasi hapus order:", orderRow.id, itemsErr?.message);
       try {
@@ -961,66 +1194,39 @@ export async function POST(req: NextRequest) {
     }
 
     let chargeResult: any = null;
+    let chargeError: string | undefined;
     if (isImmediatePayment) {
       try {
-        const providerName = (process.env.PAYMENT_GATEWAY_PROVIDER || "ipaymu").toLowerCase();
-        if (providerName === "ipaymu") {
-          const { ipaymuProvider } = await import("@/lib/payments/ipaymu");
-          if (ipaymuProvider.isConfigured()) {
-            chargeResult = await ipaymuProvider.createCharge({
-              orderId: order.id,
-              orderNumber: order.orderNumber,
-              amountIdr: computedTotalIdr,
-              customer: {
-                name: recipientName,
-                phone: cleanPhone,
-                email: (email || user?.email || "customer@kaoskami.biz.id").trim(),
-              },
-              paymentMethod: "qris",
-            });
+        const { ipaymuProvider } = await import("@/lib/payments/ipaymu");
+        if (ipaymuProvider.isConfigured()) {
+          chargeResult = await ipaymuProvider.createCharge({
+            orderId: order.id,
+            orderNumber: order.orderNumber,
+            amountIdr: computedTotalIdr,
+            customer: {
+              name: recipientName,
+              phone: cleanPhone,
+              email: (email || user?.email || "customer@kaoskami.biz.id").trim(),
+            },
+            paymentMethod: paymentMode === "redirect" ? "redirect" : "qris",
+          });
 
-            await withBusyRetry(() =>
-              db.insert(Payment).values({
-                id: nanoid(),
-                orderId: order.id,
-                provider: "IPAYMU",
-                providerRef: chargeResult.reference,
-                amountIdr: computedTotalIdr,
-                status: "PENDING",
-              })
-            );
-          }
+          await withBusyRetry(() =>
+            db.insert(Payment).values({
+              id: nanoid(),
+              orderId: order.id,
+              provider: "IPAYMU",
+              providerRef: chargeResult.reference,
+              amountIdr: computedTotalIdr,
+              status: "PENDING",
+            })
+          );
         } else {
-          // Cabang pembayaran alternatif: iPaymu Direct QRIS dengan pola yang
-          // sama seperti cabang ipaymu di atas & request-payment — kontrak response ke client tetap.
-          const { ipaymuProvider } = await import("@/lib/payments/ipaymu");
-          if (ipaymuProvider.isConfigured()) {
-            chargeResult = await ipaymuProvider.createCharge({
-              orderId: order.id,
-              orderNumber: order.orderNumber,
-              amountIdr: computedTotalIdr,
-              customer: {
-                name: recipientName,
-                phone: cleanPhone,
-                email: (email || user?.email || "customer@kaoskami.biz.id").trim(),
-              },
-              paymentMethod: "qris",
-            });
-
-            await withBusyRetry(() =>
-              db.insert(Payment).values({
-                id: nanoid(),
-                orderId: order.id,
-                provider: "IPAYMU",
-                providerRef: chargeResult.reference,
-                amountIdr: computedTotalIdr,
-                status: "PENDING",
-              })
-            );
-          }
+          chargeError = "Konfigurasi gateway iPaymu belum aktif di server.";
         }
       } catch (chargeErr: any) {
-        console.warn("[checkout] Immediate payment charge failed, fallback to pending ref:", chargeErr?.message);
+        chargeError = chargeErr?.message || "Gateway iPaymu gagal menerbitkan QRIS.";
+        console.warn("[checkout] Immediate payment charge failed, fallback to pending ref:", chargeError);
       }
     }
 
@@ -1040,6 +1246,8 @@ export async function POST(req: NextRequest) {
     }
 
     const invoiceUrl = `${siteUrl()}/orders/${order.id}`;
+    const { createOrderCancelToken } = await import("@/lib/orderCancelToken");
+    const cancelToken = createOrderCancelToken(order.id);
 
     return NextResponse.json({
       success: true,
@@ -1051,6 +1259,9 @@ export async function POST(req: NextRequest) {
       qrString: chargeResult?.qrString || undefined,
       qrImage: chargeResult?.qrImage || undefined,
       reference: chargeResult?.reference || undefined,
+      expiredAt: chargeResult?.expiredAt || undefined,
+      cancelToken,
+      paymentError: chargeError,
       invoiceUrl,
       discountIdr,
       appliedCoupon,
@@ -1063,7 +1274,7 @@ export async function POST(req: NextRequest) {
     // Klaim idempotency yang belum di-seal (gagal sebelum order terbuat)
     // dilepas best-effort agar retry key sama tak terkunci 409 selama 10 mnt.
     await releaseIdemClaim();
-    const status = error?.status === 400 ? 400 : 500;
+    const status = error?.status === 400 || error?.status === 409 ? error.status : 500;
     return NextResponse.json({ error: error?.message || "Internal server error during checkout" }, { status });
   }
 }

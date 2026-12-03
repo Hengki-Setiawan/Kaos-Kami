@@ -53,7 +53,7 @@ export default async function AdminCMSPage() {
             href="/admin"
             className="px-3.5 py-2 rounded-xl bg-surface border border-border-subtle hover:bg-surface-elevated text-text-primary font-semibold text-xs transition"
           >
-            Kembali ke Pusat Pesanan
+            Ringkasan Toko
           </Link>
         </div>
       </div>

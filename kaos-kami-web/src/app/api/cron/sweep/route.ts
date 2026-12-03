@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { and, eq, inArray, isNull, lt } from "drizzle-orm";
+import { and, eq, gte, inArray, isNull, lt } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { db } from "@/lib/db";
 import {
@@ -17,17 +17,14 @@ import { safeJsonArray } from "@/lib/json";
 import { isIpaymuSuccessStatus, isPaidOrFulfilledStatus } from "@/lib/payments/webhookState";
 
 // Batas kedaluwarsa order tanpa bayar: 24 jam (sama dengan expiry QRIS iPaymu).
+// Batch dijaga kecil agar eksekusi tetap nyaman di bawah batas 50 subrequest Workers Free.
 const STALE_MS = 24 * 60 * 60 * 1000;
-const BATCH = 100;
-// Rekonsiliasi: order PENDING umur >30 menit yang punya baris Payment PENDING
-// (webhook telat/hilang setelah charge sukses) dicek ke iPaymu.
+const BATCH = 25;
+// Rekonsiliasi: order PENDING umur >30 menit s/d 24 jam yang punya Payment PENDING.
 const RECONCILE_MS = 30 * 60 * 1000;
-const RECONCILE_BATCH = 20;
-// Jendela antara race-guard PAYMENT_CONFIRMED dan commit batch. Order yang
-// lebih tua dari ini tanpa event/task adalah sisa crash/error, bukan proses
-// normal yang masih berjalan.
+const RECONCILE_BATCH = 5;
 const CONFIRM_RECOVERY_MS = 15 * 60 * 1000;
-const CONFIRM_RECOVERY_BATCH = 20;
+const CONFIRM_RECOVERY_BATCH = 5;
 
 type ReconcileResult = "confirmed" | "not-paid" | "error";
 
@@ -117,44 +114,46 @@ export async function GET(req: NextRequest) {
 
   try {
     const cutoff = new Date(Date.now() - STALE_MS);
-    const stale = await db.query.Order.findMany({
-      where: (t, { and, eq, lt }) =>
-        and(eq(t.status, "PENDING_PAYMENT"), lt(t.createdAt, cutoff)),
-      columns: { id: true, orderNumber: true, totalIdr: true, notes: true, discountIdr: true },
-      limit: BATCH,
-    });
+    const stale = await db
+      .select({
+        id: Order.id,
+        orderNumber: Order.orderNumber,
+        totalIdr: Order.totalIdr,
+        notes: Order.notes,
+        discountIdr: Order.discountIdr,
+        payStatus: Payment.status,
+        payProvider: Payment.provider,
+        payProviderRef: Payment.providerRef,
+      })
+      .from(Order)
+      .leftJoin(Payment, eq(Payment.orderId, Order.id))
+      .where(and(eq(Order.status, "PENDING_PAYMENT"), lt(Order.createdAt, cutoff)))
+      .limit(BATCH);
 
     let cancelled = 0;
     let reconciled = 0;
     for (const o of stale) {
-      // Jangan pernah membatalkan order yang mungkin sudah dibayar. Cek baris
-      // Payment dulu; webhook yang hilang adalah skenario nyata.
-      const pay = await db.query.Payment.findFirst({
-        where: (t, { eq }) => eq(t.orderId, o.id),
-        columns: { status: true, provider: true, providerRef: true },
-      });
-      if (pay?.status === "SETTLEMENT") {
+      if (o.payStatus === "SETTLEMENT") {
         console.warn("Sweep: order basi tapi Payment SETTLEMENT — TIDAK dibatalkan", o.orderNumber);
         continue;
       }
-      if (pay?.status === "REFUNDED") {
+      if (o.payStatus === "REFUNDED") {
         console.warn("Sweep: order basi dengan Payment REFUNDED — TIDAK dibatalkan", o.orderNumber);
         continue;
       }
-      if (pay?.status === "PENDING") {
+      if (o.payStatus === "PENDING") {
         const rec = await reconcileIpaymuPayment({
           orderId: o.id,
           orderNumber: o.orderNumber,
           totalIdr: o.totalIdr,
-          provider: pay.provider,
-          providerRef: pay.providerRef,
+          provider: o.payProvider,
+          providerRef: o.payProviderRef,
         });
         if (rec === "confirmed") {
           reconciled++;
           continue;
         }
         if (rec === "error") {
-          // Status tidak pasti (API down / nominal aneh). Tunda pembatalan.
           continue;
         }
       }
@@ -171,7 +170,6 @@ export async function GET(req: NextRequest) {
         note: "Otomatis dibatalkan: tidak ada pembayaran 24 jam.",
       });
       // Kembalikan kuota kupon bila order ini tercatat memakainya.
-      // Best-effort: kegagalan restore tak menggagalkan sweep.
       try {
         const { restoreCoupon, getOrderCouponCode } = await import("@/lib/coupons");
         const code = getOrderCouponCode(o);
@@ -182,16 +180,7 @@ export async function GET(req: NextRequest) {
       cancelled++;
     }
 
-    // Fase rekonsiliasi order umur 30 menit–24 jam (order >24 jam sudah dicek
-    // di loop pembatalan di atas): baris Payment PENDING dicek server-to-server
-    // ke iPaymu. Sukses → Payment SETTLEMENT + confirmOrderPaid. Gagal/
-    // kedaluarsa/masih-proses → dilewati. Batch dibatasi + try/catch per order.
-    // Catatan: API iPaymu butuh transactionId angka
-    // (ipaymuProvider.checkTransactionStatus, bukan orderNumber seperti
-    // provider sebelumnya), jadi yang dicek adalah baris Payment PENDING via
-    // providerRef. Order yatim TANPA baris Payment tak bisa dicek
-    // → dibiarkan, sweep 24 jam yang menangani. Baris provider lama
-    // dilewati (gateway nonaktif, respons 410).
+    // Fase rekonsiliasi order umur 30 menit–24 jam (kecualikan >24 jam yang ditangani Fase 1)
     let created = 0;
     try {
       const reconcileCutoff = new Date(Date.now() - RECONCILE_MS);
@@ -209,7 +198,8 @@ export async function GET(req: NextRequest) {
           and(
             eq(Order.status, "PENDING_PAYMENT"),
             eq(Payment.status, "PENDING"),
-            lt(Order.createdAt, reconcileCutoff)
+            lt(Order.createdAt, reconcileCutoff),
+            gte(Order.createdAt, cutoff)
           )
         )
         .limit(RECONCILE_BATCH);
@@ -380,26 +370,18 @@ export async function GET(req: NextRequest) {
     let cleanedPresences = 0;
     let cleanedGuestDrafts = 0;
     try {
-      // 1. Bersihkan token OTP & Idempotensi kadaluarsa (>24 jam)
-      const resVerif = await db
-        .delete(Verification)
-        .where(lt(Verification.expiresAt, new Date()));
-      cleanedVerification = resVerif.rowsAffected ?? 0;
-
-      // 2. Bersihkan sesi login kadaluarsa
-      const resSess = await db
-        .delete(Session)
-        .where(lt(Session.expiresAt, new Date()));
-      cleanedSessions = resSess.rowsAffected ?? 0;
-
-      // 3. Bersihkan presensi chat user yang tidak aktif (>7 hari)
+      // 1-3. Bersihkan Verification, Session & UserPresence dalam 1 batch HTTP
       const presenceCutoff = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
-      const resPres = await db
-        .delete(UserPresence)
-        .where(lt(UserPresence.lastSeenAt, presenceCutoff));
+      const [resVerif, resSess, resPres] = await db.batch([
+        db.delete(Verification).where(lt(Verification.expiresAt, new Date())),
+        db.delete(Session).where(lt(Session.expiresAt, new Date())),
+        db.delete(UserPresence).where(lt(UserPresence.lastSeenAt, presenceCutoff)),
+      ]);
+      cleanedVerification = resVerif.rowsAffected ?? 0;
+      cleanedSessions = resSess.rowsAffected ?? 0;
       cleanedPresences = resPres.rowsAffected ?? 0;
 
-      // 4. Bersihkan draft 3D studio tamu tanpa akun yang telantar >14 hari (DB + file R2)
+      // 4. Bersihkan draft 3D studio tamu tanpa akun yang telantar >14 hari (dibatasi per run)
       const guestDraftCutoff = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000);
       const staleDrafts = await db.query.Design.findMany({
         where: (t, { and, isNull, eq, lt }) =>
@@ -408,39 +390,27 @@ export async function GET(req: NextRequest) {
             eq(t.status, "DRAFT"),
             lt(t.createdAt, guestDraftCutoff)
           ),
-        limit: 50,
+        limit: 15,
       });
 
       if (staleDrafts.length > 0) {
-        const { deleteFromR2 } = await import("@/lib/r2");
+        const { deleteFromR2, extractR2KeysFromDesign } = await import("@/lib/r2");
+        const deletedIds: string[] = [];
+        let r2DeleteCount = 0;
         for (const draft of staleDrafts) {
-          // Bersihkan decals jika ada r2Key
-          try {
-            const decals = safeJsonArray(draft.decals);
-            for (const d of decals) {
-              const r2Key = (d as any)?.r2Key || (typeof (d as any)?.url === "string" && (d as any).url.includes(".r2.dev/") ? (d as any).url.split(".r2.dev/")[1] : null);
-              if (r2Key) await deleteFromR2(r2Key).catch(() => null);
-            }
-          } catch {}
-          // Bersihkan preview front/back/master jika tersimpan di R2
-          for (const u of [draft.previewImageFrontUrl, draft.previewImageBackUrl, draft.masterAssetUrl]) {
-            if (typeof u === "string" && u.includes(".r2.dev/")) {
-              const key = u.split(".r2.dev/")[1];
-              if (key) await deleteFromR2(key).catch(() => null);
-            }
+          if (r2DeleteCount >= 40) break;
+          for (const key of extractR2KeysFromDesign(draft)) {
+            if (r2DeleteCount >= 40) break;
+            await deleteFromR2(key).catch(() => null);
+            r2DeleteCount++;
           }
+          deletedIds.push(draft.id);
         }
 
-        const resDraft = await db
-          .delete(Design)
-          .where(
-            and(
-              isNull(Design.userId),
-              eq(Design.status, "DRAFT"),
-              lt(Design.createdAt, guestDraftCutoff)
-            )
-          );
-        cleanedGuestDrafts = resDraft.rowsAffected ?? staleDrafts.length;
+        if (deletedIds.length > 0) {
+          const resDraft = await db.delete(Design).where(inArray(Design.id, deletedIds));
+          cleanedGuestDrafts = resDraft.rowsAffected ?? deletedIds.length;
+        }
       }
     } catch (cleanupErr: any) {
       console.warn("Retention cleanup error (non-fatal):", cleanupErr?.message);

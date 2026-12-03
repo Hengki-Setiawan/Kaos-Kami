@@ -7,6 +7,7 @@ import { hashOtp, randomOtp6 } from "@/lib/otp";
 import { sendEmailPasswordResetOtp } from "@/lib/notifications/email";
 import { verifyTurnstileToken } from "@/lib/turnstile";
 import { checkRateLimitAsync, getClientIp, rateLimitHeaders } from "@/lib/security/rateLimiter";
+import { isDevOrTest } from "@/lib/envMode";
 
 const SendResetOtpSchema = z.object({
   email: z.string().email("Format email tidak valid"),
@@ -47,8 +48,17 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Verifikasi Cloudflare Turnstile jika token dikirim atau secret aktif
-    if (process.env.CLOUDFLARE_TURNSTILE_SECRET_KEY && turnstileToken) {
+    // Verifikasi Cloudflare Turnstile wajib di produksi (fail-closed kecuali dimatikan eksplisit).
+    const turnstileOptional =
+      process.env.TURNSTILE_ENFORCE === "false" ||
+      (isDevOrTest() && !process.env.CLOUDFLARE_TURNSTILE_SECRET_KEY);
+    if (!turnstileOptional) {
+      if (!turnstileToken) {
+        return NextResponse.json(
+          { error: "Verifikasi keamanan Turnstile wajib diselesaikan." },
+          { status: 400 }
+        );
+      }
       const turnstileRes = await verifyTurnstileToken(turnstileToken, ip);
       if (!turnstileRes.success) {
         return NextResponse.json(

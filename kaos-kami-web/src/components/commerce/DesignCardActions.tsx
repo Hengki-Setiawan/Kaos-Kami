@@ -1,18 +1,50 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
-import { Edit2, Trash2 } from "lucide-react";
+import { Edit2, Trash2, MoreHorizontal, Download } from "lucide-react";
 
-/** Aksi kartu desain: ganti nama + hapus (milik sendiri). Tanpa prompt/confirm native. */
-export function DesignCardActions({ id, title }: { id: string; title: string }) {
+/** Aksi kartu desain: ganti nama + unduh + hapus (milik sendiri). Tanpa prompt/confirm native. */
+export function DesignCardActions({
+  id,
+  title,
+  compactMenu = false,
+  downloadUrl,
+  downloadFilename,
+}: {
+  id: string;
+  title: string;
+  compactMenu?: boolean;
+  downloadUrl?: string | null;
+  downloadFilename?: string;
+}) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [renaming, setRenaming] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
   const [nextTitle, setNextTitle] = useState(title);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onOutside = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMenuOpen(false);
+    };
+    document.addEventListener("mousedown", onOutside);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onOutside);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [menuOpen]);
 
   const callApi = async (method: string, body: object) => {
     const ctrl = new AbortController();
@@ -65,29 +97,97 @@ export function DesignCardActions({ id, title }: { id: string; title: string }) 
   };
 
   return (
-    <div className="flex gap-2">
-      <button
-        onClick={() => {
-          setNextTitle(title);
-          setRenaming(true);
-        }}
-        disabled={busy}
-        className="flex-1 py-1.5 px-2 rounded-lg bg-surface border border-border-subtle hover:border-brand-accent text-text-primary text-[11px] font-bold disabled:opacity-50 transition-all flex items-center justify-center gap-1.5 cursor-pointer"
-        title="Ubah judul desain"
-      >
-        <Edit2 size={12} className="text-brand-accent" />
-        <span>GANTI NAMA</span>
-      </button>
-      <button
-        onClick={() => setDeleting(true)}
-        disabled={busy}
-        className="flex-1 py-1.5 px-2 rounded-lg bg-red-500/10 border border-red-500/30 hover:bg-red-500/20 text-red-300 text-[11px] font-bold disabled:opacity-50 transition-all flex items-center justify-center gap-1.5 cursor-pointer"
-        title="Hapus desain dari penyimpanan cloud"
-      >
-        <Trash2 size={12} className="text-red-400" />
-        <span>HAPUS</span>
-      </button>
-      {msg && <p className="w-full font-mono text-[11px] text-amber-300">{msg}</p>}
+    <div className={compactMenu ? "relative" : "flex gap-2"} ref={menuRef}>
+      {compactMenu ? (
+        <>
+          <button
+            type="button"
+            onClick={() => setMenuOpen((v) => !v)}
+            disabled={busy}
+            aria-label={`Menu opsi ${title}`}
+            aria-expanded={menuOpen}
+            className="w-9 h-9 rounded-xl bg-surface border border-border-subtle hover:border-border-strong text-text-muted hover:text-text-primary flex items-center justify-center transition-colors cursor-pointer shrink-0"
+          >
+            <MoreHorizontal size={16} />
+          </button>
+
+          {menuOpen && (
+            <div
+              role="menu"
+              className="absolute right-0 bottom-11 z-40 w-44 rounded-xl bg-[#ffffff] dark:bg-[#18181b] border border-border-strong shadow-xl py-1.5 text-xs"
+            >
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setMenuOpen(false);
+                  setNextTitle(title);
+                  setRenaming(true);
+                }}
+                className="w-full px-3 py-2 text-left text-text-primary hover:bg-surface-elevated flex items-center gap-2 cursor-pointer"
+              >
+                <Edit2 size={13} className="text-text-muted" />
+                <span>Ganti Nama</span>
+              </button>
+
+              {downloadUrl && (
+                <a
+                  href={downloadUrl}
+                  download={downloadFilename || `${title.toLowerCase().replace(/\s+/g, "-")}-desain.png`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  role="menuitem"
+                  onClick={() => setMenuOpen(false)}
+                  className="w-full px-3 py-2 text-left text-text-primary hover:bg-surface-elevated flex items-center gap-2 cursor-pointer"
+                >
+                  <Download size={13} className="text-text-muted" />
+                  <span>Unduh Gambar</span>
+                </a>
+              )}
+
+              <div className="my-1 border-t border-border-subtle" />
+
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  setMenuOpen(false);
+                  setDeleting(true);
+                }}
+                className="w-full px-3 py-2 text-left text-rose-500 hover:bg-rose-500/10 flex items-center gap-2 cursor-pointer"
+              >
+                <Trash2 size={13} />
+                <span>Hapus Desain</span>
+              </button>
+            </div>
+          )}
+        </>
+      ) : (
+        <>
+          <button
+            onClick={() => {
+              setNextTitle(title);
+              setRenaming(true);
+            }}
+            disabled={busy}
+            className="flex-1 py-1.5 px-2 rounded-lg bg-surface border border-border-subtle hover:border-brand-accent text-text-primary text-[11px] font-bold disabled:opacity-50 transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center justify-center gap-1.5 cursor-pointer"
+            title="Ubah judul desain"
+          >
+            <Edit2 size={12} className="text-brand-accent" />
+            <span>GANTI NAMA</span>
+          </button>
+          <button
+            onClick={() => setDeleting(true)}
+            disabled={busy}
+            className="flex-1 py-1.5 px-2 rounded-lg bg-red-500/10 border border-red-500/30 hover:bg-red-500/20 text-red-300 text-[11px] font-bold disabled:opacity-50 transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center justify-center gap-1.5 cursor-pointer"
+            title="Hapus desain tersimpan"
+          >
+            <Trash2 size={12} className="text-red-400" />
+            <span>HAPUS</span>
+          </button>
+        </>
+      )}
+      {msg && <p className="w-full font-mono text-[11px] text-amber-400 mt-1">{msg}</p>}
 
       {renaming && (
         <div

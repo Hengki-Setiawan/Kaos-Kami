@@ -117,7 +117,7 @@ export function SystemHealthMonitor() {
             type="button"
             onClick={() => void checkHealth()}
             disabled={loading}
-            className="px-2.5 py-1 rounded-lg bg-canvas border border-border-subtle hover:border-brand-accent/50 text-text-primary text-[10px] font-bold flex items-center gap-1 transition-all cursor-pointer disabled:opacity-50"
+            className="px-2.5 py-1 rounded-lg bg-canvas border border-border-subtle hover:border-brand-accent/50 text-text-primary text-[10px] font-bold flex items-center gap-1 transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer disabled:opacity-50"
           >
             <RefreshCw size={11} className={loading ? "animate-spin" : ""} />
             <span>{loading ? "Cek…" : "Uji Ulang"}</span>

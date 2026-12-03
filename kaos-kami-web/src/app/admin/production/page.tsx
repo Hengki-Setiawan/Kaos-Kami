@@ -21,6 +21,7 @@ const OrderInspector3D = nextDynamic(
   }
 );
 import { ActivityHistoryModal } from "@/components/admin/ActivityHistoryModal";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 
 // Heuristik Kaos Kami: Prioritaskan Kaos/T-Shirt (Kaos Kami TIDAK menjual Kemeja)
 function guessApparelSlug(name?: string | null): ApparelType {
@@ -87,7 +88,7 @@ function getProductionInspectorSeed(
   if (rawDesign?.decals) {
     try {
       decals = typeof rawDesign.decals === "string" ? JSON.parse(rawDesign.decals) : rawDesign.decals;
-    } catch {}
+    } catch { }
   }
 
   // Jika tidak ada decals dari relasi design, kumpulkan dari semua task terkait order ini (mendukung multi-sisi depan, belakang, lengan)
@@ -452,15 +453,23 @@ function QcOrderSection({
   orderId,
   anchorId,
   autoLoad,
+  defaultPhotoUrl,
 }: {
   orderId: string;
   anchorId?: string;
   autoLoad?: boolean;
+  defaultPhotoUrl?: string | null;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(Boolean(autoLoad));
   const [rows, setRows] = useState<QcInspectionItem[] | null>(null);
   const [loading, setLoading] = useState(false);
+  const [savingPass, setSavingPass] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const initialHttpsUrl =
+    defaultPhotoUrl && defaultPhotoUrl.startsWith("https://")
+      ? defaultPhotoUrl
+      : "https://kaoskami.biz.id/lookbook/look-01.jpg";
+  const [photoInput, setPhotoInput] = useState(initialHttpsUrl);
 
   const load = async () => {
     if (loading) return;
@@ -472,6 +481,39 @@ function QcOrderSection({
       setError(e instanceof Error ? e.message : "Gagal memuat jejak QC.");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleQuickPassQc = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (savingPass) return;
+    const cleanUrl = photoInput.trim();
+    if (!cleanUrl.startsWith("https://")) {
+      setError("URL foto bukti QC wajib diawali https://");
+      return;
+    }
+    setSavingPass(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/qc/inspections", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          orderId,
+          photoUrl: cleanUrl,
+          checks: [],
+          note: "Lolos QC Visual (Workshop Web)",
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.success) {
+        throw new Error(data?.error || `Gagal simpan QC (${res.status})`);
+      }
+      await load();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Gagal mencatat lolos QC.");
+    } finally {
+      setSavingPass(false);
     }
   };
 
@@ -526,6 +568,25 @@ function QcOrderSection({
           )}
           {!loading && !error && rows !== null && rows.length === 0 && (
             <p className="text-[10px] text-text-muted">Belum ada foto QC untuk order ini.</p>
+          )}
+          {!loading && (rows === null || lolosCount === 0) && (
+            <div className="space-y-1.5 pt-1 border-t border-border-subtle/50" onClick={(e) => e.stopPropagation()}>
+              <input
+                type="url"
+                value={photoInput}
+                onChange={(e) => setPhotoInput(e.target.value)}
+                placeholder="https://... URL foto bukti QC"
+                className="w-full px-2 py-1 rounded-md bg-canvas border border-border-subtle text-[10px] font-mono text-text-primary focus:outline-none focus:border-brand-accent"
+              />
+              <button
+                type="button"
+                disabled={savingPass}
+                onClick={handleQuickPassQc}
+                className="w-full py-1.5 px-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[10px] uppercase tracking-wider transition-[color,background-color,border-color,opacity,transform,box-shadow] disabled:opacity-50 cursor-pointer"
+              >
+                {savingPass ? "Menyimpan QC…" : "✓ Tandai Lolos QC (Workshop Web)"}
+              </button>
+            </div>
           )}
           {!loading && !error && rows !== null && rows.length > 0 && (
             <div className="grid grid-cols-2 gap-2">
@@ -615,7 +676,7 @@ function TaskCardContent({
     return (
       <div
         onClick={() => onOpenPreview(task)}
-        className="p-2 sm:p-2.5 rounded-xl bg-surface/90 border border-border-subtle hover:border-brand-accent/60 transition-all font-sans text-xs shadow-xs hover:shadow-md cursor-pointer group flex items-center justify-between gap-2 overflow-hidden"
+        className="p-2 sm:p-2.5 rounded-xl bg-surface/90 border border-border-subtle hover:border-brand-accent/60 transition-[color,background-color,border-color,opacity,transform,box-shadow] font-sans text-xs shadow-xs hover:shadow-md cursor-pointer group flex items-center justify-between gap-2 overflow-hidden"
       >
         {/* Kiri: Mini Mockup Thumbnail (32x32px) */}
         <div className="flex items-center gap-2 min-w-0 flex-1">
@@ -644,11 +705,10 @@ function TaskCardContent({
               </span>
               {express && (
                 <span
-                  className={`px-1 py-0.2 rounded text-[8px] font-bold border flex items-center gap-0.5 ${
-                    h3
-                      ? "bg-red-500/20 text-red-600 border-red-500/40"
-                      : "bg-amber-500/20 text-amber-600 border-amber-500/40"
-                  }`}
+                  className={`px-1 py-0.2 rounded text-[8px] font-bold border flex items-center gap-0.5 ${h3
+                    ? "bg-red-500/20 text-red-600 border-red-500/40"
+                    : "bg-amber-500/20 text-amber-600 border-amber-500/40"
+                    }`}
                 >
                   <Zap size={8} />
                   <span>{h3 ? "H-3J" : "EXP"}</span>
@@ -667,7 +727,7 @@ function TaskCardContent({
           <button
             type="button"
             onClick={() => onOpenPreview(task)}
-            className="w-7 h-7 rounded-lg bg-surface border border-border-subtle hover:border-brand-accent text-text-muted hover:text-brand-accent flex items-center justify-center transition-all cursor-pointer shadow-2xs"
+            className="w-7 h-7 rounded-lg bg-surface border border-border-subtle hover:border-brand-accent text-text-muted hover:text-brand-accent flex items-center justify-center transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer shadow-2xs"
             title="Lihat 3D & Detail Tiket"
             aria-label="Lihat 3D"
           >
@@ -678,7 +738,7 @@ function TaskCardContent({
               type="button"
               disabled={isChecking}
               onClick={() => onRegress(task)}
-              className="w-7 h-7 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-600 dark:text-red-400 border border-red-500/30 flex items-center justify-center transition-all disabled:opacity-50 cursor-pointer shadow-2xs"
+              className="w-7 h-7 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-600 dark:text-red-400 border border-red-500/30 flex items-center justify-center transition-[color,background-color,border-color,opacity,transform,box-shadow] disabled:opacity-50 cursor-pointer shadow-2xs"
               title={`Mundurkan 1 tahap (${regressLabel || "Mundur"})`}
               aria-label="Undo tahap"
             >
@@ -690,7 +750,7 @@ function TaskCardContent({
               type="button"
               disabled={isChecking}
               onClick={() => onAdvance(task)}
-              className="w-7 h-7 rounded-lg bg-brand-accent hover:brightness-110 text-canvas font-bold flex items-center justify-center transition-all disabled:opacity-50 shadow-xs cursor-pointer"
+              className="w-7 h-7 rounded-lg bg-brand-accent hover:brightness-110 text-canvas font-bold flex items-center justify-center transition-[color,background-color,border-color,opacity,transform,box-shadow] disabled:opacity-50 shadow-xs cursor-pointer"
               title={`Lanjutkan (${advanceLabel || "Lanjut"})`}
               aria-label="Lanjutkan tahap"
             >
@@ -709,7 +769,7 @@ function TaskCardContent({
   return (
     <div
       onClick={() => onOpenPreview(task)}
-      className="p-3.5 rounded-2xl bg-surface/90 border border-border-subtle hover:border-brand-accent/60 transition-all space-y-3 font-sans text-sm shadow-md hover:shadow-xl cursor-pointer group relative overflow-hidden backdrop-blur-xs"
+      className="p-3.5 rounded-2xl bg-surface/90 border border-border-subtle hover:border-brand-accent/60 transition-[color,background-color,border-color,opacity,transform,box-shadow] space-y-3 font-sans text-sm shadow-md hover:shadow-xl cursor-pointer group relative overflow-hidden backdrop-blur-xs"
     >
       {/* Top Row: Order ID, Preview Button & Priority Badges */}
       <div className="flex justify-between items-start gap-1.5 flex-wrap">
@@ -737,11 +797,10 @@ function TaskCardContent({
           )}
           {express && (
             <span
-              className={`px-1.5 py-0.5 rounded text-[9px] font-bold border flex items-center gap-1 ${
-                h3
-                  ? "bg-red-500/20 text-red-700 dark:text-red-300 border-red-500/50"
-                  : "bg-amber-500/20 text-amber-700 dark:text-amber-400 border-amber-500/40"
-              }`}
+              className={`px-1.5 py-0.5 rounded text-[9px] font-bold border flex items-center gap-1 ${h3
+                ? "bg-red-500/20 text-red-700 dark:text-red-300 border-red-500/50"
+                : "bg-amber-500/20 text-amber-700 dark:text-amber-400 border-amber-500/40"
+                }`}
             >
               <Zap size={10} className="shrink-0" />
               <span>{h3 ? "H-3 JAM" : "EXPRESS"}</span>
@@ -793,6 +852,16 @@ function TaskCardContent({
         </span>
       </div>
 
+      {/* Panel QC Visual langsung saat tahap QUALITY_CHECK agar operator tidak mentok gate 409 */}
+      {task.stage === "QUALITY_CHECK" && (
+        <QcOrderSection
+          orderId={task.orderId}
+          anchorId={`qc-${task.id}`}
+          autoLoad={true}
+          defaultPhotoUrl={task.mockupPreviewUrl || task.printFileUrl}
+        />
+      )}
+
       {/* Action Buttons: Navigasi Undo & Lanjut + Lihat 3D (Simetris & Anti-Terpotong) */}
       <div className="pt-2 border-t border-border-subtle space-y-2">
         {/* Baris 1: Tombol Navigasi Kanban 2-Kolom (Undo Satu-Satu & Lanjut) */}
@@ -805,7 +874,7 @@ function TaskCardContent({
                 e.stopPropagation();
                 onRegress(task);
               }}
-              className="py-2 px-2.5 rounded-xl bg-red-500/10 hover:bg-red-500/20 active:scale-95 border border-red-500/40 text-red-600 dark:text-red-400 font-bold text-[10px] uppercase transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 shadow-xs"
+              className="py-2 px-2.5 rounded-xl bg-red-500/10 hover:bg-red-500/20 active:scale-95 border border-red-500/40 text-red-600 dark:text-red-400 font-bold text-[10px] uppercase transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 shadow-xs"
               title={`Mundurkan 1 tahap (${regressLabel || "Mundur"})`}
             >
               <Undo2 size={12} className="shrink-0" />
@@ -825,7 +894,7 @@ function TaskCardContent({
                 e.stopPropagation();
                 onAdvance(task);
               }}
-              className="py-2 px-2.5 rounded-xl bg-brand-accent hover:brightness-110 active:scale-95 text-canvas font-bold text-[10px] uppercase transition-all flex items-center justify-center gap-1.5 disabled:opacity-50 shadow-xs cursor-pointer"
+              className="py-2 px-2.5 rounded-xl bg-brand-accent hover:brightness-110 active:scale-95 text-canvas font-bold text-[10px] uppercase transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center justify-center gap-1.5 disabled:opacity-50 shadow-xs cursor-pointer"
               title={`Lanjutkan 1 tahap (${advanceLabel || "Lanjut"})`}
             >
               <span className="truncate">{isChecking ? "CEK QC…" : "LANJUT ➔"}</span>
@@ -844,7 +913,7 @@ function TaskCardContent({
             e.stopPropagation();
             onOpenPreview(task);
           }}
-          className="w-full py-1.5 px-3 rounded-xl bg-canvas border border-border-subtle hover:border-brand-accent text-text-muted hover:text-brand-accent font-medium text-[10px] flex items-center justify-center gap-1.5 transition-all shadow-2xs cursor-pointer"
+          className="w-full py-1.5 px-3 rounded-xl bg-canvas border border-border-subtle hover:border-brand-accent text-text-muted hover:text-brand-accent font-medium text-[10px] flex items-center justify-center gap-1.5 transition-[color,background-color,border-color,opacity,transform,box-shadow] shadow-2xs cursor-pointer"
         >
           <Eye size={12} className="text-brand-accent shrink-0" />
           <span>Lihat 3D & Detail Tiket</span>
@@ -875,21 +944,24 @@ function GangSheetRollCard({
 
   // Kalkulasi susunan gang sheet nyata persis engine gangPacker (580 x 1000 mm)
   const gangPack = useMemo(() => {
-    const items = tasks.map((t) => ({
-      id: t.id,
-      wMm: Math.round((t.printWidthCm || 28) * 10),
-      hMm: Math.round((t.printHeightCm || 12) * 10),
-      orderNumber: t.order.orderNumber,
-      masterUrl:
-        t.printFileUrl ||
-        t.mockupPreviewUrl ||
-        t.rawAssetUrl ||
-        t.order.items?.[0]?.snapshotImageUrl ||
-        "",
-      label: t.order.items?.[0]?.snapshotName || "DTF Sablon",
-      qty: 1,
-    }));
-    return packGangSheet(items, { binWmm: 580, binHmm: 1000, marginMm: 10, gapMm: 6 });
+    const items = tasks.map((t) => {
+      const matchedItem = t.order.items?.[0];
+      return {
+        id: t.id,
+        wMm: Math.round((t.printWidthCm || 28) * 10),
+        hMm: Math.round((t.printHeightCm || 12) * 10),
+        orderNumber: t.order.orderNumber,
+        masterUrl:
+          t.printFileUrl ||
+          t.mockupPreviewUrl ||
+          t.rawAssetUrl ||
+          matchedItem?.snapshotImageUrl ||
+          "",
+        label: matchedItem?.snapshotName || "DTF Sablon",
+        qty: Math.max(1, matchedItem?.quantity || 1),
+      };
+    });
+    return packGangSheet(items, { binWmm: 580, binHmm: 1000, marginMm: 10, gapMm: 10 });
   }, [tasks]);
 
   const placements = gangPack.bins[0] || [];
@@ -897,9 +969,8 @@ function GangSheetRollCard({
   return (
     <div
       onClick={onOpenRollModal}
-      className={`p-3.5 rounded-2xl bg-surface border-2 transition-all font-sans shadow-md cursor-pointer group relative overflow-hidden ${
-        isExpanded ? "border-amber-500/60 space-y-3" : "border-amber-500/30 hover:border-amber-500/60 space-y-2"
-      }`}
+      className={`p-3.5 rounded-2xl bg-surface border-2 transition-[color,background-color,border-color,opacity,transform,box-shadow] font-sans shadow-md cursor-pointer group relative overflow-hidden ${isExpanded ? "border-amber-500/60 space-y-3" : "border-amber-500/30 hover:border-amber-500/60 space-y-2"
+        }`}
     >
       {/* Background radial glow */}
       <div className="absolute top-0 right-0 w-36 h-36 bg-amber-500/5 rounded-full blur-3xl pointer-events-none" />
@@ -928,7 +999,7 @@ function GangSheetRollCard({
                 e.stopPropagation();
                 setIsExpanded(!isExpanded);
               }}
-              className="text-[10px] font-bold text-amber-600 dark:text-amber-400 hover:text-amber-500 flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 transition-all cursor-pointer shrink-0"
+              className="text-[10px] font-bold text-amber-600 dark:text-amber-400 hover:text-amber-500 flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer shrink-0"
               title={isExpanded ? "Tutup Kanvas" : "Buka Pratinjau Kanvas"}
             >
               <span>{isExpanded ? "Tutup Kanvas" : "Lihat Kanvas"}</span>
@@ -1041,7 +1112,7 @@ function GangSheetRollCard({
                 e.stopPropagation();
                 onOpenRollModal();
               }}
-              className="py-2 px-2 rounded-xl bg-surface border border-border-subtle hover:border-amber-500 text-text-primary font-mono text-[11px] font-bold transition-all flex items-center justify-center gap-1 cursor-pointer"
+              className="py-2 px-2 rounded-xl bg-surface border border-border-subtle hover:border-amber-500 text-text-primary font-mono text-[11px] font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center justify-center gap-1 cursor-pointer"
             >
               <Eye size={12} className="text-amber-500" />
               <span>Lihat Roll HD</span>
@@ -1054,7 +1125,7 @@ function GangSheetRollCard({
                   e.stopPropagation();
                   onRegressRoll();
                 }}
-                className="py-2 px-2 rounded-xl bg-red-500/10 border border-red-500/30 hover:bg-red-500/20 text-red-600 dark:text-red-400 font-mono text-[11px] font-bold transition-all flex items-center justify-center gap-1 cursor-pointer disabled:opacity-50"
+                className="py-2 px-2 rounded-xl bg-red-500/10 border border-red-500/30 hover:bg-red-500/20 text-red-600 dark:text-red-400 font-mono text-[11px] font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center justify-center gap-1 cursor-pointer disabled:opacity-50"
                 title="Mundurkan semua desain di roll ini ke tahap 1 (Desain Masuk)"
               >
                 <RotateCcw size={12} />
@@ -1071,7 +1142,7 @@ function GangSheetRollCard({
             e.stopPropagation();
             onPrintRoll();
           }}
-          className="w-full py-2 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-sans font-bold text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-md disabled:opacity-50"
+          className="w-full py-2 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-sans font-bold text-xs uppercase tracking-wider transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center justify-center gap-1.5 cursor-pointer shadow-md disabled:opacity-50"
         >
           <Printer size={14} />
           <span>
@@ -1097,24 +1168,28 @@ function GangSheetRollModal({
   const totalPcs = roll.tasks.reduce((sum, t) => sum + orderTotalPcs(t.order), 0);
   const [isExporting, setIsExporting] = useState(false);
   const [exportSuccess, setExportSuccess] = useState<string | null>(null);
+  const [exportError, setExportError] = useState<string | null>(null);
 
   // Hitung susunan roll film nyata persis engine gangPacker (580 x 1000 mm)
   const gangPack = useMemo(() => {
-    const items = roll.tasks.map((t) => ({
-      id: t.id,
-      wMm: Math.round((t.printWidthCm || 28) * 10),
-      hMm: Math.round((t.printHeightCm || 12) * 10),
-      orderNumber: t.order.orderNumber,
-      masterUrl:
-        t.printFileUrl ||
-        t.mockupPreviewUrl ||
-        t.rawAssetUrl ||
-        t.order.items?.[0]?.snapshotImageUrl ||
-        "",
-      label: t.order.items?.[0]?.snapshotName || "DTF Sablon",
-      qty: 1,
-    }));
-    return packGangSheet(items, { binWmm: 580, binHmm: 1000, marginMm: 10, gapMm: 6 });
+    const items = roll.tasks.map((t) => {
+      const matchedItem = t.order.items?.[0];
+      return {
+        id: t.id,
+        wMm: Math.round((t.printWidthCm || 28) * 10),
+        hMm: Math.round((t.printHeightCm || 12) * 10),
+        orderNumber: t.order.orderNumber,
+        masterUrl:
+          t.printFileUrl ||
+          t.mockupPreviewUrl ||
+          t.rawAssetUrl ||
+          matchedItem?.snapshotImageUrl ||
+          "",
+        label: matchedItem?.snapshotName || "DTF Sablon",
+        qty: Math.max(1, matchedItem?.quantity || 1),
+      };
+    });
+    return packGangSheet(items, { binWmm: 580, binHmm: 1000, marginMm: 10, gapMm: 10 });
   }, [roll.tasks]);
 
   const placements = gangPack.bins[0] || [];
@@ -1124,6 +1199,7 @@ function GangSheetRollModal({
     if (placements.length === 0 || isExporting) return;
     setIsExporting(true);
     setExportSuccess(null);
+    setExportError(null);
     try {
       const out = await exportGangSheetPNG({
         placements,
@@ -1143,7 +1219,7 @@ function GangSheetRollModal({
       URL.revokeObjectURL(url);
       setExportSuccess(`Berhasil unduh ${out.filename} (300 DPI)`);
     } catch (err) {
-      console.error("Gagal ekspor gang sheet PNG:", err);
+      setExportError(err instanceof Error ? err.message : "Gagal mengekspor Gang Sheet PNG 300 DPI.");
     } finally {
       setIsExporting(false);
     }
@@ -1184,7 +1260,7 @@ function GangSheetRollModal({
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-xl bg-surface border border-border-subtle text-text-muted hover:text-text-primary hover:bg-black/5 dark:hover:bg-white/5 transition-all cursor-pointer"
+            className="p-2 rounded-xl bg-surface border border-border-subtle text-text-muted hover:text-text-primary hover:bg-black/5 dark:hover:bg-white/5 transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer"
           >
             <X size={18} />
           </button>
@@ -1204,6 +1280,11 @@ function GangSheetRollModal({
               </span>
             </div>
 
+            {exportError && (
+              <div className="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs font-mono text-rose-500">
+                Gagal ekspor: {exportError}
+              </div>
+            )}
             {/* Continuous 100 x 58 cm SVG PET Roll Film Canvas */}
             <div className="rounded-2xl border-2 border-amber-500/40 bg-[#090d16] p-3 text-white space-y-2 relative overflow-hidden shadow-inner">
               {/* Top Ruler: Lebar 58.0 cm */}
@@ -1323,7 +1404,7 @@ function GangSheetRollModal({
                 type="button"
                 disabled={isExporting}
                 onClick={handleDownloadGangSheetPNG}
-                className="flex-1 py-2.5 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-mono font-bold text-xs transition-all flex items-center justify-center gap-2 cursor-pointer shadow-sm disabled:opacity-50"
+                className="flex-1 py-2.5 px-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-mono font-bold text-xs transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center justify-center gap-2 cursor-pointer shadow-sm disabled:opacity-50"
               >
                 <Download size={14} />
                 <span>
@@ -1333,7 +1414,7 @@ function GangSheetRollModal({
 
               <a
                 href="/admin/gang-sheet"
-                className="py-2.5 px-3 rounded-xl bg-surface border border-border-subtle hover:border-amber-500 text-text-primary font-mono text-xs font-bold transition-all flex items-center justify-center gap-1.5"
+                className="py-2.5 px-3 rounded-xl bg-surface border border-border-subtle hover:border-amber-500 text-text-primary font-mono text-xs font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center justify-center gap-1.5"
               >
                 <Layers size={13} className="text-amber-500" />
                 <span>Editor Gang Sheet ↗</span>
@@ -1454,7 +1535,7 @@ function GangSheetRollModal({
         <div className="pt-4 border-t border-border-subtle flex flex-wrap items-center justify-between gap-3">
           <a
             href="/admin/gang-sheet"
-            className="px-3.5 py-2.5 rounded-xl bg-surface border border-border-subtle hover:border-amber-500/50 text-text-primary font-mono text-xs font-bold transition-all flex items-center gap-1.5"
+            className="px-3.5 py-2.5 rounded-xl bg-surface border border-border-subtle hover:border-amber-500/50 text-text-primary font-mono text-xs font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center gap-1.5"
           >
             <Layers size={13} className="text-amber-500" />
             <span>Editor Gang Sheet (100×58cm)</span>
@@ -1465,7 +1546,7 @@ function GangSheetRollModal({
               type="button"
               disabled={isPrinting}
               onClick={onPrintRoll}
-              className="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-sans font-bold text-xs uppercase tracking-wider transition-all flex items-center gap-2 cursor-pointer shadow-md disabled:opacity-50"
+              className="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-sans font-bold text-xs uppercase tracking-wider transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center gap-2 cursor-pointer shadow-md disabled:opacity-50"
             >
               <Printer size={14} />
               <span>{isPrinting ? "MEMPROSES ROLL…" : "SUDAH CETAK FILM (SIAP SABLON) →"}</span>
@@ -1474,7 +1555,7 @@ function GangSheetRollModal({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2.5 rounded-xl bg-black/10 dark:bg-white/10 text-text-primary font-mono text-xs font-bold hover:bg-black/20 dark:hover:bg-white/20 transition-all cursor-pointer"
+              className="px-4 py-2.5 rounded-xl bg-black/10 dark:bg-white/10 text-text-primary font-mono text-xs font-bold hover:bg-black/20 dark:hover:bg-white/20 transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer"
             >
               Tutup
             </button>
@@ -1655,7 +1736,7 @@ function MasterAttachForm({
               e.stopPropagation();
               void submit();
             }}
-            className="w-full py-2.5 rounded-xl bg-brand-accent text-canvas font-mono font-bold text-xs hover:brightness-110 active:scale-95 transition-all disabled:opacity-50"
+            className="w-full py-2.5 rounded-xl bg-brand-accent text-canvas font-mono font-bold text-xs hover:brightness-110 active:scale-95 transition-[color,background-color,border-color,opacity,transform,box-shadow] disabled:opacity-50"
           >
             {saving ? "MENYIMPAN…" : "LAMPIRKAN MASTER + NOTIFY"}
           </button>
@@ -1984,14 +2065,22 @@ export default function ProductionKanbanPage() {
     }
     const activeTaskData = tasks.find((t) => t.id === activeId);
     if (!activeTaskData || activeTaskData.stage === targetStage) return;
+    if (
+      activeTaskData.stage === "QUALITY_CHECK" ||
+      targetStage === "PACKAGING" ||
+      targetStage === "DONE"
+    ) {
+      void advanceWithQcGate(activeTaskData, targetStage);
+      return;
+    }
     moveTaskMutation.mutate({ taskId: activeId, stage: targetStage, fromStage: activeTaskData.stage });
   };
 
-  /** LANJUT dengan gate QC: dari QUALITY_CHECK wajib ada 1 foto LOLOS (read-only). */
+  /** LANJUT dengan gate QC: menuju PACKAGING atau DONE wajib ada 1 foto LOLOS (sinkron server). */
   const advanceWithQcGate = async (task: ProductionTaskItem, nextStage: string) => {
     setQcGateMsg(null);
     setActionError(null);
-    if (task.stage === "QUALITY_CHECK") {
+    if (task.stage === "QUALITY_CHECK" || nextStage === "PACKAGING" || nextStage === "DONE") {
       setQcCheckingId(task.id);
       try {
         const rows = await fetchQcRows(task.orderId);
@@ -2011,16 +2100,7 @@ export default function ProductionKanbanPage() {
         setQcCheckingId(null);
       }
     }
-    moveTaskMutation.mutate(
-      { taskId: task.id, stage: nextStage, fromStage: task.stage },
-      {
-        onSuccess: () => {
-          if (task.stage === "DESIGN_PREP" && nextStage === "SCREEN_PRINT_SETUP") {
-            window.open("/admin/gang-sheet", "_blank");
-          }
-        },
-      }
-    );
+    moveTaskMutation.mutate({ taskId: task.id, stage: nextStage, fromStage: task.stage });
   };
 
   const scrollToQc = (taskId: string) => {
@@ -2034,8 +2114,8 @@ export default function ProductionKanbanPage() {
       DESIGN_PREP: { nextStage: "SCREEN_PRINT_SETUP", label: "GANG SHEET" },
       SCREEN_PRINT_SETUP: { nextStage: "PRESSING", label: "FILM DICETAK" },
       PRINTING: { nextStage: "PRESSING", label: "HEAT PRESS" },
-      PRESSING: { nextStage: "PACKAGING", label: "QC & PACKING" },
-      QUALITY_CHECK: { nextStage: "PACKAGING", label: "QC & PACKING" },
+      PRESSING: { nextStage: "QUALITY_CHECK", label: "QC VISUAL" },
+      QUALITY_CHECK: { nextStage: "PACKAGING", label: "PACKING" },
       PACKAGING: { nextStage: "DONE", label: "SIAP" },
     };
     return stageMap[currentStage] || { nextStage: null, label: "SELESAI" };
@@ -2046,8 +2126,8 @@ export default function ProductionKanbanPage() {
       SCREEN_PRINT_SETUP: { prevStage: "DESIGN_PREP", label: "DESAIN" },
       PRINTING: { prevStage: "SCREEN_PRINT_SETUP", label: "GANG SHEET" },
       PRESSING: { prevStage: "SCREEN_PRINT_SETUP", label: "GANG SHEET" },
-      QUALITY_CHECK: { prevStage: "PRINTING", label: "SABLON" },
-      PACKAGING: { prevStage: "PRESSING", label: "SABLON" },
+      QUALITY_CHECK: { prevStage: "PRESSING", label: "HEAT PRESS" },
+      PACKAGING: { prevStage: "QUALITY_CHECK", label: "QC VISUAL" },
     };
     return stageMap[currentStage] || { prevStage: null, label: "AWAL" };
   };
@@ -2059,48 +2139,68 @@ export default function ProductionKanbanPage() {
 
   const [gangViewMode, setGangViewMode] = useState<"cards" | "rolls">("cards");
   const [resettingGang, setResettingGang] = useState(false);
+  const [confirmAction, setConfirmAction] = useState<{
+    title: string;
+    message: string;
+    confirmLabel: string;
+    danger?: boolean;
+    onConfirm: () => Promise<void> | void;
+  } | null>(null);
+  const [confirmBusy, setConfirmBusy] = useState(false);
 
-  const resetAllGangTasksToDesign = async (gangTasks: ProductionTaskItem[]) => {
+  const resetAllGangTasksToDesign = (gangTasks: ProductionTaskItem[]) => {
     if (!gangTasks || gangTasks.length === 0) return;
-    if (!confirm(`Kembalikan ${gangTasks.length} desain di antrean gang sheet ke kolom 1 (Desain Masuk) agar bisa disusun ulang?`)) return;
-    setResettingGang(true);
-    setActionError(null);
-    try {
-      const taskIds = gangTasks.map((t) => t.id);
-      const res = await fetch("/api/admin/production-tasks", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          taskIds,
-          stage: "DESIGN_PREP",
-          notes: "Dikembalikan ke Desain Masuk untuk disusun ulang",
-          appendNotes: true,
-        }),
-      });
-      const data = await res.json().catch(() => null);
-      if (!res.ok || data?.error) {
-        throw new Error(data?.error || "Gagal mengembalikan task ke Desain Masuk");
-      }
-      queryClient.invalidateQueries({ queryKey: ["production-tasks"] });
-    } catch (e: any) {
-      setActionError(e?.message || "Gagal mereset antrean gang sheet");
-    } finally {
-      setResettingGang(false);
-    }
+    setConfirmAction({
+      title: "Kembalikan antrean Gang Sheet?",
+      message: `Kembalikan ${gangTasks.length} desain di antrean gang sheet ke kolom 1 (Desain Masuk) agar bisa disusun ulang?`,
+      confirmLabel: "Ya, Kembalikan",
+      danger: true,
+      onConfirm: async () => {
+        setResettingGang(true);
+        setActionError(null);
+        try {
+          const taskIds = gangTasks.map((t) => t.id);
+          const res = await fetch("/api/admin/production-tasks", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              taskIds,
+              stage: "DESIGN_PREP",
+              notes: "Dikembalikan ke Desain Masuk untuk disusun ulang",
+              appendNotes: true,
+            }),
+          });
+          const data = await res.json().catch(() => null);
+          if (!res.ok || data?.error) {
+            throw new Error(data?.error || "Gagal mengembalikan task ke Desain Masuk");
+          }
+          queryClient.invalidateQueries({ queryKey: ["production-tasks"] });
+        } catch (e: any) {
+          setActionError(e?.message || "Gagal mereset antrean gang sheet");
+        } finally {
+          setResettingGang(false);
+        }
+      },
+    });
   };
 
   const completeOrderPackaging = async (orderId: string, taskIds: string[]) => {
     try {
       setActionError(null);
-      await Promise.all(
-        taskIds.map((taskId) =>
-          fetch("/api/admin/production-tasks", {
-            method: "PATCH",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ taskId, stage: "DONE" }),
-          })
-        )
-      );
+      if (taskIds.length > 0) {
+        const batchRes = await fetch("/api/admin/production-tasks", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ taskIds, stage: "DONE" }),
+        });
+        const batchData = await batchRes.json().catch(() => null);
+        if (!batchRes.ok || batchData?.error) {
+          throw new Error(batchData?.error || "Gagal memajukan task produksi ke DONE");
+        }
+        if (Array.isArray(batchData?.failed) && batchData.failed.length > 0) {
+          throw new Error(batchData.failed[0]?.reason || "Sebagian task tertahan gate QC sebelum DONE");
+        }
+      }
       const res = await fetch(`/api/admin/orders/${orderId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -2135,7 +2235,7 @@ export default function ProductionKanbanPage() {
           <button
             type="button"
             onClick={() => setShowHistoryModal(true)}
-            className="px-3 py-2 rounded-xl bg-surface border border-border-subtle hover:border-brand-accent text-text-primary text-xs font-semibold transition-all flex items-center gap-1.5 min-h-[40px] shadow-xs cursor-pointer"
+            className="px-3 py-2 rounded-xl bg-surface border border-border-subtle hover:border-brand-accent text-text-primary text-xs font-semibold transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center gap-1.5 min-h-[40px] shadow-xs cursor-pointer"
             title="Lihat Log Riwayat Aktivitas & Perubahan Produksi"
           >
             <History size={13} className="text-brand-accent" />
@@ -2144,7 +2244,7 @@ export default function ProductionKanbanPage() {
 
           <a
             href="/admin/gang-sheet"
-            className="px-3 py-2 rounded-xl bg-surface border border-border-subtle hover:border-amber-500/50 text-text-primary text-xs font-semibold transition-all flex items-center gap-1.5 min-h-[40px] shadow-xs"
+            className="px-3 py-2 rounded-xl bg-surface border border-border-subtle hover:border-amber-500/50 text-text-primary text-xs font-semibold transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center gap-1.5 min-h-[40px] shadow-xs"
             title="Buka Alat Penataan Gang Sheet DTF 100×58cm"
           >
             <Layers size={13} className="text-amber-500" />
@@ -2165,7 +2265,7 @@ export default function ProductionKanbanPage() {
 
           <button
             onClick={() => refetch()}
-            className="p-2 rounded-xl bg-surface border border-border-subtle text-text-muted hover:text-text-primary hover:bg-black/5 dark:hover:bg-white/5 transition-all min-h-[40px] min-w-[40px] flex items-center justify-center cursor-pointer"
+            className="p-2 rounded-xl bg-surface border border-border-subtle text-text-muted hover:text-text-primary hover:bg-black/5 dark:hover:bg-white/5 transition-[color,background-color,border-color,opacity,transform,box-shadow] min-h-[40px] min-w-[40px] flex items-center justify-center cursor-pointer"
             title="Refresh Antrean"
           >
             <RefreshCw size={15} />
@@ -2176,11 +2276,10 @@ export default function ProductionKanbanPage() {
             onClick={toggleMultiFilter}
             aria-pressed={multiOnly}
             title="Filter: Hanya tampilkan pesanan dengan lebih dari 1 item pakaian"
-            className={`px-3 py-2 rounded-xl border text-xs font-semibold transition-all flex items-center gap-1.5 min-h-[40px] cursor-pointer ${
-              multiOnly
-                ? "bg-brand-accent/20 border-brand-accent text-brand-accent"
-                : "bg-surface border-border-subtle text-text-muted hover:text-text-primary"
-            }`}
+            className={`px-3 py-2 rounded-xl border text-xs font-semibold transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center gap-1.5 min-h-[40px] cursor-pointer ${multiOnly
+              ? "bg-brand-accent/20 border-brand-accent text-brand-accent"
+              : "bg-surface border-border-subtle text-text-muted hover:text-text-primary"
+              }`}
           >
             <Package size={13} />
             <span>Multi-Item{multiOrderCount > 0 ? ` (${multiOrderCount})` : ""}</span>
@@ -2189,11 +2288,10 @@ export default function ProductionKanbanPage() {
           <button
             type="button"
             onClick={() => setCardDensity(cardDensity === "compact" ? "normal" : "compact")}
-            className={`px-3 py-2 rounded-xl border text-xs font-semibold transition-all flex items-center gap-1.5 min-h-[40px] cursor-pointer ${
-              cardDensity === "compact"
-                ? "bg-amber-400 text-black shadow-xs font-bold"
-                : "bg-surface border-border-subtle text-text-muted hover:text-text-primary"
-            }`}
+            className={`px-3 py-2 rounded-xl border text-xs font-semibold transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center gap-1.5 min-h-[40px] cursor-pointer ${cardDensity === "compact"
+              ? "bg-amber-400 text-black shadow-xs font-bold"
+              : "bg-surface border-border-subtle text-text-muted hover:text-text-primary"
+              }`}
             title="Ganti Kepadatan Kartu: Kompak (ringkas muat banyak) vs Detail (normal)"
           >
             {cardDensity === "compact" ? <List size={13} /> : <LayoutGrid size={13} />}
@@ -2251,308 +2349,318 @@ export default function ProductionKanbanPage() {
           ))}
         </div>
       ) : (
-      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
-        {/* Mobile Pillar Switcher (Khusus Layar HP < md) */}
-        <div className="flex md:hidden items-center gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden shrink-0">
-          <button
-            type="button"
-            onClick={() => setActivePillarTab("all")}
-            className={`px-3 py-1.5 rounded-xl font-bold text-xs whitespace-nowrap transition-all cursor-pointer ${
-              activePillarTab === "all"
+        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragStart={handleDragStart} onDragEnd={handleDragEnd}>
+          {/* Mobile Pillar Switcher (Khusus Layar HP < md) */}
+          <div className="flex md:hidden items-center gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden shrink-0">
+            <button
+              type="button"
+              onClick={() => setActivePillarTab("all")}
+              className={`px-3 py-1.5 rounded-xl font-bold text-xs whitespace-nowrap transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer ${activePillarTab === "all"
                 ? "bg-brand-accent text-canvas shadow-xs"
                 : "bg-surface border border-border-subtle text-text-muted hover:text-text-primary"
-            }`}
-          >
-            Semua Pilar ({visibleTasks.length})
-          </button>
-          {WORKSHOP_PILLARS.map((p) => {
-            const count = visibleTasks.filter((t) => p.stages.includes(t.stage)).length;
-            const isActive = activePillarTab === p.id;
-            const PIcon = p.icon;
-            return (
-              <button
-                key={`mob-tab-${p.id}`}
-                type="button"
-                onClick={() => setActivePillarTab(p.id)}
-                className={`px-3 py-1.5 rounded-xl font-bold text-xs whitespace-nowrap transition-all flex items-center gap-1.5 cursor-pointer ${
-                  isActive
+                }`}
+            >
+              Semua Pilar ({visibleTasks.length})
+            </button>
+            {WORKSHOP_PILLARS.map((p) => {
+              const count = visibleTasks.filter((t) => p.stages.includes(t.stage)).length;
+              const isActive = activePillarTab === p.id;
+              const PIcon = p.icon;
+              return (
+                <button
+                  key={`mob-tab-${p.id}`}
+                  type="button"
+                  onClick={() => setActivePillarTab(p.id)}
+                  className={`px-3 py-1.5 rounded-xl font-bold text-xs whitespace-nowrap transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center gap-1.5 cursor-pointer ${isActive
                     ? "bg-brand-accent text-canvas shadow-xs"
                     : "bg-surface border border-border-subtle text-text-muted hover:text-text-primary"
-                }`}
-              >
-                <PIcon size={12} className={isActive ? "text-canvas" : p.color} />
-                <span>{p.label}</span>
-                <span className="font-mono text-[10px] opacity-80">({count})</span>
-              </button>
-            );
-          })}
-          <button
-            type="button"
-            onClick={() => setCardDensity(cardDensity === "compact" ? "normal" : "compact")}
-            className={`px-2.5 py-1.5 rounded-xl font-bold text-xs whitespace-nowrap transition-all flex items-center gap-1 cursor-pointer shrink-0 ml-auto ${
-              cardDensity === "compact"
+                    }`}
+                >
+                  <PIcon size={12} className={isActive ? "text-canvas" : p.color} />
+                  <span>{p.label}</span>
+                  <span className="font-mono text-[10px] opacity-80">({count})</span>
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              onClick={() => setCardDensity(cardDensity === "compact" ? "normal" : "compact")}
+              className={`px-2.5 py-1.5 rounded-xl font-bold text-xs whitespace-nowrap transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center gap-1 cursor-pointer shrink-0 ml-auto ${cardDensity === "compact"
                 ? "bg-amber-400 text-black shadow-xs"
                 : "bg-surface border border-border-subtle text-text-muted hover:text-text-primary"
-            }`}
-            title="Toggle kepadatan kartu"
-          >
-            {cardDensity === "compact" ? <List size={12} /> : <LayoutGrid size={12} />}
-            <span>{cardDensity === "compact" ? "Kompak" : "Detail"}</span>
-          </button>
-        </div>
+                }`}
+              title="Toggle kepadatan kartu"
+            >
+              {cardDensity === "compact" ? <List size={12} /> : <LayoutGrid size={12} />}
+              <span>{cardDensity === "compact" ? "Kompak" : "Detail"}</span>
+            </button>
+          </div>
 
-        {/* 4-Pillar Operational Grid (Desain Masuk → Gang Sheet → Siap Sablon → Pesanan Disiapkan) */}
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 pb-2 items-stretch flex-1 min-h-0">
-          {WORKSHOP_PILLARS.map((pillar) => {
-            const pillarTasks = sortByDeadline(visibleTasks.filter((t) => pillar.stages.includes(t.stage)));
-            const Icon = pillar.icon;
-            const pillarGroupMap = new Map<string, ProductionTaskItem[]>();
-            for (const t of pillarTasks) {
-              const arr = pillarGroupMap.get(t.orderId) || [];
-              arr.push(t);
-              pillarGroupMap.set(t.orderId, arr);
-            }
-            const pillarGroups = [...pillarGroupMap.entries()].map(([orderId, tasksInCol]) => ({ orderId, tasksInCol }));
-            const isEmptyPillar = pillarTasks.length === 0;
-
-            const GANG_ROLL_CAPACITY = 5;
-            const gangRolls: { rollId: string; rollNumber: number; tasks: ProductionTaskItem[] }[] = [];
-            if (pillar.id === "gang_queue") {
-              for (let i = 0; i < pillarTasks.length; i += GANG_ROLL_CAPACITY) {
-                gangRolls.push({
-                  rollId: `roll-${Math.floor(i / GANG_ROLL_CAPACITY) + 1}`,
-                  rollNumber: Math.floor(i / GANG_ROLL_CAPACITY) + 1,
-                  tasks: pillarTasks.slice(i, i + GANG_ROLL_CAPACITY),
-                });
+          {/* 4-Pillar Operational Grid (Desain Masuk → Gang Sheet → Siap Sablon → Pesanan Disiapkan) */}
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 pb-2 items-stretch flex-1 min-h-0">
+            {WORKSHOP_PILLARS.map((pillar) => {
+              const pillarTasks = sortByDeadline(visibleTasks.filter((t) => pillar.stages.includes(t.stage)));
+              const Icon = pillar.icon;
+              const pillarGroupMap = new Map<string, ProductionTaskItem[]>();
+              for (const t of pillarTasks) {
+                const arr = pillarGroupMap.get(t.orderId) || [];
+                arr.push(t);
+                pillarGroupMap.set(t.orderId, arr);
               }
-            }
+              const pillarGroups = [...pillarGroupMap.entries()].map(([orderId, tasksInCol]) => ({ orderId, tasksInCol }));
+              const isEmptyPillar = pillarTasks.length === 0;
 
-            return (
-              <DroppableColumn
-                key={pillar.id}
-                id={pillar.id}
-                className={`${
-                  activePillarTab === "all" || activePillarTab === pillar.id
+              const GANG_ROLL_CAPACITY = 5;
+              const gangRolls: { rollId: string; rollNumber: number; tasks: ProductionTaskItem[] }[] = [];
+              if (pillar.id === "gang_queue") {
+                for (let i = 0; i < pillarTasks.length; i += GANG_ROLL_CAPACITY) {
+                  gangRolls.push({
+                    rollId: `roll-${Math.floor(i / GANG_ROLL_CAPACITY) + 1}`,
+                    rollNumber: Math.floor(i / GANG_ROLL_CAPACITY) + 1,
+                    tasks: pillarTasks.slice(i, i + GANG_ROLL_CAPACITY),
+                  });
+                }
+              }
+
+              return (
+                <DroppableColumn
+                  key={pillar.id}
+                  id={pillar.id}
+                  className={`${activePillarTab === "all" || activePillarTab === pillar.id
                     ? "flex"
                     : "hidden md:flex"
-                } bg-surface border border-border-subtle rounded-2xl p-3.5 flex-col w-full min-h-[450px] shadow-xs`}
-              >
-                {/* Pillar Header */}
-                <div className="shrink-0 pb-2 border-b border-border-subtle space-y-1">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center space-x-2">
-                      <Icon size={16} className={pillar.color} />
-                      <span className="font-sans text-xs font-bold text-text-primary uppercase tracking-wider">
-                        {pillar.label}
+                    } bg-surface border border-border-subtle rounded-2xl p-3.5 flex-col w-full min-h-[450px] shadow-xs`}
+                >
+                  {/* Pillar Header */}
+                  <div className="shrink-0 pb-2 border-b border-border-subtle space-y-1">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center space-x-2">
+                        <Icon size={16} className={pillar.color} />
+                        <span className="font-sans text-xs font-bold text-text-primary uppercase tracking-wider">
+                          {pillar.label}
+                        </span>
+                      </div>
+                      <span className="font-mono tabular-nums text-[11px] font-bold text-text-muted bg-canvas px-2 py-0.5 rounded-full border border-border-subtle">
+                        {pillar.id === "gang_queue"
+                          ? `${gangRolls.length} Roll (${pillarTasks.length} Desain)`
+                          : pillarTasks.length}
                       </span>
                     </div>
-                    <span className="font-mono tabular-nums text-[11px] font-bold text-text-muted bg-canvas px-2 py-0.5 rounded-full border border-border-subtle">
-                      {pillar.id === "gang_queue"
-                        ? `${gangRolls.length} Roll (${pillarTasks.length} Desain)`
-                        : pillarTasks.length}
-                    </span>
-                  </div>
-                  <p className="text-[10px] font-sans text-text-muted">{pillar.sublabel}</p>
+                    <p className="text-[10px] font-sans text-text-muted">{pillar.sublabel}</p>
 
-                  {/* Kontrol Khusus Pilar 2: Toggle Kartu vs Roll & Reset Antrean */}
-                  {pillar.id === "gang_queue" && (
-                    <div className="flex flex-col gap-1.5 pt-1">
-                      <div className="flex items-center justify-between gap-1">
-                        <div className="flex items-center gap-1 p-0.5 rounded-lg bg-canvas border border-border-subtle text-[10px]">
-                          <button
-                            type="button"
-                            onClick={() => setGangViewMode("cards")}
-                            className={`px-2 py-1 rounded-md font-bold transition-all cursor-pointer ${
-                              gangViewMode === "cards"
+                    {/* Kontrol Khusus Pilar 2: Toggle Kartu vs Roll & Reset Antrean */}
+                    {pillar.id === "gang_queue" && (
+                      <div className="flex flex-col gap-1.5 pt-1">
+                        <div className="flex items-center justify-between gap-1">
+                          <div className="flex items-center gap-1 p-0.5 rounded-lg bg-canvas border border-border-subtle text-[10px]">
+                            <button
+                              type="button"
+                              onClick={() => setGangViewMode("cards")}
+                              className={`px-2 py-1 rounded-md font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer ${gangViewMode === "cards"
                                 ? "bg-amber-400 text-black shadow-2xs"
                                 : "text-text-muted hover:text-text-primary"
-                            }`}
-                            title="Tampilkan per desain baju (Anda bisa klik ↶ UNDO pada masing-masing kartu untuk memundurkannya satu per satu)"
-                          >
-                            Per Desain (Undo 1-1)
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setGangViewMode("rolls")}
-                            className={`px-2 py-1 rounded-md font-bold transition-all cursor-pointer ${
-                              gangViewMode === "rolls"
+                                }`}
+                              title="Tampilkan per desain baju (Anda bisa klik ↶ UNDO pada masing-masing kartu untuk memundurkannya satu per satu)"
+                            >
+                              Per Desain (Undo 1-1)
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setGangViewMode("rolls")}
+                              className={`px-2 py-1 rounded-md font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer ${gangViewMode === "rolls"
                                 ? "bg-amber-400 text-black shadow-2xs"
                                 : "text-text-muted hover:text-text-primary"
-                            }`}
-                            title="Kelompokkan dalam paket gulungan roll film DTF (kapasitas 5 desain per roll)"
-                          >
-                            Paket Roll ({gangRolls.length})
-                          </button>
+                                }`}
+                              title="Kelompokkan dalam paket gulungan roll film DTF (kapasitas 5 desain per roll)"
+                            >
+                              Paket Roll ({gangRolls.length})
+                            </button>
+                          </div>
+
+                          {pillarTasks.length > 0 && (
+                            <button
+                              type="button"
+                              disabled={resettingGang}
+                              onClick={() => void resetAllGangTasksToDesign(pillarTasks)}
+                              className="px-2.5 py-1 rounded-lg bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-400 hover:bg-red-500/20 text-[10px] font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                              title="Kembalikan semua pesanan di antrean ini ke Kolom 1 (Desain Masuk) sekaligus agar bisa ditata ulang dari awal"
+                            >
+                              <RotateCcw size={10} className={resettingGang ? "animate-spin" : ""} />
+                              <span>Reset ke Kolom 1</span>
+                            </button>
+                          )}
                         </div>
-
-                        {pillarTasks.length > 0 && (
-                          <button
-                            type="button"
-                            disabled={resettingGang}
-                            onClick={() => void resetAllGangTasksToDesign(pillarTasks)}
-                            className="px-2.5 py-1 rounded-lg bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-400 hover:bg-red-500/20 text-[10px] font-bold transition-all flex items-center gap-1 cursor-pointer disabled:opacity-50"
-                            title="Kembalikan semua pesanan di antrean ini ke Kolom 1 (Desain Masuk) sekaligus agar bisa ditata ulang dari awal"
-                          >
-                            <RotateCcw size={10} className={resettingGang ? "animate-spin" : ""} />
-                            <span>Reset ke Kolom 1</span>
-                          </button>
-                        )}
                       </div>
-                    </div>
-                  )}
-                </div>
+                    )}
+                  </div>
 
-                {isEmptyPillar ? (
-                  <SortableContext items={[]} strategy={verticalListSortingStrategy}>
-                    <div className="flex-1 min-h-[220px] rounded-xl border border-dashed border-border-subtle flex flex-col items-center justify-center p-4 text-center text-text-muted">
-                      <Icon size={20} className="opacity-30 mb-1" />
-                      <span className="text-[11px] font-medium">Antrean Kosong</span>
-                      <span className="text-[10px] text-text-muted/60">Belum ada tugas di tahap ini</span>
-                    </div>
-                  </SortableContext>
-                ) : (
-                  <SortableContext items={pillarTasks.map((t) => t.id)} strategy={verticalListSortingStrategy}>
-                    <div className="space-y-3 flex-1 min-h-0 pr-1">
-                      {pillar.id === "packing_done" ? (
-                        /* Tahap 4: Dikelompokkan per Order Pelanggan */
-                        pillarGroups.map((g) => {
-                          const first = g.tasksInCol[0]!;
-                          const pcs = orderTotalPcs(first.order);
-                          const checking = qcCheckingId === first.id;
+                  {isEmptyPillar ? (
+                    <SortableContext items={[]} strategy={verticalListSortingStrategy}>
+                      <div className="flex-1 min-h-[220px] rounded-xl border border-dashed border-border-subtle flex flex-col items-center justify-center p-4 text-center text-text-muted">
+                        <Icon size={20} className="opacity-30 mb-1" />
+                        <span className="text-[11px] font-medium">Antrean Kosong</span>
+                        <span className="text-[10px] text-text-muted/60">Belum ada tugas di tahap ini</span>
+                      </div>
+                    </SortableContext>
+                  ) : (
+                    <SortableContext items={pillarTasks.map((t) => t.id)} strategy={verticalListSortingStrategy}>
+                      <div className="space-y-3 flex-1 min-h-0 pr-1">
+                        {pillar.id === "packing_done" ? (
+                          /* Tahap 4: Dikelompokkan per Order Pelanggan */
+                          pillarGroups.map((g) => {
+                            const first = g.tasksInCol[0]!;
+                            const pcs = orderTotalPcs(first.order);
+                            const checking = qcCheckingId === first.id;
 
-                          if (cardDensity === "compact") {
+                            if (cardDensity === "compact") {
+                              return (
+                                <div
+                                  key={`packing-${g.orderId}`}
+                                  onClick={() => setPreviewTask(first)}
+                                  className="p-2 sm:p-2.5 rounded-xl bg-surface border border-emerald-500/30 hover:border-emerald-500 transition-[color,background-color,border-color,opacity,transform,box-shadow] font-sans text-xs shadow-xs cursor-pointer flex items-center justify-between gap-2 overflow-hidden"
+                                >
+                                  <div className="min-w-0 flex-1">
+                                    <div className="flex items-center gap-1.5 flex-wrap">
+                                      <span className="font-mono font-bold text-brand-accent text-xs">
+                                        {first.order.orderNumber}
+                                      </span>
+                                      <span className="text-[9px] font-mono text-emerald-600 dark:text-emerald-400 font-bold bg-emerald-500/10 px-1.5 py-0.2 rounded">
+                                        Siap Packing
+                                      </span>
+                                    </div>
+                                    <div className="text-[10px] text-text-muted truncate">
+                                      <span className="font-semibold text-text-primary">{first.order.user?.name || "Pelanggan"}</span>
+                                      <span> · {pcs} pcs</span>
+                                    </div>
+                                  </div>
+                                  <div className="flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
+                                    <button
+                                      type="button"
+                                      disabled={checking}
+                                      onClick={() => {
+                                        setConfirmAction({
+                                          title: "Mundurkan ke tahap sablon?",
+                                          message: `Mundurkan order ${first.order.orderNumber} ke tahap sablon untuk cetak ulang?`,
+                                          confirmLabel: "Ya, Mundurkan",
+                                          danger: true,
+                                          onConfirm: async () => {
+                                            await Promise.all(
+                                              g.tasksInCol.map((t) =>
+                                                fetch("/api/admin/production-tasks", {
+                                                  method: "PATCH",
+                                                  headers: { "Content-Type": "application/json" },
+                                                  body: JSON.stringify({ taskId: t.id, stage: "PRINTING" }),
+                                                })
+                                              )
+                                            );
+                                            queryClient.invalidateQueries({ queryKey: ["production-tasks"] });
+                                          },
+                                        });
+                                      }}
+                                      className="w-7 h-7 rounded-lg bg-surface border border-red-500/30 text-red-600 dark:text-red-400 flex items-center justify-center transition-colors cursor-pointer disabled:opacity-50"
+                                      title="Mundurkan ke tahap sablon"
+                                    >
+                                      <ChevronLeft size={13} />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={checking}
+                                      onClick={() => void completeOrderPackaging(g.orderId, g.tasksInCol.map((t) => t.id))}
+                                      className="px-2.5 h-7 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[10px] uppercase flex items-center gap-1 transition-colors cursor-pointer shadow-xs disabled:opacity-50"
+                                      title="Selesaikan & tandai siap kirim"
+                                    >
+                                      <CheckCircle2 size={12} />
+                                      <span>Kirim</span>
+                                    </button>
+                                  </div>
+                                </div>
+                              );
+                            }
+
                             return (
                               <div
                                 key={`packing-${g.orderId}`}
                                 onClick={() => setPreviewTask(first)}
-                                className="p-2 sm:p-2.5 rounded-xl bg-surface border border-emerald-500/30 hover:border-emerald-500 transition-all font-sans text-xs shadow-xs cursor-pointer flex items-center justify-between gap-2 overflow-hidden"
+                                className="p-3.5 rounded-2xl bg-surface border border-emerald-500/30 hover:border-emerald-500 transition-[border-color] space-y-3 font-sans shadow-md cursor-pointer"
                               >
-                                <div className="min-w-0 flex-1">
-                                  <div className="flex items-center gap-1.5 flex-wrap">
-                                    <span className="font-mono font-bold text-brand-accent text-xs">
+                                <div className="flex justify-between items-start">
+                                  <div>
+                                    <span className="font-mono text-xs font-bold text-brand-accent">
                                       {first.order.orderNumber}
                                     </span>
-                                    <span className="text-[9px] font-mono text-emerald-600 dark:text-emerald-400 font-bold bg-emerald-500/10 px-1.5 py-0.2 rounded">
-                                      Siap Packing
-                                    </span>
+                                    <h4 className="font-bold text-sm text-text-primary mt-0.5">
+                                      {first.order.user?.name || "Pelanggan"}
+                                    </h4>
                                   </div>
-                                  <div className="text-[10px] text-text-muted truncate">
-                                    <span className="font-semibold text-text-primary">{first.order.user?.name || "Pelanggan"}</span>
-                                    <span> · {pcs} pcs</span>
-                                  </div>
+                                  <span className="text-[10px] font-mono text-emerald-600 dark:text-emerald-400 font-bold bg-emerald-500/10 px-2 py-0.5 rounded-md">
+                                    Siap Packing
+                                  </span>
                                 </div>
-                                <div className="flex items-center gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
+
+                                <div className="p-2.5 rounded-xl bg-canvas border border-border-subtle space-y-1 text-xs">
+                                  <span className="text-[10px] uppercase font-bold text-text-muted block">
+                                    Daftar Item ({pcs} pcs):
+                                  </span>
+                                  {g.tasksInCol.map((tk) => (
+                                    <div key={tk.id} className="flex justify-between items-center text-[11px] py-0.5">
+                                      <span className="truncate pr-2 font-medium">
+                                        • {tk.order.items?.[0]?.snapshotName || "Kaos Sablon DTF"} ({tk.order.items?.[0]?.snapshotSize} / {tk.order.items?.[0]?.snapshotColorName})
+                                      </span>
+                                      <span className="font-mono text-text-muted shrink-0">
+                                        {tk.order.items?.[0]?.quantity || 1} pcs
+                                      </span>
+                                    </div>
+                                  ))}
+                                </div>
+
+                                <div className="flex items-center gap-2 pt-1">
                                   <button
                                     type="button"
                                     disabled={checking}
-                                    onClick={() => {
-                                      if (!confirm(`Mundurkan order ${first.order.orderNumber} ke tahap sablon untuk cetak ulang?`)) return;
-                                      void Promise.all(
-                                        g.tasksInCol.map((t) =>
-                                          fetch("/api/admin/production-tasks", {
-                                            method: "PATCH",
-                                            headers: { "Content-Type": "application/json" },
-                                            body: JSON.stringify({ taskId: t.id, stage: "PRINTING" }),
-                                          })
-                                        )
-                                      ).then(() => queryClient.invalidateQueries({ queryKey: ["production-tasks"] }));
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setConfirmAction({
+                                        title: "Mundurkan ke tahap sablon?",
+                                        message: `Mundurkan order ${first.order.orderNumber} ke tahap sablon untuk cetak ulang?`,
+                                        confirmLabel: "Ya, Mundurkan",
+                                        danger: true,
+                                        onConfirm: async () => {
+                                          await Promise.all(
+                                            g.tasksInCol.map((t) =>
+                                              fetch("/api/admin/production-tasks", {
+                                                method: "PATCH",
+                                                headers: { "Content-Type": "application/json" },
+                                                body: JSON.stringify({ taskId: t.id, stage: "PRINTING" }),
+                                              })
+                                            )
+                                          );
+                                          queryClient.invalidateQueries({ queryKey: ["production-tasks"] });
+                                        },
+                                      });
                                     }}
-                                    className="w-7 h-7 rounded-lg bg-surface border border-red-500/30 text-red-600 dark:text-red-400 flex items-center justify-center transition-all cursor-pointer disabled:opacity-50"
-                                    title="Mundurkan ke tahap sablon"
+                                    className="py-2.5 px-3 rounded-xl bg-surface border border-red-500/30 hover:bg-red-500/10 text-red-600 dark:text-red-400 font-bold text-xs uppercase flex items-center justify-center gap-1 transition-colors cursor-pointer shadow-xs disabled:opacity-50"
+                                    title="Mundurkan ke tahap sablon jika ditemukan cacat kain/sablon"
                                   >
                                     <ChevronLeft size={13} />
+                                    <span>Mundur Sablon</span>
                                   </button>
+
                                   <button
                                     type="button"
                                     disabled={checking}
-                                    onClick={() => void completeOrderPackaging(g.orderId, g.tasksInCol.map((t) => t.id))}
-                                    className="px-2.5 h-7 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[10px] uppercase flex items-center gap-1 transition-all cursor-pointer shadow-xs disabled:opacity-50"
-                                    title="Selesaikan & tandai siap kirim"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      void completeOrderPackaging(g.orderId, g.tasksInCol.map((t) => t.id));
+                                    }}
+                                    className="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-xs disabled:opacity-50"
                                   >
-                                    <CheckCircle2 size={12} />
-                                    <span>Kirim</span>
+                                    <CheckCircle2 size={14} />
+                                    <span>Pesanan Siap (Kirim)</span>
                                   </button>
                                 </div>
                               </div>
                             );
-                          }
-
-                          return (
-                            <div
-                              key={`packing-${g.orderId}`}
-                              onClick={() => setPreviewTask(first)}
-                              className="p-3.5 rounded-2xl bg-surface border border-emerald-500/30 hover:border-emerald-500 transition-all space-y-3 font-sans shadow-md cursor-pointer"
-                            >
-                              <div className="flex justify-between items-start">
-                                <div>
-                                  <span className="font-mono text-xs font-bold text-brand-accent">
-                                    {first.order.orderNumber}
-                                  </span>
-                                  <h4 className="font-bold text-sm text-text-primary mt-0.5">
-                                    {first.order.user?.name || "Pelanggan"}
-                                  </h4>
-                                </div>
-                                <span className="text-[10px] font-mono text-emerald-600 dark:text-emerald-400 font-bold bg-emerald-500/10 px-2 py-0.5 rounded-md">
-                                  Siap Packing
-                                </span>
-                              </div>
-
-                              <div className="p-2.5 rounded-xl bg-canvas border border-border-subtle space-y-1 text-xs">
-                                <span className="text-[10px] uppercase font-bold text-text-muted block">
-                                  Daftar Item ({pcs} pcs):
-                                </span>
-                                {g.tasksInCol.map((tk) => (
-                                  <div key={tk.id} className="flex justify-between items-center text-[11px] py-0.5">
-                                    <span className="truncate pr-2 font-medium">
-                                      • {tk.order.items?.[0]?.snapshotName || "Kaos Sablon DTF"} ({tk.order.items?.[0]?.snapshotSize} / {tk.order.items?.[0]?.snapshotColorName})
-                                    </span>
-                                    <span className="font-mono text-text-muted shrink-0">
-                                      {tk.order.items?.[0]?.quantity || 1} pcs
-                                    </span>
-                                  </div>
-                                ))}
-                              </div>
-
-                              <div className="flex items-center gap-2 pt-1">
-                                <button
-                                  type="button"
-                                  disabled={checking}
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    if (!confirm(`Mundurkan order ${first.order.orderNumber} ke tahap sablon untuk cetak ulang?`)) return;
-                                    void Promise.all(
-                                      g.tasksInCol.map((t) =>
-                                        fetch("/api/admin/production-tasks", {
-                                          method: "PATCH",
-                                          headers: { "Content-Type": "application/json" },
-                                          body: JSON.stringify({ taskId: t.id, stage: "PRINTING" }),
-                                        })
-                                      )
-                                    ).then(() => queryClient.invalidateQueries({ queryKey: ["production-tasks"] }));
-                                  }}
-                                  className="py-2.5 px-3 rounded-xl bg-surface border border-red-500/30 hover:bg-red-500/10 text-red-600 dark:text-red-400 font-bold text-xs uppercase flex items-center justify-center gap-1 transition-all cursor-pointer shadow-xs disabled:opacity-50"
-                                  title="Mundurkan ke tahap sablon jika ditemukan cacat kain/sablon"
-                                >
-                                  <ChevronLeft size={13} />
-                                  <span>Mundur Sablon</span>
-                                </button>
-
-                                <button
-                                  type="button"
-                                  disabled={checking}
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    void completeOrderPackaging(g.orderId, g.tasksInCol.map((t) => t.id));
-                                  }}
-                                  className="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all cursor-pointer shadow-xs disabled:opacity-50"
-                                >
-                                  <CheckCircle2 size={14} />
-                                  <span>Pesanan Siap (Kirim)</span>
-                                </button>
-                              </div>
-                            </div>
-                          );
-                        })
+                          })
                       ) : pillar.id === "gang_queue" && gangViewMode === "rolls" ? (
                         /* Tahap 2: Dikelompokkan per Roll Gang Sheet (Mode Roll) */
                         gangRolls.map((roll) => (
@@ -2562,14 +2670,21 @@ export default function ProductionKanbanPage() {
                             tasks={roll.tasks}
                             onOpenRollModal={() => setSelectedGangRoll(roll)}
                             onPrintRoll={() => void advanceGangRollToPressing(roll.tasks)}
-                            onRegressRoll={async () => {
-                              if (!confirm(`Kembalikan ${roll.tasks.length} desain di Roll #${roll.rollNumber} ke Desain Masuk?`)) return;
-                              const res = await fetch("/api/admin/production-tasks", {
-                                method: "PATCH",
-                                headers: { "Content-Type": "application/json" },
-                                body: JSON.stringify({ taskIds: roll.tasks.map((t) => t.id), stage: "DESIGN_PREP" }),
+                            onRegressRoll={() => {
+                              setConfirmAction({
+                                title: `Kembalikan Roll #${roll.rollNumber}?`,
+                                message: `Kembalikan ${roll.tasks.length} desain di Roll #${roll.rollNumber} ke Desain Masuk?`,
+                                confirmLabel: "Ya, Kembalikan",
+                                danger: true,
+                                onConfirm: async () => {
+                                  await fetch("/api/admin/production-tasks", {
+                                    method: "PATCH",
+                                    headers: { "Content-Type": "application/json" },
+                                    body: JSON.stringify({ taskIds: roll.tasks.map((t) => t.id), stage: "DESIGN_PREP" }),
+                                  });
+                                  queryClient.invalidateQueries({ queryKey: ["production-tasks"] });
+                                },
                               });
-                              queryClient.invalidateQueries({ queryKey: ["production-tasks"] });
                             }}
                             isPrinting={isBatchPrinting}
                           />
@@ -2658,7 +2773,7 @@ export default function ProductionKanbanPage() {
               <button
                 type="button"
                 onClick={() => setPreviewTask(null)}
-                className="p-2 rounded-xl bg-surface border border-border-subtle text-text-muted hover:text-text-primary hover:bg-black/5 dark:hover:bg-white/5 transition-all cursor-pointer"
+                className="p-2 rounded-xl bg-surface border border-border-subtle text-text-muted hover:text-text-primary hover:bg-black/5 dark:hover:bg-white/5 transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer"
               >
                 <X size={18} />
               </button>
@@ -2673,11 +2788,10 @@ export default function ProductionKanbanPage() {
                   <button
                     type="button"
                     onClick={() => setPreviewModeTab("3d")}
-                    className={`flex-1 py-2 px-2.5 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
-                      previewModeTab === "3d"
-                        ? "bg-brand-accent text-canvas shadow-sm"
-                        : "text-text-muted hover:text-text-primary"
-                    }`}
+                    className={`flex-1 py-2 px-2.5 rounded-lg text-xs font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center justify-center gap-1.5 cursor-pointer ${previewModeTab === "3d"
+                      ? "bg-brand-accent text-canvas shadow-sm"
+                      : "text-text-muted hover:text-text-primary"
+                      }`}
                   >
                     <Boxes size={14} />
                     <span>3D Mockup Interaktif</span>
@@ -2686,11 +2800,10 @@ export default function ProductionKanbanPage() {
                     <button
                       type="button"
                       onClick={() => setPreviewModeTab("flat")}
-                      className={`flex-1 py-2 px-2.5 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
-                        previewModeTab === "flat"
-                          ? "bg-brand-accent text-canvas shadow-sm"
-                          : "text-text-muted hover:text-text-primary"
-                      }`}
+                      className={`flex-1 py-2 px-2.5 rounded-lg text-xs font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center justify-center gap-1.5 cursor-pointer ${previewModeTab === "flat"
+                        ? "bg-brand-accent text-canvas shadow-sm"
+                        : "text-text-muted hover:text-text-primary"
+                        }`}
                     >
                       <Ruler size={14} />
                       <span>Pola Meja 2D</span>
@@ -2699,11 +2812,10 @@ export default function ProductionKanbanPage() {
                   <button
                     type="button"
                     onClick={() => setPreviewModeTab("master")}
-                    className={`flex-1 py-2 px-2.5 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
-                      previewModeTab === "master"
-                        ? "bg-brand-accent text-canvas shadow-sm"
-                        : "text-text-muted hover:text-text-primary"
-                    }`}
+                    className={`flex-1 py-2 px-2.5 rounded-lg text-xs font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center justify-center gap-1.5 cursor-pointer ${previewModeTab === "master"
+                      ? "bg-brand-accent text-canvas shadow-sm"
+                      : "text-text-muted hover:text-text-primary"
+                      }`}
                   >
                     <Eye size={14} />
                     <span>File Master</span>
@@ -2794,7 +2906,7 @@ export default function ProductionKanbanPage() {
                       target="_blank"
                       rel="noreferrer"
                       download
-                      className="w-full py-2.5 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-700 dark:text-emerald-300 font-mono font-bold text-xs hover:bg-emerald-500/30 transition-all flex items-center justify-center gap-2"
+                      className="w-full py-2.5 rounded-xl bg-emerald-500/20 border border-emerald-500/40 text-emerald-700 dark:text-emerald-300 font-mono font-bold text-xs hover:bg-emerald-500/30 transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center justify-center gap-2"
                     >
                       <FileText size={14} />
                       <span>Unduh File Cetak 300 DPI</span>
@@ -2958,7 +3070,7 @@ export default function ProductionKanbanPage() {
                         </div>
                         <a
                           href="/admin/gang-sheet"
-                          className="w-full py-2.5 rounded-xl bg-amber-500 text-black font-sans font-bold text-xs hover:bg-amber-400 transition-all flex items-center justify-center gap-2 shadow-sm"
+                          className="w-full py-2.5 rounded-xl bg-amber-500 text-black font-sans font-bold text-xs hover:bg-amber-400 transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center justify-center gap-2 shadow-sm"
                         >
                           <Layers size={14} />
                           <span>Buka Lembar Gang Sheet (100×58cm) →</span>
@@ -3208,7 +3320,7 @@ export default function ProductionKanbanPage() {
               <div className="flex items-center gap-2">
                 <a
                   href={`/admin/orders/${previewTask.orderId}`}
-                  className="px-3.5 py-2.5 rounded-xl bg-surface border border-border-subtle text-text-primary font-mono text-xs font-bold hover:border-brand-accent transition-all flex items-center gap-1.5 cursor-pointer"
+                  className="px-3.5 py-2.5 rounded-xl bg-surface border border-border-subtle text-text-primary font-mono text-xs font-bold hover:border-brand-accent transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center gap-1.5 cursor-pointer"
                 >
                   <span>Detail Pesanan</span>
                   <ExternalLink size={12} />
@@ -3217,7 +3329,7 @@ export default function ProductionKanbanPage() {
                   href={`/admin/orders/${previewTask.orderId}/job-ticket`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="px-3.5 py-2.5 rounded-xl bg-surface border border-border-subtle hover:border-amber-500/50 text-text-primary font-mono text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer"
+                  className="px-3.5 py-2.5 rounded-xl bg-surface border border-border-subtle hover:border-amber-500/50 text-text-primary font-mono text-xs font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center gap-1.5 cursor-pointer"
                   title="Cetak slip kerja SPK fisik meja heat press"
                 >
                   <Printer size={12} className="text-amber-500" />
@@ -3225,7 +3337,7 @@ export default function ProductionKanbanPage() {
                 </a>
                 <a
                   href="/admin/gang-sheet"
-                  className="px-3.5 py-2.5 rounded-xl bg-surface border border-border-subtle hover:border-cyan-500/50 text-text-primary font-mono text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer"
+                  className="px-3.5 py-2.5 rounded-xl bg-surface border border-border-subtle hover:border-cyan-500/50 text-text-primary font-mono text-xs font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center gap-1.5 cursor-pointer"
                   title="Buka Lembar Gang Sheet"
                 >
                   <Layers size={12} className="text-cyan-500" />
@@ -3246,7 +3358,7 @@ export default function ProductionKanbanPage() {
                       });
                       setPreviewTask(null);
                     }}
-                    className="px-4 py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-mono text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer shadow-sm"
+                    className="px-4 py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white font-mono text-xs font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center gap-1.5 cursor-pointer shadow-sm"
                   >
                     <span>PROSES KE GANG SHEET →</span>
                   </button>
@@ -3263,7 +3375,7 @@ export default function ProductionKanbanPage() {
                       });
                       setPreviewTask(null);
                     }}
-                    className="px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-mono text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer shadow-sm"
+                    className="px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-mono text-xs font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center gap-1.5 cursor-pointer shadow-sm"
                   >
                     <span>SUDAH CETAK FILM (SIAP SABLON) →</span>
                   </button>
@@ -3280,7 +3392,7 @@ export default function ProductionKanbanPage() {
                       });
                       setPreviewTask(null);
                     }}
-                    className="px-4 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-mono text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer shadow-sm"
+                    className="px-4 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-mono text-xs font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center gap-1.5 cursor-pointer shadow-sm"
                   >
                     <span>SELESAI SABLON (KE PACKING) →</span>
                   </button>
@@ -3293,7 +3405,7 @@ export default function ProductionKanbanPage() {
                       void completeOrderPackaging(previewTask.orderId, [previewTask.id]);
                       setPreviewTask(null);
                     }}
-                    className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-mono text-xs font-bold transition-all flex items-center gap-2 cursor-pointer shadow-sm"
+                    className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-mono text-xs font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center gap-2 cursor-pointer shadow-sm"
                   >
                     <CheckCircle2 size={14} />
                     <span>SELESAI PACKING & SIAP KIRIM →</span>
@@ -3303,7 +3415,7 @@ export default function ProductionKanbanPage() {
                 <button
                   type="button"
                   onClick={() => setPreviewTask(null)}
-                  className="px-4 py-2.5 rounded-xl bg-black/10 dark:bg-white/10 text-text-primary font-mono text-xs font-bold hover:bg-black/20 dark:hover:bg-white/20 transition-all cursor-pointer"
+                  className="px-4 py-2.5 rounded-xl bg-black/10 dark:bg-white/10 text-text-primary font-mono text-xs font-bold hover:bg-black/20 dark:hover:bg-white/20 transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer"
                 >
                   Tutup
                 </button>
@@ -3325,6 +3437,28 @@ export default function ProductionKanbanPage() {
 
       {/* Modal Riwayat Log Aktivitas */}
       {showHistoryModal && <ActivityHistoryModal onClose={() => setShowHistoryModal(false)} />}
+
+      <ConfirmDialog
+        open={Boolean(confirmAction)}
+        title={confirmAction?.title ?? ""}
+        message={confirmAction?.message ?? ""}
+        confirmLabel={confirmAction?.confirmLabel ?? "Ya, Lanjutkan"}
+        danger={confirmAction?.danger}
+        busy={confirmBusy}
+        onCancel={() => {
+          if (!confirmBusy) setConfirmAction(null);
+        }}
+        onConfirm={async () => {
+          if (!confirmAction) return;
+          setConfirmBusy(true);
+          try {
+            await confirmAction.onConfirm();
+          } finally {
+            setConfirmBusy(false);
+            setConfirmAction(null);
+          }
+        }}
+      />
     </div>
   );
 }
