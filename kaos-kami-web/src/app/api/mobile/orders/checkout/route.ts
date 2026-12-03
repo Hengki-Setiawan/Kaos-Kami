@@ -705,11 +705,13 @@ export async function POST(req: NextRequest) {
     // Webhook tetap kompatibel (lookup via orderNumber). Catatan: deep-link APK
     // `kaoskami://payment/callback?orderId=` diteruskan di request-payment via
     // body { returnUrlOverride }.
+    const { getQrisMandiriConfig } = await import("@/lib/payments/qrisMandiriCharge");
+    const qrisCfg = await getQrisMandiriConfig();
     const pendingRef = `pending-${order.id}`;
     await withBusyRetry(() => db.insert(Payment).values({
       id: nanoid(),
       orderId: order.id,
-      provider: "IPAYMU",
+      provider: qrisCfg.active ? "QRIS_MANDIRI" : "IPAYMU",
       providerRef: pendingRef,
       method: "QRIS",
       amountIdr: totalIdr,

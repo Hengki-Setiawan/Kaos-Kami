@@ -875,54 +875,33 @@ export async function POST(req: NextRequest) {
         .returning({ id: Address.id })
     );
 
+    const { getQrisMandiriConfig, getActiveUsedTotals } = await import("@/lib/payments/qrisMandiriCharge");
+    const qrisCfg = await getQrisMandiriConfig();
+
     const isSandbox = isSandboxMode;
-    // Produk katalog ready-stock: bayar langsung via Direct QRIS (isImmediatePayment: true).
-    // Pesanan kustom sablon DTF 3D: masuk ke antrean kurasi bengkel (DESIGN_REVIEW) terlebih dahulu!
+    // Produk katalog ready-stock: selalu bayar langsung via Direct QRIS.
+    // Pesanan sablon kustom 3D Studio: saat QRIS_MANDIRI aktif, pembeli juga langsung
+    // bayar di muka (Pay-First: 0% MDR memudahkan refund penuh bila desain ditolak Admin).
     const isImmediatePayment = isAdminBypassActive
       ? Boolean(adminDirectConfirm)
-      : !isCustomDesign;
+      : (qrisCfg.active ? true : !isCustomDesign);
     const initialStatus = isAdminBypassActive
       ? (adminDirectConfirm ? "PENDING_PAYMENT" : "DESIGN_REVIEW")
-      : (isCustomDesign ? "DESIGN_REVIEW" : "PENDING_PAYMENT");
+      : (isImmediatePayment ? "PENDING_PAYMENT" : "DESIGN_REVIEW");
 
     // 5. Generate Human-Readable Order Number (KK-YYYYMMDD-XXXX, tanggal WITA)
     // + retry anti-tabrakan UNIQUE (ruang 9000/hari bisa penuh saat ramai).
     const { nextOrderNumber } = await import("@/lib/orderNumber");
 
-    // 5b. Mode Pembayaran: baca ShopConfig (IPAYMU vs QRIS_MANDIRI)
-    const qrisCfgRows = await withBusyRetry(() =>
-      db
-        .select()
-        .from(ShopConfig)
-        .where(inArray(ShopConfig.key, ["payment_provider_mode", "qris_static_payload"]))
-    );
-    const qrisCfgMap = new Map(qrisCfgRows.map((r) => [r.key, r.value]));
-    const paymentProviderMode = (qrisCfgMap.get("payment_provider_mode") || "IPAYMU").toUpperCase();
-    const qrisStaticPayload = (qrisCfgMap.get("qris_static_payload") || "").trim();
-    const useQrisMandiri =
-      isImmediatePayment &&
-      !isAdminBypassActive &&
-      paymentProviderMode === "QRIS_MANDIRI" &&
-      Boolean(qrisStaticPayload);
+    const qrisStaticPayload = qrisCfg.staticPayload;
+    const useQrisMandiri = isImmediatePayment && !isAdminBypassActive && qrisCfg.active;
 
     let uniqueCodeDiscountIdr = 0;
     let finalDiscountIdr = discountIdr;
     let finalTotalIdr = computedTotalIdr;
 
     if (useQrisMandiri) {
-      const fifteenMinAgo = new Date(Date.now() - 15 * 60 * 1000);
-      const activeTotals = await withBusyRetry(() =>
-        db
-          .select({ totalIdr: Order.totalIdr })
-          .from(Order)
-          .where(
-            or(
-              eq(Order.status, "PENDING_PAYMENT"),
-              and(eq(Order.status, "PAYMENT_CONFIRMED"), gte(Order.updatedAt, fifteenMinAgo))
-            )
-          )
-      );
-      const usedTotals = new Set(activeTotals.map((r) => r.totalIdr));
+      const usedTotals = await getActiveUsedTotals();
       const { allocateSequentialUniqueCode } = await import("@/lib/payments/qrisDynamic");
       const allocated = allocateSequentialUniqueCode(computedTotalIdr, usedTotals, 500, 1000);
       if (allocated && allocated > 0) {

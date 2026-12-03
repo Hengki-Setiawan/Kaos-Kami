@@ -106,31 +106,46 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     // ditolak di atas + webhook idempoten. Tanpa remote-check, kontrak response
     // sukses/502 di bawah tetap.
 
-    // Update-in-place (B1-2): Payment.orderId UNIQUE → timpa ref lama dengan
-    // yang baru sambil mencatat ref sebelumnya di event audit agar tetap terlacak.
+    const { getQrisMandiriConfig, issueQrisMandiriForExistingOrder } = await import("@/lib/payments/qrisMandiriCharge");
+    const qrisCfg = await getQrisMandiriConfig();
+
     const previousRef = order.payment?.providerRef || null;
     let charge: any;
-    try {
-      // Bab 55: selalu iPaymu Direct QRIS (pola request-payment).
-      charge = await ipaymuProvider.createCharge({
-        orderId: order.id,
-        orderNumber: order.orderNumber,
-        amountIdr: order.totalIdr,
-        customer: {
-          name: order.user?.name || "Pelanggan",
-          phone: order.user?.phoneNumber || "-",
-          email: order.user?.email || "customer@kaoskami.biz.id",
-        },
-        paymentMethod: "qris",
-      });
-    } catch (chargeErr: any) {
-      return NextResponse.json(
-        { error: "Gagal buat link baru. Coba lagi / hubungi admin.", detail: chargeErr?.message },
-        { status: 502 }
-      );
+    let providerKey = "IPAYMU";
+    let finalAmountIdr = order.totalIdr;
+    let uniqueCodeDiscountIdr = 0;
+
+    if (qrisCfg.active) {
+      const qrisRes = await issueQrisMandiriForExistingOrder(order, qrisCfg.staticPayload);
+      charge = {
+        qrString: qrisRes.qrString,
+        reference: qrisRes.reference,
+        expiredAt: qrisRes.expiredAt,
+      };
+      providerKey = "QRIS_MANDIRI";
+      finalAmountIdr = qrisRes.amountIdr;
+      uniqueCodeDiscountIdr = qrisRes.uniqueCodeDiscountIdr;
+    } else {
+      try {
+        charge = await ipaymuProvider.createCharge({
+          orderId: order.id,
+          orderNumber: order.orderNumber,
+          amountIdr: order.totalIdr,
+          customer: {
+            name: order.user?.name || "Pelanggan",
+            phone: order.user?.phoneNumber || "-",
+            email: order.user?.email || "customer@kaoskami.biz.id",
+          },
+          paymentMethod: "qris",
+        });
+      } catch (chargeErr: any) {
+        return NextResponse.json(
+          { error: "Gagal buat link baru. Coba lagi / hubungi admin.", detail: chargeErr?.message },
+          { status: 502 }
+        );
+      }
     }
 
-    const providerKey = "IPAYMU";
     const origMethod = (order.payment as any)?.method || "QRIS";
     if (order.payment) {
       await db
@@ -138,7 +153,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         .set({
           provider: providerKey,
           providerRef: charge.reference,
-          amountIdr: order.totalIdr,
+          amountIdr: finalAmountIdr,
           status: "PENDING",
           paidAt: null,
           rawWebhookPayload: null,
@@ -151,7 +166,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         provider: providerKey,
         providerRef: charge.reference,
         method: origMethod,
-        amountIdr: order.totalIdr,
+        amountIdr: finalAmountIdr,
         status: "PENDING",
       });
     }
@@ -173,6 +188,9 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       qrImage: charge.qrImage,
       reference: charge.reference,
       expiredAt: charge.expiredAt,
+      amount: finalAmountIdr,
+      uniqueCodeDiscountIdr,
+      paymentProvider: providerKey,
       cancelToken: createOrderCancelToken(order.id),
     });
   } catch (e: any) {

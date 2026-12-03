@@ -4,6 +4,7 @@ import { SmoothScrollProvider } from "@/components/providers/SmoothScrollProvide
 import { QueryProvider } from "@/components/providers/QueryProvider";
 import { DesignSyncProvider } from "@/components/providers/DesignSyncProvider";
 import { AppDownloadBanner } from "@/components/ui/AppDownloadBanner";
+import { CookieConsentBanner } from "@/components/ui/CookieConsentBanner";
 import { NotificationGpsPrompt } from "@/components/ui/NotificationGpsPrompt";
 import { KamitoChatWidget } from "@/components/chat/KamitoChatWidget";
 import Script from "next/script";
@@ -163,6 +164,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <DesignSyncProvider>
             <SmoothScrollProvider>{children}</SmoothScrollProvider>
             <AppDownloadBanner />
+            <CookieConsentBanner />
             <NotificationGpsPrompt />
             <KamitoChatWidget />
           </DesignSyncProvider>

@@ -119,43 +119,56 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       return NextResponse.json({ error: "Input tidak valid" }, { status: 400 });
     }
 
-    // Jalur charge aktif: iPaymu Direct QRIS. Kontrak response ke client
-    // ({ success, paymentUrl, qrString, qrImage, reference } + status code)
-    // tidak diubah.
-    const { ipaymuProvider } = await import("@/lib/payments/ipaymu");
+    const { getQrisMandiriConfig, issueQrisMandiriForExistingOrder } = await import("@/lib/payments/qrisMandiriCharge");
+    const qrisCfg = await getQrisMandiriConfig();
+
     let charge: any;
+    let providerKey = "IPAYMU";
+    let finalAmountIdr = order.totalIdr;
+    let uniqueCodeDiscountIdr = 0;
 
-    try {
-      ipaymuProvider.assertConfigured();
-    } catch {
-      return NextResponse.json(
-        { error: "Pembayaran iPaymu belum dikonfigurasi. Coba lagi nanti / hubungi admin." },
-        { status: 503 }
-      );
+    if (qrisCfg.active) {
+      const qrisRes = await issueQrisMandiriForExistingOrder(order, qrisCfg.staticPayload);
+      charge = {
+        qrString: qrisRes.qrString,
+        reference: qrisRes.reference,
+        expiredAt: qrisRes.expiredAt,
+      };
+      providerKey = "QRIS_MANDIRI";
+      finalAmountIdr = qrisRes.amountIdr;
+      uniqueCodeDiscountIdr = qrisRes.uniqueCodeDiscountIdr;
+    } else {
+      const { ipaymuProvider } = await import("@/lib/payments/ipaymu");
+      try {
+        ipaymuProvider.assertConfigured();
+      } catch {
+        return NextResponse.json(
+          { error: "Pembayaran iPaymu belum dikonfigurasi. Coba lagi nanti / hubungi admin." },
+          { status: 503 }
+        );
+      }
+
+      try {
+        charge = await ipaymuProvider.createCharge({
+          orderId: order.id,
+          orderNumber: order.orderNumber,
+          amountIdr: order.totalIdr,
+          customer: {
+            name: order.user?.name || "Pelanggan",
+            phone: order.user?.phoneNumber || "-",
+            email: order.user?.email || "customer@kaoskami.biz.id",
+          },
+          paymentMethod: "qris",
+          returnUrlOverride: body.data.returnUrlOverride,
+        });
+      } catch (chargeErr: any) {
+        console.error("request-payment iPaymu charge gagal:", order.id, chargeErr?.message);
+        return NextResponse.json(
+          { error: "Gagal buat tagihan QRIS iPaymu. Coba lagi / hubungi admin.", detail: chargeErr?.message },
+          { status: 502 }
+        );
+      }
     }
-
-    try {
-      charge = await ipaymuProvider.createCharge({
-        orderId: order.id,
-        orderNumber: order.orderNumber,
-        amountIdr: order.totalIdr,
-        customer: {
-          name: order.user?.name || "Pelanggan",
-          phone: order.user?.phoneNumber || "-",
-          email: order.user?.email || "customer@kaoskami.biz.id",
-        },
-        paymentMethod: "qris",
-        returnUrlOverride: body.data.returnUrlOverride,
-      });
-    } catch (chargeErr: any) {
-      console.error("request-payment iPaymu charge gagal:", order.id, chargeErr?.message);
-      return NextResponse.json(
-        { error: "Gagal buat tagihan QRIS iPaymu. Coba lagi / hubungi admin.", detail: chargeErr?.message },
-        { status: 502 }
-      );
-    }
-
-    const providerKey = "IPAYMU";
 
     // Update-in-place (Payment.orderId UNIQUE — pola repay): timpa ref
     // `pending-*` dengan reference pembayaran asli. Baris belum ada (order lama)
@@ -166,7 +179,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         .set({
           provider: providerKey,
           providerRef: charge.reference,
-          amountIdr: order.totalIdr,
+          amountIdr: finalAmountIdr,
           status: "PENDING",
           paidAt: null,
           rawWebhookPayload: null,
@@ -178,7 +191,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         orderId: order.id,
         provider: providerKey,
         providerRef: charge.reference,
-        amountIdr: order.totalIdr,
+        amountIdr: finalAmountIdr,
         status: "PENDING",
       });
     }
@@ -189,6 +202,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       qrString: charge.qrString,
       qrImage: charge.qrImage,
       reference: charge.reference,
+      expiredAt: charge.expiredAt,
+      amount: finalAmountIdr,
+      uniqueCodeDiscountIdr,
+      paymentProvider: providerKey,
     });
   } catch (e: any) {
     return NextResponse.json({ error: e?.message || "Internal error" }, { status: 500 });
