@@ -43,6 +43,8 @@ export interface PendingQrisOrder {
   invoiceUrl?: string;
   expiredAt: string;
   cancelToken?: string;
+  uniqueCodeDiscountIdr?: number;
+  paymentProvider?: string;
   createdAt?: string;
 }
 
@@ -346,6 +348,10 @@ export const useCartStore = create<CartStore>()(
             invoiceUrl: typeof rawPending.invoiceUrl === "string" ? rawPending.invoiceUrl : undefined,
             expiredAt: rawPending.expiredAt,
             cancelToken: typeof rawPending.cancelToken === "string" ? rawPending.cancelToken : undefined,
+            uniqueCodeDiscountIdr:
+              typeof rawPending.uniqueCodeDiscountIdr === "number" ? rawPending.uniqueCodeDiscountIdr : undefined,
+            paymentProvider:
+              typeof rawPending.paymentProvider === "string" ? rawPending.paymentProvider : undefined,
             createdAt: typeof rawPending.createdAt === "string" ? rawPending.createdAt : undefined,
           };
         };

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { nanoid } from "nanoid";
-import { and, asc, eq, gte, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, or, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { siteUrl } from "@/lib/siteUrl";
 import { Address, ApparelCategory, CatalogProduct, Design, Order, OrderItem, OrderStatusEvent, Payment, ShopConfig, User, Verification } from "@/lib/drizzle-schema";
@@ -888,10 +888,55 @@ export async function POST(req: NextRequest) {
     // 5. Generate Human-Readable Order Number (KK-YYYYMMDD-XXXX, tanggal WITA)
     // + retry anti-tabrakan UNIQUE (ruang 9000/hari bisa penuh saat ramai).
     const { nextOrderNumber } = await import("@/lib/orderNumber");
+
+    // 5b. Mode Pembayaran: baca ShopConfig (IPAYMU vs QRIS_MANDIRI)
+    const qrisCfgRows = await withBusyRetry(() =>
+      db
+        .select()
+        .from(ShopConfig)
+        .where(inArray(ShopConfig.key, ["payment_provider_mode", "qris_static_payload"]))
+    );
+    const qrisCfgMap = new Map(qrisCfgRows.map((r) => [r.key, r.value]));
+    const paymentProviderMode = (qrisCfgMap.get("payment_provider_mode") || "IPAYMU").toUpperCase();
+    const qrisStaticPayload = (qrisCfgMap.get("qris_static_payload") || "").trim();
+    const useQrisMandiri =
+      isImmediatePayment &&
+      !isAdminBypassActive &&
+      paymentProviderMode === "QRIS_MANDIRI" &&
+      Boolean(qrisStaticPayload);
+
+    let uniqueCodeDiscountIdr = 0;
+    let finalDiscountIdr = discountIdr;
+    let finalTotalIdr = computedTotalIdr;
+
+    if (useQrisMandiri) {
+      const fifteenMinAgo = new Date(Date.now() - 15 * 60 * 1000);
+      const activeTotals = await withBusyRetry(() =>
+        db
+          .select({ totalIdr: Order.totalIdr })
+          .from(Order)
+          .where(
+            or(
+              eq(Order.status, "PENDING_PAYMENT"),
+              and(eq(Order.status, "PAYMENT_CONFIRMED"), gte(Order.updatedAt, fifteenMinAgo))
+            )
+          )
+      );
+      const usedTotals = new Set(activeTotals.map((r) => r.totalIdr));
+      const { allocateSequentialUniqueCode } = await import("@/lib/payments/qrisDynamic");
+      const allocated = allocateSequentialUniqueCode(computedTotalIdr, usedTotals, 500, 1000);
+      if (allocated && allocated > 0) {
+        uniqueCodeDiscountIdr = allocated;
+        finalDiscountIdr += allocated;
+        finalTotalIdr = computedTotalIdr - allocated;
+      }
+    }
+
     let orderBase: any = null;
     let lastErr: any = null;
     const testTag = isAdminBypassActive ? "[TEST_ORDER:ADMIN_BYPASS]" : null;
-    const combinedNotes = [appliedCoupon ? `COUPON:${appliedCoupon}` : null, testTag].filter(Boolean).join(" | ") || null;
+    const uniqueTag = uniqueCodeDiscountIdr > 0 ? `[UNIQUE_DISC:${uniqueCodeDiscountIdr}]` : null;
+    const combinedNotes = [appliedCoupon ? `COUPON:${appliedCoupon}` : null, uniqueTag, testTag].filter(Boolean).join(" | ") || null;
     const testCourierTag = isAdminBypassActive ? "[UJI COBA ADMIN]" : "";
 
     const catalogStockEntries = Array.from(catalogChecks.values()).map((c) => ({
@@ -918,8 +963,8 @@ export async function POST(req: NextRequest) {
               deliveryMethod,
               subtotalIdr: computedSubtotalIdr,
               shippingCostIdr,
-              discountIdr,
-              totalIdr: computedTotalIdr,
+              discountIdr: finalDiscountIdr,
+              totalIdr: finalTotalIdr,
               shippingAddressId: address?.id,
               // Marker kupon untuk restore kuota saat batal/refund + marker test order
               notes: combinedNotes,
@@ -1196,50 +1241,79 @@ export async function POST(req: NextRequest) {
     let chargeResult: any = null;
     let chargeError: string | undefined;
     if (isImmediatePayment) {
-      try {
-        const { ipaymuProvider } = await import("@/lib/payments/ipaymu");
-        if (ipaymuProvider.isConfigured()) {
-          chargeResult = await ipaymuProvider.createCharge({
-            orderId: order.id,
-            orderNumber: order.orderNumber,
-            amountIdr: computedTotalIdr,
-            customer: {
-              name: recipientName,
-              phone: cleanPhone,
-              email: (email || user?.email || "customer@kaoskami.biz.id").trim(),
-            },
-            paymentMethod: paymentMode === "redirect" ? "redirect" : "qris",
-          });
-
+      if (useQrisMandiri) {
+        try {
+          const { generateDynamicQris } = await import("@/lib/payments/qrisDynamic");
+          const dynamicQrString = generateDynamicQris(qrisStaticPayload, finalTotalIdr);
+          const qrisRef = `QRIS-MANDIRI-${order.orderNumber}`;
+          chargeResult = {
+            qrString: dynamicQrString,
+            reference: qrisRef,
+            expiredAt: new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString(),
+          };
           await withBusyRetry(() =>
             db.insert(Payment).values({
               id: nanoid(),
               orderId: order.id,
-              provider: "IPAYMU",
-              providerRef: chargeResult.reference,
-              amountIdr: computedTotalIdr,
+              provider: "QRIS_MANDIRI",
+              providerRef: qrisRef,
+              method: "QRIS_MANDIRI",
+              amountIdr: finalTotalIdr,
               status: "PENDING",
             })
           );
-        } else {
-          chargeError = "Konfigurasi gateway iPaymu belum aktif di server.";
+        } catch (qrisErr: any) {
+          chargeError = qrisErr?.message || "Gagal menerbitkan Dynamic QRIS Mandiri.";
+          console.warn("[checkout] QRIS Mandiri charge failed:", chargeError);
         }
-      } catch (chargeErr: any) {
-        chargeError = chargeErr?.message || "Gateway iPaymu gagal menerbitkan QRIS.";
-        console.warn("[checkout] Immediate payment charge failed, fallback to pending ref:", chargeError);
+      } else {
+        try {
+          const { ipaymuProvider } = await import("@/lib/payments/ipaymu");
+          if (ipaymuProvider.isConfigured()) {
+            chargeResult = await ipaymuProvider.createCharge({
+              orderId: order.id,
+              orderNumber: order.orderNumber,
+              amountIdr: finalTotalIdr,
+              customer: {
+                name: recipientName,
+                phone: cleanPhone,
+                email: (email || user?.email || "customer@kaoskami.biz.id").trim(),
+              },
+              paymentMethod: paymentMode === "redirect" ? "redirect" : "qris",
+            });
+
+            await withBusyRetry(() =>
+              db.insert(Payment).values({
+                id: nanoid(),
+                orderId: order.id,
+                provider: "IPAYMU",
+                providerRef: chargeResult.reference,
+                amountIdr: finalTotalIdr,
+                status: "PENDING",
+              })
+            );
+          } else {
+            chargeError = "Konfigurasi gateway iPaymu belum aktif di server.";
+          }
+        } catch (chargeErr: any) {
+          chargeError = chargeErr?.message || "Gateway iPaymu gagal menerbitkan QRIS.";
+          console.warn("[checkout] Immediate payment charge failed, fallback to pending ref:", chargeError);
+        }
       }
     }
 
     if (!chargeResult) {
       const pendingRef = `pending-${order.id}`;
-      const defaultProvider = (process.env.PAYMENT_GATEWAY_PROVIDER || "IPAYMU").toUpperCase();
+      const defaultProvider = useQrisMandiri
+        ? "QRIS_MANDIRI"
+        : (process.env.PAYMENT_GATEWAY_PROVIDER || "IPAYMU").toUpperCase();
       await withBusyRetry(() =>
         db.insert(Payment).values({
           id: nanoid(),
           orderId: order.id,
           provider: defaultProvider,
           providerRef: pendingRef,
-          amountIdr: computedTotalIdr,
+          amountIdr: finalTotalIdr,
           status: "PENDING",
         })
       );
@@ -1253,7 +1327,9 @@ export async function POST(req: NextRequest) {
       success: true,
       orderId: order.id,
       orderNumber: order.orderNumber,
-      amount: computedTotalIdr,
+      amount: finalTotalIdr,
+      uniqueCodeDiscountIdr,
+      paymentProvider: useQrisMandiri ? "QRIS_MANDIRI" : "IPAYMU",
       status: initialStatus,
       paymentUrl: chargeResult?.paymentUrl || undefined,
       qrString: chargeResult?.qrString || undefined,

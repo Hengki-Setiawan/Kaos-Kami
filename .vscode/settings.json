@@ -1,0 +1,32 @@
+{
+  "files.autoSave": "off",
+  "editor.formatOnSave": false,
+  "editor.codeActionsOnSave": {},
+  "github.copilot.nextEditSuggestions.enabled": false,
+  "geminicodeassist.inlineSuggestions.enableAuto": false,
+  "java.autobuild.enabled": false,
+  "gradle.autoDetect": "off",
+  "files.watcherExclude": {
+    "**/.git/objects/**": true,
+    "**/.git/subtree-cache/**": true,
+    "**/node_modules/**": true,
+    "**/.next/**": true,
+    "**/.open-next/**": true,
+    "**/out/**": true,
+    "**/.wrangler/**": true,
+    "**/android/.gradle/**": true,
+    "**/android/build/**": true,
+    "**/android/app/build/**": true,
+    "**/kaos-kami-web/src/generated/**": true
+  },
+  "search.exclude": {
+    "**/node_modules": true,
+    "**/.next": true,
+    "**/.open-next": true,
+    "**/out": true,
+    "**/.wrangler": true,
+    "**/android/.gradle": true,
+    "**/android/build": true,
+    "**/kaos-kami-web/src/generated": true
+  }
+}

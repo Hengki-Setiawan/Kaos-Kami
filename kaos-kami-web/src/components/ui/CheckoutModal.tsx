@@ -145,6 +145,8 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
     invoiceUrl?: string;
     expiredAt?: string;
     cancelToken?: string;
+    uniqueCodeDiscountIdr?: number;
+    paymentProvider?: string;
   } | null>(null);
 
   const [quantity, setQuantity] = useState(1);
@@ -920,6 +922,8 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
           invoiceUrl: data.invoiceUrl,
           expiredAt: expAt,
           cancelToken: data.cancelToken,
+          uniqueCodeDiscountIdr: typeof (data as any)?.uniqueCodeDiscountIdr === "number" ? (data as any).uniqueCodeDiscountIdr : undefined,
+          paymentProvider: typeof (data as any)?.paymentProvider === "string" ? (data as any).paymentProvider : undefined,
         };
         useCartStore.getState().addPendingQrisOrder(qrisPayload);
         setDirectQrisData(qrisPayload);
@@ -978,6 +982,8 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
         invoiceUrl={directQrisData.invoiceUrl}
         expiredAt={directQrisData.expiredAt}
         cancelToken={directQrisData.cancelToken}
+        uniqueCodeDiscountIdr={directQrisData.uniqueCodeDiscountIdr}
+        paymentProvider={directQrisData.paymentProvider}
         onPaymentSuccess={() => {
           clearCheckoutIdempotencyKey();
           useCartStore.getState().removePendingQrisOrder(directQrisData.orderId);

@@ -38,9 +38,9 @@ export function OrderAdminActions({
 }) {
   const router = useRouter();
   const [tracking, setTracking] = useState(currentTracking || "");
-  const [busyAction, setBusyAction] = useState<"resi" | "batal" | "refund" | "completed" | "queue" | "ready" | "shipped" | "delivered" | "sync" | null>(null);
+  const [busyAction, setBusyAction] = useState<"resi" | "batal" | "refund" | "completed" | "queue" | "ready" | "shipped" | "delivered" | "sync" | "manualConfirm" | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
-  const [asking, setAsking] = useState<"batal" | "refund" | "completed" | null>(null);
+  const [asking, setAsking] = useState<"batal" | "refund" | "completed" | "manualConfirm" | null>(null);
   const [reasonInput, setReasonInput] = useState("");
 
   // Kelayakan aksi per status — tombol ilegal disembunyikan (server tetap memvalidasi).
@@ -91,6 +91,25 @@ export function OrderAdminActions({
       setMsg(e?.message || "Gagal sinkronisasi iPaymu");
     } finally {
       setBusyAction(null);
+    }
+  };
+
+  const confirmManualPaid = async () => {
+    setBusyAction("manualConfirm");
+    setMsg(null);
+    try {
+      const res = await fetch(`/api/admin/orders/${orderId}/confirm-payment`, {
+        method: "POST",
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data || data.error) throw new Error(data?.error || "Gagal konfirmasi pembayaran");
+      setMsg(data.message || "Pesanan berhasil dikonfirmasi LUNAS.");
+      router.refresh();
+    } catch (e: any) {
+      setMsg(e?.message || "Gagal konfirmasi pembayaran");
+    } finally {
+      setBusyAction(null);
+      setAsking(null);
     }
   };
 
@@ -270,6 +289,15 @@ export function OrderAdminActions({
       {canSyncPayment && (
         <div className="flex flex-wrap gap-2">
           <button
+            onClick={() => setAsking("manualConfirm")}
+            disabled={busyAction !== null}
+            title="Konfirmasi pembayaran masuk secara manual (1-klik untuk QRIS Mandiri / transfer)"
+            className="px-3.5 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-700 dark:text-emerald-300 font-bold uppercase tracking-wider text-[11px] hover:bg-emerald-600 hover:text-white disabled:opacity-50 transition-colors flex items-center gap-1.5 cursor-pointer"
+          >
+            <CheckCircle2 size={12} />
+            <span>{busyAction === "manualConfirm" ? "Memproses…" : "Konfirmasi Lunas (1-Klik)"}</span>
+          </button>
+          <button
             onClick={() => void syncIpaymu()}
             disabled={busyAction !== null}
             title="Sinkronisasi status transaksi langsung dari gateway iPaymu"
@@ -306,6 +334,15 @@ export function OrderAdminActions({
       )}
       {msg && <p className="text-[11px] text-text-muted">{msg}</p>}
 
+      <ConfirmDialog
+        open={asking === "manualConfirm"}
+        title="Konfirmasi pembayaran lunas?"
+        message="Pastikan dana dari pembeli SUDAH benar-benar masuk ke rekening DANA Bisnis / Bank Anda sesuai nominal tagihan. Aksi ini akan mengubah status ke PAYMENT_CONFIRMED dan menerbitkan tiket produksi."
+        confirmLabel="YA, SUDAH MASUK"
+        busy={busyAction === "manualConfirm"}
+        onConfirm={() => void confirmManualPaid()}
+        onCancel={() => setAsking(null)}
+      />
       <ConfirmDialog
         open={asking === "completed"}
         title="Tandai pesanan selesai?"

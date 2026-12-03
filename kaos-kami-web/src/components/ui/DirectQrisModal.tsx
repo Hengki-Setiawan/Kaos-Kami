@@ -39,6 +39,8 @@ export interface DirectQrisModalProps {
   invoiceUrl?: string;
   expiredAt?: string;
   cancelToken?: string;
+  uniqueCodeDiscountIdr?: number;
+  paymentProvider?: string;
   onPaymentSuccess?: () => void;
   onOrderCancelled?: () => void;
 }
@@ -55,6 +57,8 @@ export const DirectQrisModal: React.FC<DirectQrisModalProps> = ({
   invoiceUrl,
   expiredAt,
   cancelToken,
+  uniqueCodeDiscountIdr,
+  paymentProvider,
   onPaymentSuccess,
   onOrderCancelled,
 }) => {
@@ -63,6 +67,8 @@ export const DirectQrisModal: React.FC<DirectQrisModalProps> = ({
   const [isPaid, setIsPaid] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const [cancelling, setCancelling] = useState(false);
+  const [claimingPaid, setClaimingPaid] = useState(false);
+  const [claimPaidMsg, setClaimPaidMsg] = useState<string | null>(null);
   const [cancelError, setCancelError] = useState<string | null>(null);
   // Render QR lokal dari QrString resmi iPaymu (lib qrcode) agar bebas ketergantungan endpoint pihak ketiga.
   const [localQrDataUrl, setLocalQrDataUrl] = useState<string | null>(null);
@@ -343,6 +349,21 @@ export const DirectQrisModal: React.FC<DirectQrisModalProps> = ({
             </div>
           </div>
 
+          {/* Disclaimer Positif Diskon Kode Unik (QRIS Mandiri) */}
+          {Boolean(uniqueCodeDiscountIdr && uniqueCodeDiscountIdr > 0) && (
+            <div className="px-3.5 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 space-y-1">
+              <div className="flex items-center justify-between text-xs font-bold">
+                <span>Diskon Kode Unik QRIS</span>
+                <span className="font-mono tabular-nums text-emerald-700">
+                  -Rp {uniqueCodeDiscountIdr!.toLocaleString("id-ID")}
+                </span>
+              </div>
+              <p className="text-[11px] leading-relaxed text-emerald-800">
+                Total tagihan sudah kami <strong>kurangi Rp {uniqueCodeDiscountIdr!.toLocaleString("id-ID")}</strong> sebagai kode unik (bukan biaya tambahan) agar pembayaran QRIS Anda terdeteksi otomatis. Nominal pada QR sudah terkunci sesuai tagihan.
+              </p>
+            </div>
+          )}
+
           {/* QR Code Canvas Frame */}
           <div className="flex flex-col items-center">
             <div className="p-3 bg-white border border-zinc-200 rounded-2xl w-[208px] sm:w-[220px] aspect-square flex items-center justify-center shadow-xs">
@@ -438,6 +459,42 @@ export const DirectQrisModal: React.FC<DirectQrisModalProps> = ({
               <span>Bayar via Halaman Resmi iPaymu (VA / E-Wallet / QRIS)</span>
               <ExternalLink size={13} />
             </a>
+          )}
+
+          {/* Tombol Fallback Pembeli: Saya Sudah Bayar (khusus QRIS Mandiri / bila belum terdeteksi) */}
+          {!isPaid && (paymentProvider === "QRIS_MANDIRI" || Boolean(uniqueCodeDiscountIdr)) && (
+            <div className="space-y-1.5">
+              <button
+                type="button"
+                disabled={claimingPaid}
+                onClick={async () => {
+                  setClaimingPaid(true);
+                  setClaimPaidMsg(null);
+                  try {
+                    const res = await fetch(`/api/orders/${orderId}/claim-paid`, {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ cancelToken }),
+                    });
+                    const d = await res.json().catch(() => ({}));
+                    setClaimPaidMsg(d?.message || d?.error || "Klaim terkirim ke Admin.");
+                  } catch {
+                    setClaimPaidMsg("Gagal mengirim sinyal. Cek koneksi internet Anda.");
+                  } finally {
+                    setClaimingPaid(false);
+                  }
+                }}
+                className="w-full h-9 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-sans font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50 cursor-pointer"
+              >
+                {claimingPaid ? <Loader2 size={13} className="animate-spin" /> : <CheckCircle2 size={13} />}
+                <span>{claimingPaid ? "Mengirim Konfirmasi..." : "Saya Sudah Bayar (Kabari Admin)"}</span>
+              </button>
+              {claimPaidMsg && (
+                <p className="text-[11px] text-center text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-2.5 py-1.5">
+                  {claimPaidMsg}
+                </p>
+              )}
+            </div>
           )}
 
           {/* Footer Bar */}

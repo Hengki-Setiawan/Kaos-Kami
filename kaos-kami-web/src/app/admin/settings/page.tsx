@@ -9,6 +9,7 @@ import { EditShopConfigModal } from "@/components/admin/EditShopConfigModal";
 import { WebsiteFeatureControls } from "@/components/admin/WebsiteFeatureControls";
 import { SystemHealthMonitor } from "@/components/admin/SystemHealthMonitor";
 import { ActivityLogTrigger } from "@/components/admin/ActivityLogTrigger";
+import { QrisMandiriSettingsCard } from "@/components/admin/QrisMandiriSettingsCard";
 import { isDevOrTest } from "@/lib/envMode";
 import {
   SHOP_CONTACT_WHATSAPP,
@@ -174,6 +175,9 @@ export default async function AdminSettingsPage() {
 
         <SystemHealthMonitor />
       </div>
+
+      {/* Pengaturan QRIS Mandiri (DANA Bisnis + MacroDroid + Kode Unik Diskon) */}
+      <QrisMandiriSettingsCard />
 
       {/* Audit Trail & Log Riwayat Aktivitas Toko */}
       <ActivityLogTrigger />
