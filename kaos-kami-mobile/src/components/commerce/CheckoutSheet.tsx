@@ -113,6 +113,8 @@ export function CheckoutSheet({ open, onOpenChange, onOrderSuccess, onNotify, on
     qrImage?: string;
     qrString?: string;
     invoiceUrl?: string;
+    uniqueCodeDiscountIdr?: number;
+    paymentProvider?: string;
   } | null>(null);
 
   // P0-3: kecamatan FREE_MAKASSAR — WAJIB dari MAKASSAR_SUBDISTRICTS (cerminan
@@ -666,10 +668,12 @@ export function CheckoutSheet({ open, onOpenChange, onOrderSuccess, onNotify, on
         setDirectQrisData({
           orderId: res.orderId!,
           orderNumber: res.orderNumber || res.orderId!,
-          amountIdr: grandTotal ?? subtotal,
+          amountIdr: (res as any)?.amount ?? grandTotal ?? subtotal,
           qrImage: (res as any).qrImage,
           qrString: (res as any).qrString,
           invoiceUrl: res.invoiceUrl,
+          uniqueCodeDiscountIdr: typeof (res as any)?.uniqueCodeDiscountIdr === 'number' ? (res as any).uniqueCodeDiscountIdr : undefined,
+          paymentProvider: typeof (res as any)?.paymentProvider === 'string' ? (res as any).paymentProvider : undefined,
         });
       } else if (res.paymentUrl) {
         openPaymentBrowser(res.paymentUrl, () => {
@@ -1289,6 +1293,8 @@ export function CheckoutSheet({ open, onOpenChange, onOrderSuccess, onNotify, on
         qrImage={directQrisData.qrImage}
         qrString={directQrisData.qrString}
         invoiceUrl={directQrisData.invoiceUrl}
+        uniqueCodeDiscountIdr={directQrisData.uniqueCodeDiscountIdr}
+        paymentProvider={directQrisData.paymentProvider}
         onPaymentSuccess={() => {
           setDirectQrisData(null);
           onNotify?.('Pembayaran berhasil dikonfirmasi! Pesanan masuk antrean produksi.');

@@ -324,6 +324,8 @@ function RequestPaymentButton({ orderId, onOpened }: { orderId: string; onOpened
     qrImage?: string;
     qrString?: string;
     invoiceUrl?: string;
+    uniqueCodeDiscountIdr?: number;
+    paymentProvider?: string;
   } | null>(null);
 
   const ask = async () => {
@@ -357,6 +359,8 @@ function RequestPaymentButton({ orderId, onOpened }: { orderId: string; onOpened
           qrImage: data.qrImage,
           qrString: data.qrString,
           invoiceUrl: `${API_BASE_URL}/orders/${orderId}`,
+          uniqueCodeDiscountIdr: typeof data.uniqueCodeDiscountIdr === 'number' ? data.uniqueCodeDiscountIdr : undefined,
+          paymentProvider: typeof data.paymentProvider === 'string' ? data.paymentProvider : undefined,
         });
       } else if (data.paymentUrl) {
         await openPaymentBrowser(data.paymentUrl, () => onOpened?.());
@@ -392,6 +396,8 @@ function RequestPaymentButton({ orderId, onOpened }: { orderId: string; onOpened
           qrImage={qrisData.qrImage}
           qrString={qrisData.qrString}
           invoiceUrl={qrisData.invoiceUrl}
+          uniqueCodeDiscountIdr={qrisData.uniqueCodeDiscountIdr}
+          paymentProvider={qrisData.paymentProvider}
           onPaymentSuccess={() => {
             setQrisData(null);
             onOpened?.();

@@ -5,6 +5,7 @@ import QRCode from 'qrcode';
 import { Download, Camera, CheckCircle2, Clock, Sparkles, ShieldCheck, Copy, Check, Loader2, FileText, RefreshCw } from 'lucide-react';
 import { BottomSheet, HapticButton, Badge } from '@/components/ui';
 import { haptic } from '@/lib/bridge/haptics';
+import { CapacitorHttp } from '@capacitor/core';
 import { saveQrisImageToDevice, openPaymentBrowser } from '@/lib/payments/ipaymuMobile';
 import { mobileApiClient, API_BASE_URL } from '@/lib/api/mobileApiClient';
 
@@ -17,6 +18,8 @@ export interface DirectQrisSheetProps {
   qrImage?: string;
   qrString?: string;
   invoiceUrl?: string;
+  uniqueCodeDiscountIdr?: number;
+  paymentProvider?: string;
   onPaymentSuccess?: () => void;
 }
 
@@ -29,11 +32,15 @@ export const DirectQrisSheet: React.FC<DirectQrisSheetProps> = ({
   qrImage,
   qrString,
   invoiceUrl,
+  uniqueCodeDiscountIdr,
+  paymentProvider,
   onPaymentSuccess,
 }) => {
   const [downloading, setDownloading] = useState(false);
   const [copied, setCopied] = useState(false);
   const [isPaid, setIsPaid] = useState(false);
+  const [claimingPaid, setClaimingPaid] = useState(false);
+  const [claimMsg, setClaimMsg] = useState<string | null>(null);
   // P0.3 (23 Okt 2026): QR dirender LOKAL dari QrString resmi iPaymu.
   const [localQrDataUrl, setLocalQrDataUrl] = useState<string | null>(null);
   const [qrRenderFailed, setQrRenderFailed] = useState(false);
@@ -201,10 +208,25 @@ export const DirectQrisSheet: React.FC<DirectQrisSheetProps> = ({
           </div>
           <div className="flex items-center justify-center gap-1.5 text-[11px] font-mono text-amber-400 pt-1">
             <Clock size={12} />
-            <span>QRIS aktif 5 menit: </span>
+            <span>QRIS aktif: </span>
             <span className="font-bold tabular-nums">{timeFormatted}</span>
           </div>
         </div>
+
+        {/* Banner Positif Diskon Kode Unik QRIS Mandiri */}
+        {Boolean(uniqueCodeDiscountIdr && uniqueCodeDiscountIdr > 0) && (
+          <div className="p-3.5 rounded-2xl bg-emerald-500/15 border border-emerald-500/35 text-emerald-100 space-y-1">
+            <div className="flex items-center justify-between text-xs font-bold">
+              <span className="text-emerald-300">Diskon Kode Unik QRIS</span>
+              <span className="font-mono tabular-nums text-emerald-300">
+                -Rp {uniqueCodeDiscountIdr!.toLocaleString('id-ID')}
+              </span>
+            </div>
+            <p className="text-[11px] leading-relaxed text-emerald-200/90">
+              Total tagihan sudah kami kurangi <strong>Rp {uniqueCodeDiscountIdr!.toLocaleString('id-ID')}</strong> sebagai kode unik (bukan biaya tambahan) agar pembayaran QRIS Anda terdeteksi otomatis.
+            </p>
+          </div>
+        )}
 
         {/* Gambar QRIS Resolusi Tinggi */}
         <div className="flex flex-col items-center justify-center pt-1">
@@ -304,6 +326,44 @@ export const DirectQrisSheet: React.FC<DirectQrisSheetProps> = ({
             {copied ? <Check size={12} className="text-emerald-400" /> : <Copy size={12} />}
             <span>{copied ? 'Kode Berhasil Disalin' : 'Salin String Kode QRIS'}</span>
           </button>
+        )}
+
+        {/* Tombol Fallback Pembeli: Saya Sudah Bayar */}
+        {!isPaid && (paymentProvider === 'QRIS_MANDIRI' || Boolean(uniqueCodeDiscountIdr)) && (
+          <div className="space-y-1.5">
+            <button
+              type="button"
+              disabled={claimingPaid}
+              onClick={async () => {
+                setClaimingPaid(true);
+                setClaimMsg(null);
+                try {
+                  const response = await CapacitorHttp.post({
+                    url: `${API_BASE_URL}/api/orders/${orderId}/claim-paid`,
+                    headers: { 'Content-Type': 'application/json' },
+                    data: {},
+                    connectTimeout: 10000,
+                    readTimeout: 15000,
+                  });
+                  const res = (response.data ?? {}) as { message?: string; error?: string };
+                  setClaimMsg(res?.message || res?.error || 'Klaim terkirim ke Admin.');
+                } catch (err: any) {
+                  setClaimMsg(err?.message || 'Gagal mengirim konfirmasi. Cek koneksi internet.');
+                } finally {
+                  setClaimingPaid(false);
+                }
+              }}
+              className="w-full py-2.5 px-3 rounded-xl bg-emerald-600 text-white font-sans font-bold text-xs flex items-center justify-center gap-1.5 disabled:opacity-50"
+            >
+              {claimingPaid ? <Loader2 size={13} className="animate-spin" /> : <CheckCircle2 size={13} />}
+              <span>{claimingPaid ? 'Mengirim Konfirmasi...' : 'Saya Sudah Bayar (Kabari Admin)'}</span>
+            </button>
+            {claimMsg && (
+              <p className="text-[11px] text-center text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 rounded-xl px-3 py-1.5">
+                {claimMsg}
+              </p>
+            )}
+          </div>
         )}
 
         {/* Panduan Pembayaran 4 Langkah Cepat */}
