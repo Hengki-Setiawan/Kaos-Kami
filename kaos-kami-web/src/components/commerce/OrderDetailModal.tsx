@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { X, ExternalLink, CreditCard, MessageCircleWarning, MapPin, Truck, Navigation, Check } from "lucide-react";
-import { Z_CLASS_POPOVER } from "@/lib/zIndex";
+import { Z_CLASS_MODAL } from "@/lib/zIndex";
 import dynamic from "next/dynamic";
 import { RepayButton } from "@/components/commerce/RepayButton";
 import { CancelOrderButton } from "@/components/commerce/CancelOrderButton";
@@ -232,7 +232,7 @@ export function OrderDetailModal({
 
   return createPortal(
     <div
-      className={`fixed inset-0 ${Z_CLASS_POPOVER} flex items-end sm:items-center justify-center p-0 sm:p-6`}
+      className={`fixed inset-0 ${Z_CLASS_MODAL} flex items-end sm:items-center justify-center p-0 sm:p-6`}
       role="dialog"
       aria-modal="true"
       aria-label={`Detail pesanan ${order.orderNumber}`}

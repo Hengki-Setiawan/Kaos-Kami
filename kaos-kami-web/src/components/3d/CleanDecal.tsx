@@ -219,7 +219,7 @@ export const CleanDecal = forwardRef<THREE.Mesh, CleanDecalProps>(function Clean
       rawGeometry,
       state.current.position,
       state.current.rotation,
-      isSleeve ? -0.14 : -0.02,
+      isSleeve ? -0.24 : -0.02,
       inferredSide
     );
 

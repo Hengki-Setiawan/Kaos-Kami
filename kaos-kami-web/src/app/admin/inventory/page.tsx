@@ -1,7 +1,7 @@
 import React from "react";
 import Link from "next/link";
 import { unstable_cache } from "next/cache";
-import { count, asc } from "drizzle-orm";
+import { count, asc, notLike } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { ProductVariant } from "@/lib/drizzle-schema";
 import { AddProductModal } from "@/components/admin/AddProductModal";
@@ -27,6 +27,7 @@ export default async function AdminInventoryPage() {
     db.query.MaterialFinish.findMany(),
     db.query.SablonMethod.findMany(),
     db.query.ProductVariant.findMany({
+      where: (t) => notLike(t.sku, "TS-TNG-LIMITED%"),
       orderBy: (t, { asc: ascc }) => [ascc(t.categoryId), ascc(t.colorName), ascc(t.size)],
     }),
   ]);

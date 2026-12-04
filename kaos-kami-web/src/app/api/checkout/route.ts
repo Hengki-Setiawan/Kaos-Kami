@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { nanoid } from "nanoid";
-import { and, asc, eq, gte, inArray, or, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, notLike, or, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { siteUrl } from "@/lib/siteUrl";
-import { Address, ApparelCategory, CatalogProduct, Design, Order, OrderItem, OrderStatusEvent, Payment, ShopConfig, User, Verification } from "@/lib/drizzle-schema";
+import { Address, ApparelCategory, CatalogProduct, Design, Order, OrderItem, OrderStatusEvent, Payment, ProductVariant, ShopConfig, User, Verification } from "@/lib/drizzle-schema";
 import { calculate6VariablePrice, materialFinishToPricing } from "@/lib/pricingEngine";
 import { APPAREL_CATALOG, PRODUCT_COLORS, type ApparelType } from "@/lib/constants";
 // Alur pembayaran: charge via POST /api/orders/[id]/request-payment.
@@ -546,10 +546,103 @@ export async function POST(req: NextRequest) {
         quantity: item.quantity,
       });
 
+      // Sinkronisasi stok bahan kaos polos Studio 3D (ProductVariant) untuk item custom:
+      // cari varian aktif dengan ukuran + warna cocok (prioritaskan stok terbanyak) agar
+      // stok dicek saat checkout dan otomatis terpotong saat lunas di confirmOrderPaid.
+      let resolvedBlankVariantId: string | null = null;
+      if (typeof db.query?.ApparelCategory?.findFirst === "function" && typeof db.query?.ProductVariant?.findMany === "function") {
+        try {
+          const normSlug = String(item.apparelSlug || "").toLowerCase().trim();
+          const slugCandidates = Array.from(
+            new Set([
+              normSlug,
+              ...(normSlug === "tshirt" ? ["tee"] : normSlug === "tee" ? ["tshirt"] : []),
+              ...(normSlug === "crewneck" ? ["sweater"] : normSlug === "sweater" ? ["crewneck"] : []),
+              ...(normSlug === "shirt" ? ["jacket"] : normSlug === "jacket" ? ["shirt"] : []),
+            ])
+          );
+          const cats = await db
+            .select({ id: ApparelCategory.id })
+            .from(ApparelCategory)
+            .where(inArray(ApparelCategory.slug, slugCandidates));
+          const catIds = cats.map((c) => c.id);
+          if (catIds.length > 0) {
+            const normHex = String(item.colorHex || "").toLowerCase().trim();
+            const normSize = String(item.size || "").toUpperCase().trim();
+            const isWhite = ["#ffffff", "#f0efeb", "#efece6", "#f1f5f9", "#f7f5f0"].includes(normHex);
+            const isBlack = ["#121214", "#111111", "#000000"].includes(normHex);
+            const hexAliases = isWhite
+              ? ["#ffffff", "#f0efeb", "#efece6", "#f1f5f9", "#f7f5f0"]
+              : isBlack
+                ? ["#121214", "#111111", "#000000"]
+                : [normHex];
+
+            const candidateVariants = await db.query.ProductVariant.findMany({
+              where: (t, { and: andFn, eq: eqFn, inArray: inArrFn }) =>
+                andFn(
+                  inArrFn(t.categoryId, catIds),
+                  eqFn(t.isActive, true),
+                  eqFn(t.size, normSize),
+                  notLike(t.sku, "TS-TNG-LIMITED%")
+                ),
+            });
+
+            const colorMatches = candidateVariants.filter((v) =>
+              hexAliases.includes(String(v.colorHex || "").toLowerCase().trim())
+            );
+            if (colorMatches.length > 0) {
+              colorMatches.sort((a, b) => (b.stockQty ?? 0) - (a.stockQty ?? 0));
+              const best = colorMatches[0]!;
+              const cumulativeVariantQty = (variantChecks.get(best.id)?.requestedQty || 0) + item.quantity;
+              if (!isAdminBypassActive && best.stockQty < cumulativeVariantQty) {
+                return NextResponse.json(
+                  { error: `Stok bahan ${best.name} ukuran ${normSize} habis/kurang (${Math.max(0, best.stockQty)} tersisa).` },
+                  { status: 400 }
+                );
+              }
+              if (!isAdminBypassActive && typeof db.select === "function") {
+                const cutoff = new Date(Date.now() - 60 * 60 * 1000);
+                const pendingRows = await db
+                  .select({
+                    qty: sql<number>`COALESCE(SUM(${OrderItem.quantity}), 0)`,
+                  })
+                  .from(OrderItem)
+                  .innerJoin(Order, eq(OrderItem.orderId, Order.id))
+                  .where(
+                    and(
+                      eq(OrderItem.productVariantId, best.id),
+                      inArray(Order.status, ["PENDING_PAYMENT", "DESIGN_REVIEW"]),
+                      gte(Order.createdAt, cutoff)
+                    )
+                  );
+                const inFlightQty = Number(pendingRows[0]?.qty || 0);
+                if (best.stockQty - inFlightQty < cumulativeVariantQty) {
+                  return NextResponse.json(
+                    {
+                      error: `Stok bahan ${best.name} (${normSize}) sedang dipesan pembeli lain (${Math.max(0, best.stockQty - inFlightQty)} tersisa).`,
+                    },
+                    { status: 409 }
+                  );
+                }
+              }
+              variantChecks.set(best.id, {
+                name: best.name,
+                stockQty: best.stockQty,
+                requestedQty: cumulativeVariantQty,
+              });
+              resolvedBlankVariantId = best.id;
+            }
+          }
+        } catch (vErr: any) {
+          console.warn("[checkout] Lookup stok bahan custom gagal (non-fatal):", vErr?.message);
+        }
+      }
+
       computedSubtotalIdr += pricing.totalPriceIdr;
 
       validatedItems.push({
         ...item,
+        resolvedBlankVariantId,
         unitPriceIdr: pricing.unitPriceIdr,
         lineTotalIdr: pricing.totalPriceIdr,
         pricingSnapshot: pricing,
@@ -993,7 +1086,10 @@ export async function POST(req: NextRequest) {
     const itemRows = validatedItems.map((item) => ({
       id: nanoid(),
       orderId: orderRow.id,
-      productVariantId: item.pricingSnapshot?.source === "variant" ? item.productVariantId : null,
+      productVariantId:
+        item.pricingSnapshot?.source === "variant"
+          ? item.productVariantId
+          : item.resolvedBlankVariantId || null,
       designId: item.designId || null,
       quantity: item.quantity,
       unitPriceIdr: item.unitPriceIdr,
@@ -1012,7 +1108,7 @@ export async function POST(req: NextRequest) {
             orderId: orderRow.id,
             status: initialStatus,
             note: isImmediatePayment
-              ? `Pesanan dibuat (${recipientName}) — siap pembayaran via iPaymu Payment Gateway (Direct QRIS).`
+              ? `Pesanan dibuat (${recipientName}) — siap pembayaran via ${useQrisMandiri ? "QRIS Dinamis Mandiri" : "QRIS Pembayaran"}.`
               : `Pesanan dibuat oleh pelanggan (${recipientName}) — menunggu review desain admin (tanpa charge).`,
           }),
         ])

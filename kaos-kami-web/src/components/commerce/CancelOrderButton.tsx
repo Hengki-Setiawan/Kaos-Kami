@@ -85,7 +85,7 @@ export function CancelOrderButton({
       >
         {state === "busy" ? "Membatalkan…" : compact ? "Batalkan" : inline ? "Batalkan Pesanan" : "Batalkan pesanan ini"}
       </button>
-      {msg && <p className="font-mono text-[11px] text-amber-300 text-center">{msg}</p>}
+      {msg && <p className="font-mono text-[11px] text-amber-600 dark:text-amber-300 text-center">{msg}</p>}
       <ConfirmDialog
         open={asking}
         title="Batalkan pesanan?"

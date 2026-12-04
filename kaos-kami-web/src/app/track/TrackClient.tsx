@@ -439,18 +439,18 @@ export function TrackClient() {
                 {(o.status === "REJECTED" || o.status === "CANCELLED" || o.status === "REFUNDED") && (
                   <div className={`p-3.5 rounded-2xl text-xs space-y-1.5 border ${
                     o.status === "REFUNDED"
-                      ? "bg-amber-500/10 border-amber-500/30 text-amber-200"
-                      : "bg-rose-500/10 border-rose-500/30 text-rose-200"
+                      ? "bg-amber-500/10 border-amber-500/30 text-amber-800 dark:text-amber-200"
+                      : "bg-rose-500/10 border-rose-500/30 text-rose-800 dark:text-rose-200"
                   }`}>
                     <p className="font-bold flex items-center gap-1.5 uppercase text-[10px] tracking-wider">
-                      <AlertCircle size={13} className={o.status === "REFUNDED" ? "text-amber-400 shrink-0" : "text-rose-400 shrink-0"} />
+                      <AlertCircle size={13} className={o.status === "REFUNDED" ? "text-amber-600 dark:text-amber-400 shrink-0" : "text-rose-600 dark:text-rose-400 shrink-0"} />
                       <span>
                         {o.status === "REJECTED" && "Alasan Desain Ditolak:"}
                         {o.status === "CANCELLED" && "Alasan Pesanan Dibatalkan:"}
                         {o.status === "REFUNDED" && "Keterangan Pengembalian Dana:"}
                       </span>
                     </p>
-                    <p className="text-zinc-200 bg-black/40 p-2.5 rounded-xl border border-white/5 font-sans leading-relaxed text-[11px]">
+                    <p className="text-text-primary bg-surface p-2.5 rounded-xl border border-border-subtle font-sans leading-relaxed text-[11px]">
                       {o.reviewNote || "Tidak ada catatan spesifik. Silakan hubungi WhatsApp CS Kaos Kami."}
                     </p>
                   </div>

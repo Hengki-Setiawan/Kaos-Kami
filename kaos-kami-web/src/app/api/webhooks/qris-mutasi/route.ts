@@ -103,6 +103,16 @@ export async function POST(req: NextRequest) {
     });
   }
 
+  if (candidates.length > 1) {
+    return NextResponse.json({
+      ok: true,
+      matched: false,
+      amountIdr,
+      candidateCount: candidates.length,
+      reason: "AMBIGUOUS_MULTIPLE_ORDERS",
+    });
+  }
+
   const target = candidates[0];
   if (!target) {
     return NextResponse.json({

@@ -215,7 +215,7 @@ export function RepayButton({
         </button>
       ) : null}
       {(step === "phone" || step === "code" || step === "error") && (
-        <div className="space-y-2 rounded-xl border border-white/10 p-3">
+        <div className="space-y-2 rounded-xl border border-border-subtle bg-surface/60 p-3">
           <p className="font-mono text-[11px] text-text-muted text-center">
             Verifikasi nomor WA pemilik order untuk keamanan (anti link disebar).
           </p>
@@ -227,7 +227,7 @@ export function RepayButton({
             autoComplete="tel"
             placeholder="Nomor WA pemilik order (08…)"
             aria-label="Nomor WA pemilik order"
-            className="w-full px-3 py-2.5 rounded-lg bg-black/40 border border-white/10 font-mono text-sm text-white placeholder:text-text-muted focus:outline-none focus:border-brand-accent disabled:opacity-60"
+            className="w-full px-3 py-2.5 rounded-lg bg-canvas border border-border-subtle font-mono text-sm text-text-primary placeholder:text-text-muted focus:outline-none focus:border-brand-accent disabled:opacity-60"
           />
           {step !== "code" ? (
             <>
@@ -242,7 +242,7 @@ export function RepayButton({
               <button
                 onClick={sendCode}
                 disabled={busy || (turnstileEnabled && !turnstileToken)}
-                className="w-full py-2.5 px-4 rounded-xl bg-white/10 font-sans font-bold text-xs uppercase tracking-wider hover:bg-white/20 disabled:opacity-50 transition-[color,background-color,border-color,opacity,transform,box-shadow]"
+                className="w-full py-2.5 px-4 rounded-xl bg-surface-elevated border border-border-subtle text-text-primary font-sans font-bold text-xs uppercase tracking-wider hover:border-brand-accent disabled:opacity-50 transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer"
               >
                 {busy ? "MENGIRIM…" : "KIRIM KODE OTP"}
               </button>
@@ -257,12 +257,12 @@ export function RepayButton({
                 autoComplete="one-time-code"
                 placeholder="Kode OTP 6 digit"
                 aria-label="Kode OTP 6 digit"
-                className="w-full px-3 py-2.5 rounded-lg bg-black/40 border border-white/10 font-mono text-sm tracking-[0.3em] text-center text-white placeholder:text-text-muted placeholder:tracking-normal focus:outline-none focus:border-brand-accent disabled:opacity-60"
+                className="w-full px-3 py-2.5 rounded-lg bg-canvas border border-border-subtle font-mono text-sm tracking-[0.3em] text-center text-text-primary placeholder:text-text-muted placeholder:tracking-normal focus:outline-none focus:border-brand-accent disabled:opacity-60"
               />
               <button
                 onClick={repay}
                 disabled={busy}
-                className="w-full py-2.5 px-4 rounded-xl bg-brand-accent text-canvas font-sans font-bold text-xs uppercase tracking-wider hover:brightness-110 disabled:opacity-50 transition-[color,background-color,border-color,opacity,transform,box-shadow]"
+                className="w-full py-2.5 px-4 rounded-xl bg-brand-accent text-white font-sans font-bold text-xs uppercase tracking-wider hover:brightness-110 disabled:opacity-50 transition-[color,background-color,border-color,opacity,transform,box-shadow] cursor-pointer"
               >
                 {busy ? "MEMBUAT LINK…" : "VERIFIKASI & BAYAR ULANG"}
               </button>
@@ -287,7 +287,7 @@ export function RepayButton({
         </p>
       )}
       {msg && (
-        <p role="status" className="font-mono text-[11px] text-amber-300 text-center">
+        <p role="status" className="font-mono text-[11px] text-amber-600 dark:text-amber-300 text-center">
           {msg}
         </p>
       )}

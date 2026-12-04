@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { asc, eq } from "drizzle-orm";
+import { asc, eq, notLike } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { CatalogProduct } from "@/lib/drizzle-schema";
 import { safeJsonArray } from "@/lib/json";
@@ -26,11 +26,13 @@ export async function GET(req: NextRequest) {
       ? { "Cache-Control": "no-store, no-cache, must-revalidate" }
       : { "Cache-Control": "public, max-age=15, s-maxage=45, stale-while-revalidate=120" };
 
-    // 0. Mode Studio 3D: baca stok bahan baku kaos polos (ProductVariant, isPreDesigned = false)
-    // persilangan kategori × warna × ukuran dari inventaris workshop.
+    // 0. Mode Studio 3D: baca stok bahan baku kaos polos dari ProductVariant
+    // Kecualikan SKU edisi grafis e-commerce lawas (`TS-TNG-LIMITED%`) agar
+    // varian polos/heavyweight (`TS-BLK-HEAVY`, `HD-BLK-FLEECE`, `JK-TAC-COACH`) yang
+    // dikelola admin di Stok & Harga 3D selalu sinkron 1:1 dengan Studio 3D.
     if (mode === "studio") {
       const studioBlanks = await db.query.ProductVariant.findMany({
-        where: (t, { and, eq }) => and(eq(t.isActive, true), eq(t.isPreDesigned, false)),
+        where: (t, { and, eq: eqFn }) => and(eqFn(t.isActive, true), notLike(t.sku, "TS-TNG-LIMITED%")),
         orderBy: (t, { asc: ascc }) => [ascc(t.categoryId), ascc(t.colorName), ascc(t.size)],
         limit: 1000,
         with: { category: { columns: { slug: true, name: true } } },

@@ -225,7 +225,7 @@ export async function confirmOrderPaid(
       id: nanoid(),
       orderId: order.id,
       status: "PAYMENT_CONFIRMED",
-      note: `Pembayaran iPaymu lunas via ${paymentCode || "iPaymu"} (Ref: ${reference || "-"}, via ${via}).`,
+      note: `Pembayaran lunas via ${paymentCode || "QRIS"} (Ref: ${reference || "-"}, via ${via}).`,
     }),
   ];
   if (taskRows.length > 0) {

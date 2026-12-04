@@ -337,7 +337,7 @@ export function CleanInvoiceView({
         )}
         {showPayPending && (
           <div className="px-5 sm:px-7 py-3 bg-amber-500/10 border-b border-border-subtle text-xs text-amber-500 font-medium print:hidden">
-            Menunggu konfirmasi gateway. Status halaman ini akan otomatis diperbarui setelah dana diterima.
+            Menunggu konfirmasi pembayaran. Status halaman ini akan otomatis diperbarui setelah dana diterima.
           </div>
         )}
         {(order.status === "REJECTED" || order.status === "CANCELLED" || order.status === "REFUNDED") && (
@@ -506,7 +506,7 @@ export function CleanInvoiceView({
               <div className="flex justify-between text-[11px] text-text-muted pt-1 print:text-black">
                 <span>Metode Pembayaran</span>
                 <span className="font-mono font-semibold text-text-primary print:text-black">
-                  {(order.payment.method || "IPAYMU QRIS").replace(/_/g, " ")} · {order.payment.status}
+                  {(order.payment.method || "QRIS MANDIRI").replace(/_/g, " ")} · {order.payment.status}
                 </span>
               </div>
             )}

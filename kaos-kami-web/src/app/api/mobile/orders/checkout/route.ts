@@ -544,6 +544,23 @@ export async function POST(req: NextRequest) {
       })
       .returning({ id: Address.id });
 
+    // Pembayaran QRIS Mandiri langsung saat aktif (paritas Web Checkout: user bayar dulu sebelum/bersamaan review admin)
+    const { getQrisMandiriConfig, getActiveUsedTotals } = await import("@/lib/payments/qrisMandiriCharge");
+    const qrisCfg = await getQrisMandiriConfig();
+    let uniqueCodeDiscountIdr = 0;
+    let finalTotalIdr = totalIdr;
+    if (qrisCfg.active) {
+      const usedTotals = await getActiveUsedTotals();
+      const { allocateSequentialUniqueCode } = await import("@/lib/payments/qrisDynamic");
+      const allocated = allocateSequentialUniqueCode(totalIdr, usedTotals, 500, 1000);
+      if (allocated !== null && allocated > 0 && totalIdr - allocated > 1000) {
+        uniqueCodeDiscountIdr = allocated;
+        finalTotalIdr = totalIdr - allocated;
+      }
+    }
+    const mobileInitialStatus = qrisCfg.active ? "PENDING_PAYMENT" : "DESIGN_REVIEW";
+    const uniqueTag = uniqueCodeDiscountIdr > 0 ? `[UNIQUE_DISC:${uniqueCodeDiscountIdr}]` : null;
+
     // Nomor order WITA + retry anti-tabrakan (lihat checkout web).
     const { nextOrderNumber } = await import("@/lib/orderNumber");
     let createdOrder: any = null;
@@ -556,18 +573,15 @@ export async function POST(req: NextRequest) {
             id: nanoid(),
             orderNumber: nextOrderNumber(),
             userId: user.id,
-            // ALUR BARU (owner Sep 2026): checkout masuk DESIGN_REVIEW TANPA
-            // charge — admin ACC via POST /api/admin/orders/[id]/review.
-            status: "DESIGN_REVIEW",
+            status: mobileInitialStatus,
             deliveryMethod,
             subtotalIdr,
             shippingCostIdr: shippingIdr,
             discountIdr,
-            totalIdr,
+            totalIdr: finalTotalIdr,
             shippingAddressId: address?.id,
-            // Marker kupon untuk restore kuota saat batal/refund
-            // (dibaca getOrderCouponCode — JANGAN hapus/pakai untuk teks bebas).
-            notes: appliedCoupon ? `COUPON:${appliedCoupon}` : null,
+            // Marker kupon & diskon kode unik untuk restore/idempoten
+            notes: [appliedCoupon ? `COUPON:${appliedCoupon}` : null, uniqueTag].filter(Boolean).join(" ") || null,
             courierNotes: [
               (courierNotes || "").replace(/\[(TIER|STOCK_OK|REVIEW|CATSTOCK):[^\]]*\]/gi, "").replace(/\[STOCK_OK[^\]]*\]/gi, "").trim(),
               expeditionLabel,
@@ -616,8 +630,10 @@ export async function POST(req: NextRequest) {
         db.insert(OrderStatusEvent).values({
           id: nanoid(),
           orderId: orderRow.id,
-          status: "DESIGN_REVIEW",
-          note: "Pesanan dari aplikasi mobile — menunggu review desain admin (tanpa charge).",
+          status: mobileInitialStatus,
+          note: qrisCfg.active
+            ? "Pesanan dari aplikasi mobile — siap pembayaran via QRIS Dinamis Mandiri."
+            : "Pesanan dari aplikasi mobile — menunggu review desain admin (tanpa charge).",
         }),
       ]));
     } catch (itemsErr: any) {
@@ -699,30 +715,50 @@ export async function POST(req: NextRequest) {
       items: validatedItems,
     };
 
-    // Payment PENDING dengan ref sementara tanpa charge. Charge dibuat via
-    // POST /api/orders/[id]/request-payment (setelah persetujuan admin) yang
-    // menimpa providerRef ini (update-in-place, Payment.orderId UNIQUE).
-    // Webhook tetap kompatibel (lookup via orderNumber). Catatan: deep-link APK
-    // `kaoskami://payment/callback?orderId=` diteruskan di request-payment via
-    // body { returnUrlOverride }.
-    const { getQrisMandiriConfig } = await import("@/lib/payments/qrisMandiriCharge");
-    const qrisCfg = await getQrisMandiriConfig();
-    const pendingRef = `pending-${order.id}`;
-    await withBusyRetry(() => db.insert(Payment).values({
-      id: nanoid(),
-      orderId: order.id,
-      provider: qrisCfg.active ? "QRIS_MANDIRI" : "IPAYMU",
-      providerRef: pendingRef,
-      method: "QRIS",
-      amountIdr: totalIdr,
-      status: "PENDING",
-    }));
+    let mobileQrisString: string | undefined;
+    let mobileQrisReference: string | undefined;
+    let mobileQrisExpiredAt: string | undefined;
 
-    // 7. Charge ditunda: rincian item dibangun ulang di
-    // POST /api/orders/[id]/request-payment dari baris Order tersimpan
-    // (paritas pola createCharge lama + repay/route.ts). Baris Payment PENDING
-    // (ref `pending-*`) di atas jadi jangkar update-in-place saat user klik
-    // bayar pasca-persetujuan (klien mobile kirim returnUrlOverride deep-link APK).
+    if (qrisCfg.active) {
+      try {
+        const { generateDynamicQris } = await import("@/lib/payments/qrisDynamic");
+        mobileQrisString = generateDynamicQris(qrisCfg.staticPayload, finalTotalIdr);
+        mobileQrisReference = `QRIS-MANDIRI-${order.orderNumber}`;
+        mobileQrisExpiredAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+        await withBusyRetry(() => db.insert(Payment).values({
+          id: nanoid(),
+          orderId: order.id,
+          provider: "QRIS_MANDIRI",
+          providerRef: mobileQrisReference!,
+          method: "QRIS_MANDIRI",
+          amountIdr: finalTotalIdr,
+          status: "PENDING",
+        }));
+      } catch (qrisErr: any) {
+        console.warn("[m-checkout] QRIS Mandiri charge failed:", qrisErr?.message);
+        const pendingRef = `pending-${order.id}`;
+        await withBusyRetry(() => db.insert(Payment).values({
+          id: nanoid(),
+          orderId: order.id,
+          provider: "QRIS_MANDIRI",
+          providerRef: pendingRef,
+          method: "QRIS",
+          amountIdr: finalTotalIdr,
+          status: "PENDING",
+        }));
+      }
+    } else {
+      const pendingRef = `pending-${order.id}`;
+      await withBusyRetry(() => db.insert(Payment).values({
+        id: nanoid(),
+        orderId: order.id,
+        provider: "IPAYMU",
+        providerRef: pendingRef,
+        method: "QRIS",
+        amountIdr: finalTotalIdr,
+        status: "PENDING",
+      }));
+    }
 
     // KEBIJAKAN FONNTE (owner 20 Sep 2026): Fonnte HANYA untuk OTP sekali seumur
     // hidup. Notifikasi "order confirmed" via WA DIMATIKAN (paritas web checkout;
@@ -734,14 +770,19 @@ export async function POST(req: NextRequest) {
       orderId: order.id,
       orderNumber: order.orderNumber,
       userId: user.id,
-      // Alur: tanpa paymentUrl/reference — charge dibuat saat user klik
-      // bayar pasca-persetujuan (POST /api/orders/[id]/request-payment). APK
-      // mengarahkan ke invoice/tracker bila field ini absen.
-      status: "DESIGN_REVIEW",
+      status: mobileInitialStatus,
       invoiceUrl,
+      amount: finalTotalIdr,
+      uniqueCodeDiscountIdr,
+      qrString: mobileQrisString,
+      reference: mobileQrisReference,
+      expiredAt: mobileQrisExpiredAt,
+      paymentProvider: qrisCfg.active ? "QRIS_MANDIRI" : "IPAYMU",
       discountIdr,
       appliedCoupon,
-      message: "Pesanan masuk antrean review desain (tanpa charge). Link bayar tersedia setelah admin ACC.",
+      message: qrisCfg.active
+        ? "Pesanan dibuat! Silakan scan QRIS Dinamis untuk menyelesaikan pembayaran."
+        : "Pesanan masuk antrean review desain (tanpa charge). Link bayar tersedia setelah admin ACC.",
     });
   } catch (e: any) {
     console.error("Mobile checkout error:", e);

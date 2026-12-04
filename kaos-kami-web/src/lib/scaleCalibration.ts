@@ -763,16 +763,29 @@ export function getDecal3DPlacement(
     const bow = Math.sin(u * Math.PI) * sleeveSpec.bow;
     const posXLeft = sh.x + (cf.x - sh.x) * u - bow;
     const posY = sh.y + (cf.y - sh.y) * u;
-    const posZ = sh.z + (cf.z - sh.z) * u + decalX;
+    const baseZ = sh.z + (cf.z - sh.z) * u;
 
-    // Normal vektor permukaan lengan pada ketinggian u
+    // Bungkus proyektor mengikuti silinder lengan saat digeser ke depan/belakang (decalX):
+    // theta = 0 di sisi luar lengan; +/- ~72 deg saat digeser ke depan/belakang lengan
+    // agar proyeksi tetap menempel di kain lengan dan tidak menghilang saat digeser ke belakang.
+    const maxSleeveX = DECAL_MOVE_LIMITS.sleeveSlideX;
+    const clampedX = Math.max(-maxSleeveX, Math.min(maxSleeveX, decalX));
+    const theta = maxSleeveX > 0 ? (clampedX / maxSleeveX) * (Math.PI * 0.40) : 0;
+    const sleeveRadius = 0.062;
+    const curvedX = posXLeft * sign + sign * sleeveRadius * (1 - Math.cos(theta));
+    const posZ = baseZ + sleeveRadius * Math.sin(theta);
+
+    // Normal vektor permukaan lengan diputar mengikuti lengkung silinder lengan
     const nx = sh.nx + (cf.nx - sh.nx) * u;
     const ny = sh.ny + (cf.ny - sh.ny) * u;
+    const curvedNx = nx * sign * Math.cos(theta);
+    const curvedNy = ny * Math.cos(theta);
+    const curvedNz = Math.sin(theta);
 
-    const rotation = computeEulerFromNormal(nx * sign, ny, 0);
+    const rotation = computeEulerFromNormal(curvedNx, curvedNy, curvedNz);
 
     return {
-      position: [posXLeft * sign, posY, posZ],
+      position: [curvedX, posY, posZ],
       rotation,
       projectionDepth: sleeveSpec.depth,
     };

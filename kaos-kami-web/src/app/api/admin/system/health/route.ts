@@ -2,7 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { headers } from "next/headers";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
-import { sql } from "drizzle-orm";
+import { ShopConfig } from "@/lib/drizzle-schema";
+import { inArray, sql } from "drizzle-orm";
+import { validateStaticQris } from "@/lib/payments/qrisDynamic";
 import { isDevOrTest } from "@/lib/envMode";
 import { resolveFreshRole } from "@/lib/security/authGuard";
 import { checkRateLimitAsync, getClientIp, rateLimitHeaders } from "@/lib/security/rateLimiter";
@@ -147,20 +149,57 @@ export async function GET(req: NextRequest) {
         : "Email opsional: notifikasi utama berjalan via WhatsApp.",
     });
 
-    // 5. Payment Gateway iPaymu (Direct QRIS & VA)
-    const ipaymuVa = process.env.IPAYMU_VA || "";
-    const ipaymuKey = process.env.IPAYMU_API_KEY || "";
-    const isIpaymuConfigured = Boolean(ipaymuVa && ipaymuKey);
-    const ipaymuEnv = (process.env.IPAYMU_ENV || "development").trim();
-    services.push({
-      id: "payment-gateway",
-      name: "Payment Gateway iPaymu (Direct QRIS)",
-      category: "PAYMENT",
-      status: isIpaymuConfigured ? "CONNECTED" : "STANDBY",
-      detail: isIpaymuConfigured
-        ? `Direct QRIS Dinamis & Virtual Account iPaymu aktif (${ipaymuEnv === "production" ? "production" : "sandbox/development"}).`
-        : "Kredensial iPaymu belum dikonfigurasi.",
-    });
+    // 5. Sistem Pembayaran Aktif (QRIS Dinamis Mandiri / Legacy iPaymu)
+    try {
+      const payRows = await db
+        .select()
+        .from(ShopConfig)
+        .where(inArray(ShopConfig.key, ["payment_provider_mode", "qris_static_payload", "qris_mutasi_secret"]));
+      const payMap = new Map(payRows.map((r) => [r.key, r.value]));
+      const activeMode = (payMap.get("payment_provider_mode") || "IPAYMU").toUpperCase();
+      const staticPayload = (payMap.get("qris_static_payload") || "").trim();
+      const mutasiSecret = (payMap.get("qris_mutasi_secret") || process.env.QRIS_MUTASI_SECRET || "").trim();
+
+      if (activeMode === "QRIS_MANDIRI") {
+        const qrisCheck = staticPayload ? validateStaticQris(staticPayload) : null;
+        const payloadOk = Boolean(qrisCheck && qrisCheck.valid);
+        const merchantName = qrisCheck && qrisCheck.valid ? qrisCheck.merchantName : undefined;
+        const secretOk = Boolean(mutasiSecret);
+        services.push({
+          id: "payment-gateway",
+          name: "QRIS Dinamis Mandiri (0% Fee)",
+          category: "PAYMENT",
+          status: payloadOk && secretOk ? "CONNECTED" : payloadOk ? "DEGRADED" : "ERROR",
+          detail: payloadOk && secretOk
+            ? `QRIS Dinamis Mandiri aktif (${merchantName || "Merchant"}) · Auto-mutasi webhook siap.`
+            : payloadOk
+              ? "QRIS statis valid, namun qris_mutasi_secret webhook belum terpasang."
+              : "Payload QRIS statis Mandiri belum diisi atau tidak valid di Pengaturan Admin.",
+        });
+      } else {
+        const ipaymuVa = process.env.IPAYMU_VA || "";
+        const ipaymuKey = process.env.IPAYMU_API_KEY || "";
+        const isIpaymuConfigured = Boolean(ipaymuVa && ipaymuKey);
+        const ipaymuEnv = (process.env.IPAYMU_ENV || "development").trim();
+        services.push({
+          id: "payment-gateway",
+          name: "Payment Gateway (iPaymu Legacy)",
+          category: "PAYMENT",
+          status: isIpaymuConfigured ? "CONNECTED" : "STANDBY",
+          detail: isIpaymuConfigured
+            ? `Mode iPaymu aktif (${ipaymuEnv === "production" ? "production" : "sandbox/development"}).`
+            : "Kredensial iPaymu belum dikonfigurasi.",
+        });
+      }
+    } catch {
+      services.push({
+        id: "payment-gateway",
+        name: "Sistem Pembayaran (QRIS)",
+        category: "PAYMENT",
+        status: "DEGRADED",
+        detail: "Gagal membaca konfigurasi ShopConfig pembayaran.",
+      });
+    }
 
     // 6. Master Logistik 514 Kota & Kabupaten (5 Ekspedisi: Lion, SiCepat, Pos, JNE, J&T)
     services.push({

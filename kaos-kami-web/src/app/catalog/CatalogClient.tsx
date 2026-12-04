@@ -77,33 +77,33 @@ function getApparelSpecs(slug: string) {
   switch (slug) {
     case "hoodie":
       return {
-        fabric: "Cotton Fleece 330 GSM Heavyweight",
-        curing: "Sablon DTF HD Curing Oven (Tahan Cuci 50x+)",
-        fit: "Boxy Oversize Drop-Shoulder Distro Fit",
+        fabric: "Cotton Fleece 330 GSM",
+        curing: "Sablon DTF (Direct to Film)",
+        fit: "Boxy Oversize Drop-Shoulder",
       };
     case "shirt":
       return {
-        fabric: "Micro Taslan Parasut Windproof + Furing Peles",
-        curing: "Sablon DTF High-Density Waterproof",
-        fit: "Street Tactical Cut dengan Kancing Snap Anti Karat",
+        fabric: "Micro Taslan + Furing",
+        curing: "Sablon DTF (Direct to Film)",
+        fit: "Coach Jacket dengan Kancing Snap",
       };
     case "crewneck":
       return {
-        fabric: "French Terry 320 GSM Premium Soft-Touch",
-        curing: "Sablon DTF HD Curing Oven Presisi",
-        fit: "Relaxed Distro Cut dengan Rib Katun Spandex Elastis",
+        fabric: "French Terry 320 GSM",
+        curing: "Sablon DTF (Direct to Film)",
+        fit: "Relaxed Cut dengan Rib Katun",
       };
     case "longsleeve":
       return {
-        fabric: "Katun Combed 24s (190 GSM) Reactive Grade A",
-        curing: "Sablon DTF HD Curing Oven (Tahan Cuci 50x+)",
-        fit: "Lengan Panjang Rib Elastis Standar Ekspor",
+        fabric: "Katun Combed 24s (190 GSM)",
+        curing: "Sablon DTF (Direct to Film)",
+        fit: "Lengan Panjang Rib Elastis",
       };
     default:
       return {
-        fabric: "Katun Combed 24s (190 GSM) Reactive Grade A",
-        curing: "Sablon DTF HD Curing Oven (Tahan Cuci 50x+)",
-        fit: "Jahitan Rantai Pundak & Overdeck 3 Jarum Standar Distro",
+        fabric: "Katun Combed 24s (190 GSM)",
+        curing: "Sablon DTF (Direct to Film)",
+        fit: "Jahitan Rantai Pundak & Overdeck",
       };
   }
 }
@@ -748,7 +748,11 @@ export function CatalogClient() {
                 apparelSlug: canonicalSlugOf(quickViewProduct),
                 description: quickViewProduct.description,
                 sizes: Array.isArray(quickViewProduct.sizes) ? quickViewProduct.sizes : [],
-                frontDecalUrl: quickViewProduct.mockup3D?.frontDecalUrl || null,
+                frontDecalUrl:
+                  quickViewProduct.mockup3D?.frontDecalUrl ||
+                  (quickViewProduct.images?.[0] && !quickViewProduct.images[0].startsWith("/products/")
+                    ? quickViewProduct.images[0]
+                    : null),
                 shopeeUrl: quickViewProduct.shopeeUrl || null,
               } satisfies ProductModalData)
             : null

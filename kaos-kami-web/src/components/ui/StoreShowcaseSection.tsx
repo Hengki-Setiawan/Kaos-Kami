@@ -357,10 +357,10 @@ export const StoreShowcaseSection: React.FC = () => {
             const defaultOpt = sizes.find((s) => s.size === "L" && s.stockQty > 0) || sizes.find((s) => s.stockQty > 0) || sizes[0];
 
             const defaultDescBySlug: Record<string, string> = {
-              hoodie: "Hoodie potongan boxy oversize berbahan Cotton Fleece 330 GSM yang tebal, hangat, dan lembut di kulit dengan sablon DTF HD presisi.",
-              shirt: "Jaket coach berbahan Micro Taslan tahan angin dengan furing sejuk, snap button kokoh, dan sablon DTF tahan air.",
-              crewneck: "Crewneck relaxed fit berbahan French Terry 320 GSM yang sejuk dan terstruktur dengan rib katun elastis serta sablon DTF presisi.",
-              longsleeve: "Kaos lengan panjang berbahan 100% Katun Combed 24s grade distro yang sejuk dan rapi dengan manset rib elastis.",
+              hoodie: "Hoodie potongan boxy oversize berbahan Cotton Fleece 330 GSM yang tebal dan lembut dengan sablon DTF.",
+              shirt: "Jaket coach berbahan Micro Taslan tahan angin dengan furing sejuk, kancing snap, dan sablon DTF.",
+              crewneck: "Crewneck relaxed fit berbahan French Terry 320 GSM yang sejuk dengan rib katun elastis serta sablon DTF.",
+              longsleeve: "Kaos lengan panjang berbahan 100% Katun Combed 24s yang sejuk dengan manset rib elastis.",
             };
 
             uniqueProducts.push({
@@ -378,7 +378,9 @@ export const StoreShowcaseSection: React.FC = () => {
                 defaultDescBySlug[apparelSlug] ||
                 "Koleksi pakaian jadi Kaos Kami dengan bahan katun combed 24s yang sejuk, potongan tegap, dan sablon DTF presisi.",
               sizes,
-              frontDecalUrl: v.mockup3D?.frontDecalUrl || null,
+              frontDecalUrl:
+                v.mockup3D?.frontDecalUrl ||
+                (finalImg && !finalImg.startsWith("/products/") ? finalImg : null),
               mockupSnapshotUrl: v.mockup3D?.mockupSnapshotUrl || null,
               shopeeUrl: v.shopeeUrl || null,
             });

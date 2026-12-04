@@ -151,6 +151,61 @@ function drawCover(src: CanvasImageSource, sw: number, sh: number, dw: number, d
   return canvas;
 }
 
+/**
+ * Potong otomatis pinggiran transparan (alpha <= 8) pada PNG/WebP agar
+ * ukuran cetak (cm), harga DTF, dan resolusi tekstur hanya menghitung area
+ * gambar nyata — bukan ruang kosong transparan.
+ */
+export function trimTransparentCanvas(src: HTMLCanvasElement, paddingPx = 2): HTMLCanvasElement {
+  try {
+    const ctx = src.getContext("2d", { willReadFrequently: true });
+    if (!ctx) return src;
+    const { width: w, height: h } = src;
+    if (w < 4 || h < 4) return src;
+    const data = ctx.getImageData(0, 0, w, h).data;
+
+    let minX = w;
+    let minY = h;
+    let maxX = -1;
+    let maxY = -1;
+
+    for (let y = 0; y < h; y++) {
+      const rowOffset = y * w * 4;
+      for (let x = 0; x < w; x++) {
+        if (data[rowOffset + x * 4 + 3]! > 8) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+
+    // Jika gambar kosong total (semua transparan), biarkan apa adanya
+    if (maxX < minX || maxY < minY) return src;
+
+    const sx = Math.max(0, minX - paddingPx);
+    const sy = Math.max(0, minY - paddingPx);
+    const ex = Math.min(w - 1, maxX + paddingPx);
+    const ey = Math.min(h - 1, maxY + paddingPx);
+    const cw = ex - sx + 1;
+    const ch = ey - sy + 1;
+
+    // Hanya trim bila memang ada margin transparan nyata (>= 2% atau >= 6px)
+    if (cw >= w - 4 && ch >= h - 4) return src;
+
+    const out = document.createElement("canvas");
+    out.width = cw;
+    out.height = ch;
+    const octx = out.getContext("2d");
+    if (!octx) return src;
+    octx.drawImage(src, sx, sy, cw, ch, 0, 0, cw, ch);
+    return out;
+  } catch {
+    return src;
+  }
+}
+
 export function compressImageClient(
   file: File,
   options: CompressImageOptions = {}
@@ -161,19 +216,32 @@ export function compressImageClient(
   return (async (): Promise<CompressImageResult> => {
     const decoded = await decodeFile(file);
     try {
-      const sw = Math.max(1, decoded.w);
-      const sh = Math.max(1, decoded.h);
+      const rawW = Math.max(1, decoded.w);
+      const rawH = Math.max(1, decoded.h);
       const pixels = decoded.kind === "bitmap" ? decoded.bmp : decoded.el;
 
-      // 1. Preview dulu (kanvas kecil) → deteksi alpha di sini (murah).
-      const pv = fitInside(sw, sh, Math.max(64, maxDimension));
-      const previewCanvas = drawCover(pixels, sw, sh, pv.w, pv.h);
+      // 1. Render ke batas master dulu lalu auto-trim pinggiran transparan (untuk non-JPEG)
+      //    agar gambar penuh ketajaman & tidak boros piksel di area transparan.
+      const preMasterSize = fitInside(rawW, rawH, Math.max(maxDimension, masterMaxDimension));
+      let masterCanvas = drawCover(pixels, rawW, rawH, preMasterSize.w, preMasterSize.h);
+      const needsAlphaCheck = file.type !== "image/jpeg" && canvasHasAlpha(masterCanvas);
+      if (needsAlphaCheck) {
+        masterCanvas = trimTransparentCanvas(masterCanvas, 2);
+      }
 
-      // JPEG sumber pasti opaque; selain itu cek piksel (aman untuk PNG/WebP
-      // ber-alpha maupun foto yang di-save .png tanpa transparansi).
+      const sw = masterCanvas.width;
+      const sh = masterCanvas.height;
+
+      // 2. Preview hemat untuk 3D/DB (dari canvas yang sudah ter-trim)
+      const pv = fitInside(sw, sh, Math.max(64, maxDimension));
+      const previewCanvas =
+        pv.w === sw && pv.h === sh
+          ? masterCanvas
+          : drawCover(masterCanvas, sw, sh, pv.w, pv.h);
+
       const needsAlpha = file.type !== "image/jpeg" && canvasHasAlpha(previewCanvas);
 
-      // 2. Format adaptif: transparan (PNG halftone/line-art) → PNG lossless agar
+      // 3. Format adaptif: transparan (PNG halftone/line-art) → PNG lossless agar
       // titik halus tidak rusak oleh kompresi lossy WebP; opaque → WebP / JPEG.
       const format: AdaptiveImageFormat = needsAlpha
         ? "png"
@@ -183,20 +251,13 @@ export function compressImageClient(
 
       const dataUrl = encode(previewCanvas, format, q);
 
-      // 3. Master produksi: file ASLI, downscale aman max 3000px sisi panjang
-      // (3000px @30cm ≈ 254 DPI — di bawah 300 ideal tapi jujur + hemat RAM HP;
-      // badge memakai angka riil ini, bukan klaim 300).
-      const ms = fitInside(sw, sh, Math.max(pv.w, masterMaxDimension));
-      let masterDataUrl: string;
-      let masterWidth = ms.w;
-      let masterHeight = ms.h;
-      if (ms.w === pv.w && ms.h === pv.h) {
-        // File kecil: master = preview (hindari upscale + kerja ganda).
-        masterDataUrl = dataUrl;
-      } else {
-        const masterCanvas = drawCover(pixels, sw, sh, ms.w, ms.h);
-        masterDataUrl = encode(masterCanvas, format, Math.max(q, 0.92));
-      }
+      // 4. Master produksi
+      const masterWidth = sw;
+      const masterHeight = sh;
+      const masterDataUrl =
+        pv.w === sw && pv.h === sh
+          ? dataUrl
+          : encode(masterCanvas, format, Math.max(q, 0.92));
 
       return {
         dataUrl,

@@ -651,7 +651,7 @@ export const DecalGizmo: React.FC<DecalGizmoProps> = ({ surfaceZ }) => {
           />
 
           {/* Rotation Handle (Canva / Figma Stem Style cleanly above top-center) */}
-          <div className="absolute -top-4 left-1/2 -translate-x-1/2 flex flex-col items-center pointer-events-auto">
+          <div className="absolute -top-6 left-1/2 -translate-x-1/2 flex flex-col items-center pointer-events-auto z-20">
             {activeGizmoTool === "rotate" && (
               <div className="mb-0.5 px-1 py-px rounded-full bg-neutral-950/90 border border-brand-accent text-[7px] font-sans font-semibold text-amber-300 shadow-sm whitespace-nowrap pointer-events-none tabular-nums">
                 {activeDecal.rotation}°
@@ -724,11 +724,11 @@ export const DecalGizmo: React.FC<DecalGizmoProps> = ({ surfaceZ }) => {
             ));
           })()}
 
-          {/* Real-world physical dimensions badge (Ultra-slim compact pill) */}
+          {/* Real-world physical dimensions badge (Ultra-slim compact pill positioned clear of bottom corners) */}
           {physicalDims && (
             <div
               style={{ backgroundColor: "rgba(10, 15, 26, 0.85)" }}
-              className={`absolute -bottom-3 left-1/2 -translate-x-1/2 flex items-center gap-1 px-1.5 py-0 rounded-full border text-[6px] font-sans font-medium text-white shadow-xs pointer-events-none whitespace-nowrap select-none tabular-nums leading-tight ${
+              className={`absolute -bottom-6 left-1/2 -translate-x-1/2 flex items-center gap-1 px-1.5 py-0.5 rounded-full border text-[6px] font-sans font-medium text-white shadow-xs pointer-events-none whitespace-nowrap select-none tabular-nums leading-tight ${
                 seamAdvisory.isOverSeam
                   ? "border-amber-400/80 text-amber-200"
                   : "border-white/15 text-neutral-200"

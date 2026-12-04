@@ -322,7 +322,7 @@ export function ThermalShippingLabelModal({ order, onClose }: ThermalShippingLab
 
           {/* Feedback Status Bluetooth */}
           {bluetoothStatus && (
-            <div className="px-3 py-2 rounded-xl bg-zinc-900 border border-zinc-700 text-xs font-mono text-zinc-200 flex items-center gap-2">
+            <div className="px-3 py-2 rounded-xl bg-surface border border-border-subtle text-xs font-mono text-text-primary flex items-center gap-2">
               {bluetoothLoading ? <Loader2 size={14} className="animate-spin text-[#FF6B35]" /> : <AlertCircle size={14} className="text-blue-400" />}
               <span>{bluetoothStatus}</span>
             </div>

@@ -88,7 +88,7 @@ export function OrderAdminActions({
       if (res?.message) setMsg(res.message);
       if (res?.synced) router.refresh();
     } catch (e: any) {
-      setMsg(e?.message || "Gagal sinkronisasi iPaymu");
+      setMsg(e?.message || "Gagal sinkronisasi status pembayaran");
     } finally {
       setBusyAction(null);
     }
@@ -300,11 +300,11 @@ export function OrderAdminActions({
           <button
             onClick={() => void syncIpaymu()}
             disabled={busyAction !== null}
-            title="Sinkronisasi status transaksi langsung dari gateway iPaymu"
+            title="Sinkronisasi status transaksi pembayaran"
             className="px-3.5 py-1.5 rounded-xl bg-blue-500/15 border border-blue-500/40 text-blue-700 dark:text-blue-300 font-bold uppercase tracking-wider text-[11px] hover:bg-blue-500/25 disabled:opacity-50 transition-colors flex items-center gap-1.5 cursor-pointer"
           >
             <RefreshCw size={12} className={busyAction === "sync" ? "animate-spin" : ""} />
-            <span>{busyAction === "sync" ? "Memeriksa…" : "Cek iPaymu"}</span>
+            <span>{busyAction === "sync" ? "Memeriksa…" : "Cek Status Bayar"}</span>
           </button>
         </div>
       )}

@@ -11,7 +11,7 @@ import { ApparelSlugSchema } from "@/lib/schemas/design";
 
 const AutosaveDecalSchema = z.object({
   id: z.string().max(64),
-  url: z.string().max(500_000).default(""),
+  url: z.string().max(2_500_000).default(""),
   name: z.string().default("Grafis"),
   targetSide: z.enum(["front", "back", "left_sleeve", "right_sleeve", "side_left", "side_right", "hood"]),
   x: z.number().min(-0.75).max(0.75),
@@ -23,6 +23,13 @@ const AutosaveDecalSchema = z.object({
     .object({
       w: z.number().int().positive().max(8000),
       h: z.number().int().positive().max(8000),
+    })
+    .optional(),
+  textMetadata: z
+    .object({
+      text: z.string().max(500),
+      fontId: z.string().max(64),
+      color: z.string().max(32),
     })
     .optional(),
 });

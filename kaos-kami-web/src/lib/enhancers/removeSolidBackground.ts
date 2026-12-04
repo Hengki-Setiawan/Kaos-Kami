@@ -1,3 +1,5 @@
+import { trimTransparentCanvas } from "./compressImage";
+
 /**
  * Instant Canvas background remover (<10ms untuk foto HP, 0KB bundle).
  *
@@ -120,7 +122,8 @@ export function removeSolidBackground(
         // Tak ada yang terhapus dari tepi = background bukan solid tepi;
         // JANGAN hapus apa-apa (lebih aman daripada melubangi gambar).
         if (removed === 0) {
-          resolve(canvas.toDataURL("image/png"));
+          const trimmed = trimTransparentCanvas(canvas, 2);
+        resolve(trimmed.toDataURL("image/png"));
           return;
         }
 
@@ -196,7 +199,8 @@ export function removeSolidBackground(
           ctx.putImageData(sharp, 0, 0);
         }
 
-        resolve(canvas.toDataURL("image/png"));
+        const trimmed = trimTransparentCanvas(canvas, 2);
+        resolve(trimmed.toDataURL("image/png"));
       } catch (err) {
         reject(err);
       }

@@ -136,10 +136,10 @@ export default function TermsPage() {
                 Seluruh pesanan sablon custom bersifat <em>Made-to-Order</em> (diproduksi khusus atas permintaan Anda) dan mewajibkan pembayaran penuh (100% pre-paid).
               </li>
               <li>
-                Transaksi pembayaran diproses melalui iPaymu Payment Gateway (QRIS Nasional & Bank Transfer) yang terlisensi resmi Bank Indonesia (QRIS Nasional, Virtual Account Mandiri, BCA, BNI, BRI, Permata, atau e-Wallet).
+                Transaksi pembayaran diproses melalui QRIS Dinamis Resmi Bank Indonesia yang dapat dibayar dari seluruh e-Wallet dan mobile banking (Mandiri, BCA, BRI, BNI, DANA, GoPay, OVO, ShopeePay).
               </li>
               <li>
-                Pesanan baru akan masuk ke antrean produksi (status <code>PROCESSING</code>) setelah pembayaran terkonfirmasi otomatis oleh sistem payment gateway.
+                Pesanan baru akan masuk ke antrean produksi (status <code>PROCESSING</code>) setelah pembayaran terkonfirmasi oleh sistem pembayaran.
               </li>
             </ul>
           </section>

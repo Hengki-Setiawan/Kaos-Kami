@@ -697,7 +697,9 @@ export const CustomizerDrawer: React.FC = () => {
               const prev = map[k];
               if (!prev) {
                 map[k] = val;
-              } else if (!isAlias && val.stockQty > 0 && prev.stockQty <= 0) {
+              } else if (!isAlias && val.stockQty > prev.stockQty) {
+                map[k] = val;
+              } else if (isAlias && prev.stockQty <= 0 && val.stockQty > 0) {
                 map[k] = val;
               }
             };

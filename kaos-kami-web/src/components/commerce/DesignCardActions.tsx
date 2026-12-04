@@ -1,9 +1,10 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
-import { Edit2, Trash2, MoreHorizontal, Download } from "lucide-react";
+import { Edit2, Trash2, MoreHorizontal, Download, X } from "lucide-react";
 
 /** Aksi kartu desain: ganti nama + unduh + hapus (milik sendiri). Tanpa prompt/confirm native. */
 export function DesignCardActions({
@@ -189,19 +190,29 @@ export function DesignCardActions({
       )}
       {msg && <p className="w-full font-mono text-[11px] text-amber-400 mt-1">{msg}</p>}
 
-      {renaming && (
+      {renaming && typeof document !== "undefined" && createPortal(
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 backdrop-blur-xs p-4"
           onClick={() => setRenaming(false)}
           role="dialog"
           aria-modal="true"
           aria-label="Ganti nama desain"
         >
           <div
-            className="w-full max-w-sm rounded-2xl bg-surface border border-border-subtle p-5 space-y-3"
+            className="w-full max-w-sm max-h-[90vh] overflow-y-auto rounded-2xl bg-surface border border-border-subtle p-5 space-y-3 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <h3 className="font-sans font-bold text-base uppercase text-text-primary">Ganti nama desain</h3>
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="font-sans font-bold text-base uppercase text-text-primary">Ganti nama desain</h3>
+              <button
+                type="button"
+                onClick={() => setRenaming(false)}
+                aria-label="Tutup modal ganti nama"
+                className="p-1 rounded-lg text-text-muted hover:text-text-primary hover:bg-surface-elevated cursor-pointer"
+              >
+                <X size={16} />
+              </button>
+            </div>
             <input
               value={nextTitle}
               onChange={(e) => setNextTitle(e.target.value.slice(0, 60))}
@@ -215,21 +226,24 @@ export function DesignCardActions({
             />
             <div className="flex gap-2">
               <button
+                type="button"
                 onClick={() => setRenaming(false)}
-                className="flex-1 py-2.5 rounded-xl bg-surface border border-border-subtle text-text-primary font-bold text-xs uppercase"
+                className="flex-1 py-2.5 rounded-xl bg-surface border border-border-subtle text-text-primary font-bold text-xs uppercase cursor-pointer"
               >
                 Batal
               </button>
               <button
+                type="button"
                 onClick={doRename}
                 disabled={busy}
-                className="flex-1 py-2.5 rounded-xl bg-brand-accent text-canvas font-bold text-xs uppercase disabled:opacity-50"
+                className="flex-1 py-2.5 rounded-xl bg-brand-accent text-white font-bold text-xs uppercase disabled:opacity-50 cursor-pointer"
               >
                 Simpan
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       <ConfirmDialog

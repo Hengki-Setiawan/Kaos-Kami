@@ -438,7 +438,7 @@ export const LocationPickerModal: React.FC<LocationPickerModalProps> = ({
         )}
 
         {/* Map Canvas */}
-        <div className="flex-1 w-full h-full relative z-10 bg-neutral-900">
+        <div className="flex-1 w-full h-full relative z-10 bg-slate-100 dark:bg-neutral-900">
           <div ref={mapContainerRef} className="w-full h-full" />
         </div>
 

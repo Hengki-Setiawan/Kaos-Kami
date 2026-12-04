@@ -219,7 +219,7 @@ export const Showcase3DOrbitViewer: React.FC<Showcase3DOrbitViewerProps> = ({
   const isDark = bgTheme === "dark";
 
   const renderCanvas = (fs = false) => (
-    <div className="relative w-full h-full cursor-grab active:cursor-grabbing select-none">
+    <div className="relative flex-1 w-full h-full min-h-[280px] cursor-grab active:cursor-grabbing select-none">
       <Canvas
         camera={{ position: [0, 0, 2.30], fov: 38 }}
         dpr={[1, 2]}
@@ -363,8 +363,8 @@ export const Showcase3DOrbitViewer: React.FC<Showcase3DOrbitViewerProps> = ({
     <>
       {/* Standard In-Modal 3D Card (Frameless studio surface) */}
       <div
-        className={`relative w-full aspect-[4/5] rounded-2xl overflow-hidden transition-colors duration-300 flex flex-col ${
-          className || "min-h-[340px] md:min-h-[420px]"
+        className={`relative w-full rounded-2xl overflow-hidden transition-colors duration-300 flex flex-col ${
+          className || "aspect-[4/5] min-h-[340px] md:min-h-[420px]"
         } ${
           isDark
             ? "bg-gradient-to-b from-[#1f2430] to-[#11141c]"

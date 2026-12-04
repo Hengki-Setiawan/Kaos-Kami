@@ -655,7 +655,7 @@ export function UserOrderTrackerLive({
     printHeightCm: remoteH,
     status: effectiveStatus,
     totalAmount: remote.totalIdr || 0,
-    paymentMethod: paymentUrl ? 'iPaymu/QRIS' : remote.paymentMethod || '-',
+    paymentMethod: paymentUrl ? 'QRIS' : remote.paymentMethod || '-',
     deliveryMethod: remote.deliveryMethod || 'Makassar',
     createdAt: remote.updatedAt,
     reviewNote: remoteNote,

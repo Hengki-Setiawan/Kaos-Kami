@@ -69,7 +69,7 @@ export function ComplaintForm({ orderId }: { orderId: string }) {
             aria-pressed={category === c.id}
             className={`text-left px-3 py-2 rounded-lg border text-[11px] font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] ${
               category === c.id
-                ? "bg-amber-500/15 border-amber-500 text-amber-300"
+                ? "bg-amber-500/15 border-amber-500 text-amber-700 dark:text-amber-300"
                 : "bg-canvas border-border-subtle text-text-muted hover:text-text-primary"
             }`}
           >
@@ -102,7 +102,7 @@ export function ComplaintForm({ orderId }: { orderId: string }) {
           Batal
         </button>
       </div>
-      {result && <p className="text-[11px] text-amber-300">{result}</p>}
+      {result && <p className="text-[11px] text-amber-700 dark:text-amber-300">{result}</p>}
     </div>
   );
 }

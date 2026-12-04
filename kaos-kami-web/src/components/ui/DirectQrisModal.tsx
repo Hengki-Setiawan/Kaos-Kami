@@ -456,7 +456,7 @@ export const DirectQrisModal: React.FC<DirectQrisModalProps> = ({
               rel="noopener noreferrer"
               className="w-full h-10 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-sans font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors shadow-xs"
             >
-              <span>Bayar via Halaman Resmi iPaymu (VA / E-Wallet / QRIS)</span>
+              <span>Buka Halaman Pembayaran (VA / E-Wallet / QRIS)</span>
               <ExternalLink size={13} />
             </a>
           )}

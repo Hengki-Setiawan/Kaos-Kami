@@ -63,47 +63,47 @@ function getApparelSpecs(slug: string) {
     case "hoodie":
       return {
         label: "Hoodie Heavyweight",
-        fabric: "Cotton Fleece 330 GSM Heavyweight",
-        curing: "Sablon DTF HD Curing Oven",
-        fit: "Boxy Oversize Drop-Shoulder Fit",
+        fabric: "Cotton Fleece 330 GSM",
+        curing: "Sablon DTF (Direct to Film)",
+        fit: "Boxy Oversize Drop-Shoulder",
         description:
-          "Hoodie potongan boxy oversize berbahan Cotton Fleece 330 GSM yang tebal, hangat, dan lembut di kulit dengan sablon DTF HD presisi.",
+          "Hoodie potongan boxy oversize berbahan Cotton Fleece 330 GSM yang tebal dan lembut dengan sablon DTF.",
       };
     case "shirt":
       return {
         label: "Coach Jacket",
-        fabric: "Micro Taslan Windproof + Furing",
-        curing: "Sablon DTF High-Density Waterproof",
-        fit: "Street Tactical Cut dengan Snap Button",
+        fabric: "Micro Taslan + Furing",
+        curing: "Sablon DTF (Direct to Film)",
+        fit: "Coach Jacket dengan Kancing Snap",
         description:
-          "Jaket coach berbahan Micro Taslan tahan angin dengan furing sejuk, kancing snap kokoh, dan sablon DTF tahan air.",
+          "Jaket coach berbahan Micro Taslan tahan angin dengan furing sejuk, kancing snap, dan sablon DTF.",
       };
     case "crewneck":
       return {
         label: "Crewneck Sweater",
-        fabric: "French Terry 320 GSM Soft-Touch",
-        curing: "Sablon DTF HD Curing Oven",
-        fit: "Relaxed Cut dengan Rib Katun Elastis",
+        fabric: "French Terry 320 GSM",
+        curing: "Sablon DTF (Direct to Film)",
+        fit: "Relaxed Cut dengan Rib Katun",
         description:
-          "Crewneck potongan relaxed berbahan French Terry 320 GSM yang sejuk dan rapi dengan rib katun elastis serta sablon DTF presisi.",
+          "Crewneck potongan relaxed berbahan French Terry 320 GSM yang sejuk dengan rib katun elastis dan sablon DTF.",
       };
     case "longsleeve":
       return {
         label: "Kaos Lengan Panjang",
-        fabric: "Katun Combed 24s (190 GSM) Grade A",
-        curing: "Sablon DTF HD Curing Oven",
+        fabric: "Katun Combed 24s (190 GSM)",
+        curing: "Sablon DTF (Direct to Film)",
         fit: "Lengan Panjang Rib Elastis",
         description:
-          "Kaos lengan panjang berbahan 100% Katun Combed 24s grade distro yang sejuk untuk iklim tropis dengan sablon DTF presisi.",
+          "Kaos lengan panjang berbahan 100% Katun Combed 24s yang sejuk dengan sablon DTF.",
       };
     default:
       return {
         label: "Kaos Combed 24s",
-        fabric: "Katun Combed 24s (190 GSM) Grade A",
-        curing: "Sablon DTF HD Curing Oven",
-        fit: "Regular Streetwear Fit",
+        fabric: "Katun Combed 24s (190 GSM)",
+        curing: "Sablon DTF (Direct to Film)",
+        fit: "Regular Fit",
         description:
-          "Kaos distro berbahan 100% Katun Combed 24s yang sejuk, jatuh tegap, dan dicetak dengan sablon DTF HD presisi.",
+          "Kaos berbahan 100% Katun Combed 24s yang sejuk, jatuh rapi, dan dicetak dengan sablon DTF.",
       };
   }
 }
@@ -273,7 +273,7 @@ export function ProductDetailModal({
             </div>
 
             <div
-              className="relative aspect-[4/5] w-full max-h-[310px] sm:max-h-[350px] rounded-2xl overflow-hidden bg-canvas/70 flex items-center justify-center"
+              className="relative w-full h-[320px] sm:h-[360px] rounded-2xl overflow-hidden bg-canvas/70 flex items-center justify-center"
               data-lenis-prevent="true"
               onWheel={(e) => {
                 e.stopPropagation();
@@ -294,8 +294,13 @@ export function ProductDetailModal({
                   <Showcase3DOrbitViewer
                     apparelSlug={product.apparelSlug}
                     colorHex={product.colorHex}
-                    frontDecalUrl={product.frontDecalUrl || null}
-                    className="h-full min-h-0 border-none rounded-none"
+                    frontDecalUrl={
+                      product.frontDecalUrl ||
+                      (product.images[0] && !product.images[0].startsWith("/products/")
+                        ? product.images[0]
+                        : null)
+                    }
+                    className="h-full min-h-[320px] sm:min-h-[360px] border-none rounded-none"
                   />
                 </div>
               )}

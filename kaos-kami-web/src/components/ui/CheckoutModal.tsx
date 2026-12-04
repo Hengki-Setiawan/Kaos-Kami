@@ -1018,8 +1018,8 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
               Total: Rp {paymentFallbackOrder.amountIdr.toLocaleString("id-ID")}
             </p>
           </div>
-          <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/25 text-xs text-red-400 text-left leading-relaxed">
-            <strong>Penyebab iPaymu:</strong> {paymentFallbackOrder.error}
+          <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/25 text-xs text-red-600 dark:text-red-400 text-left leading-relaxed">
+            <strong>Keterangan Pembayaran:</strong> {paymentFallbackOrder.error}
           </div>
           <div className="space-y-2 pt-1">
             <Link
@@ -1526,11 +1526,11 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                         {gpsCoords ? (
                           <div className="rounded-xl overflow-hidden border border-emerald-500/30 bg-emerald-500/5 space-y-2 animate-fadeIn p-2.5">
                             <div className="flex items-center justify-between text-xs">
-                              <span className="font-bold text-emerald-400 flex items-center gap-1.5">
-                                <MapPin size={13} className="text-emerald-400" />
+                              <span className="font-bold text-emerald-700 dark:text-emerald-400 flex items-center gap-1.5">
+                                <MapPin size={13} className="text-emerald-700 dark:text-emerald-400" />
                                 <span>Peta OpenStreetMap (OSM) Terkunci</span>
                               </span>
-                              <span className="font-mono text-[10px] text-emerald-300 font-bold bg-emerald-500/20 px-2 py-0.5 rounded">
+                              <span className="font-mono text-[10px] text-emerald-800 dark:text-emerald-300 font-bold bg-emerald-500/20 px-2 py-0.5 rounded">
                                 {gpsCoords.lat.toFixed(5)}, {gpsCoords.lon.toFixed(5)}
                               </span>
                             </div>
@@ -2028,15 +2028,15 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                   </div>
                 </div>
 
-                {/* Pilihan Kanal Pembayaran Resmi iPaymu (Produk Ready Stock) */}
+                {/* Pilihan Kanal Pembayaran Resmi (Produk Ready Stock) */}
                 {!isCustomOrder && !adminBypassActive && (
                   <div className="p-4 rounded-2xl bg-white dark:bg-[#161922] border border-slate-200/80 dark:border-white/10 space-y-2.5 font-sans text-xs">
                     <div className="flex items-center justify-between">
                       <span className="font-semibold text-slate-800 dark:text-slate-200">
-                        Metode Pembayaran Resmi (iPaymu)
+                        Metode Pembayaran QRIS
                       </span>
-                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-600 dark:text-indigo-400">
-                        Terintegrasi iPaymu v2
+                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400">
+                        QRIS Resmi BI
                       </span>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -2049,9 +2049,9 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                             : "bg-slate-50 dark:bg-surface border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300"
                         }`}
                       >
-                        <div className="font-bold text-xs">QRIS Instan (Langsung)</div>
+                        <div className="font-bold text-xs">QRIS Dinamis (Langsung)</div>
                         <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">
-                          Scan langsung di website (DANA, GoPay, OVO, BCA, BRI)
+                          Scan langsung di website (Mandiri, BCA, BRI, DANA, GoPay, OVO)
                         </div>
                       </button>
                       <button
@@ -2063,9 +2063,9 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                             : "bg-slate-50 dark:bg-surface border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300"
                         }`}
                       >
-                        <div className="font-bold text-xs">Halaman iPaymu (VA / Bank / QRIS)</div>
+                        <div className="font-bold text-xs">Halaman Pembayaran Alternatif</div>
                         <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">
-                          Redirect resmi iPaymu (Virtual Account, Alfamart, E-Wallet)
+                          Buka halaman pembayaran eksternal (VA / Bank / E-Wallet)
                         </div>
                       </button>
                     </div>
@@ -2236,7 +2236,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                         <CreditCard size={15} />
                         <span>
                           {paymentMode === "redirect"
-                            ? "Bayar via Halaman Resmi iPaymu"
+                            ? "Buka Halaman Pembayaran"
                             : "Bayar Sekarang via QRIS"}
                         </span>
                         <ArrowRight size={14} />
@@ -2252,8 +2252,8 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                           : isCustomOrder
                             ? "Verifikasi desain workshop · Tagihan QRIS aktif setelah ACC"
                             : paymentMode === "redirect"
-                              ? "Diproses oleh iPaymu Payment Gateway · VA Bank, QRIS, Alfamart & E-Wallet"
-                              : "QRIS Dinamis Resmi BI via iPaymu · Scan dari semua e-wallet & mobile banking"}
+                              ? "Pembayaran aman terverifikasi · VA Bank, QRIS & E-Wallet"
+                              : "QRIS Dinamis Resmi BI · Scan dari semua e-wallet & mobile banking"}
                       </span>
                     </p>
                     <div className="text-center pt-1">

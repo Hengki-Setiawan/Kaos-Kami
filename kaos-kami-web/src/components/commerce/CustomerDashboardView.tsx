@@ -182,6 +182,10 @@ const STATUS_DISPLAY: Record<string, { label: string; cls: string }> = {
     label: "Dibatalkan",
     cls: "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/25",
   },
+  REJECTED: {
+    label: "Ditolak Workshop",
+    cls: "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/25",
+  },
   REFUNDED: {
     label: "Dana Dikembalikan",
     cls: "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/25",
@@ -195,6 +199,7 @@ function getDeliveryLabel(method: string): string {
     case "FREE_MAKASSAR":
       return "Gratis Antar Makassar";
     case "EXPEDITION":
+    case "EXPEDITION_MANUAL":
     case "NATIONAL":
       return "Ekspedisi Luar Kota";
     default:
@@ -1093,7 +1098,13 @@ export function CustomerDashboardView({
               </div>
               <button
                 type="button"
-                onClick={() => setNotifOpen(false)}
+                onClick={() => {
+                  setNotifOpen(false);
+                  try {
+                    const seenAt = Number(localStorage.getItem("kaoskami_notif_seen") || 0);
+                    if (seenAt > 0) setUnreadNotifCount(0);
+                  } catch {}
+                }}
                 className="p-1.5 rounded-lg hover:bg-surface-elevated text-text-muted hover:text-text-primary cursor-pointer"
                 aria-label="Tutup notifikasi"
               >
@@ -1118,7 +1129,7 @@ export function CustomerDashboardView({
           aria-label="Pesan desain langsung"
         >
           <div
-            className="w-full max-w-md rounded-2xl bg-surface border border-border-subtle p-5 shadow-2xl space-y-4"
+            className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl bg-surface border border-border-subtle p-5 shadow-2xl space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between pb-3 border-b border-border-subtle">
@@ -1129,6 +1140,7 @@ export function CustomerDashboardView({
               <button
                 type="button"
                 onClick={() => setOrderingDesign(null)}
+                aria-label="Tutup modal pesan desain"
                 className="p-1 rounded-lg hover:bg-surface-elevated text-text-muted hover:text-text-primary cursor-pointer"
               >
                 <X size={15} />
@@ -1259,7 +1271,7 @@ export function CustomerDashboardView({
           aria-label={`Pratinjau desain ${previewDesign.title}`}
         >
           <div
-            className="w-full max-w-md rounded-2xl bg-surface border border-border-subtle p-5 shadow-2xl space-y-3"
+            className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl bg-surface border border-border-subtle p-5 shadow-2xl space-y-3"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between pb-2 border-b border-border-subtle">
@@ -1272,6 +1284,7 @@ export function CustomerDashboardView({
               <button
                 type="button"
                 onClick={() => setPreviewDesign(null)}
+                aria-label="Tutup pratinjau desain"
                 className="p-1 rounded-lg hover:bg-surface-elevated text-text-muted hover:text-text-primary cursor-pointer"
               >
                 <X size={15} />

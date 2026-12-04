@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import {
   MapPin,
@@ -686,9 +687,15 @@ export function AddressBook({
       {/* ======================================================= */}
       {/* MODAL FORM: TAMBAH & UBAH ALAMAT (DENGAN GPS)          */}
       {/* ======================================================= */}
-      {isModalOpen && (
+      {isModalOpen && typeof document !== "undefined" && createPortal(
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={editingAddr ? "Ubah Alamat Pengiriman" : "Tambah Alamat Baru"}
           className={`fixed inset-0 ${Z_CLASS_MODAL} flex items-center justify-center p-3 sm:p-4 md:p-6 bg-canvas/75 dark:bg-black/85 backdrop-blur-md animate-fadeIn overflow-y-auto`}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") setIsModalOpen(false);
+          }}
           onClick={(e) => {
             if (e.target === e.currentTarget) setIsModalOpen(false);
           }}
@@ -711,6 +718,7 @@ export function AddressBook({
 
               <button
                 type="button"
+                aria-label="Tutup modal alamat"
                 onClick={() => setIsModalOpen(false)}
                 className="p-1.5 rounded-lg text-text-muted hover:text-text-primary hover:bg-surface-elevated transition-colors cursor-pointer"
               >
@@ -764,14 +772,14 @@ export function AddressBook({
               </div>
 
                 {gpsSuccessNotice && (
-                  <div className="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-[11px] font-sans flex items-start gap-1.5">
+                  <div className="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-400 text-[11px] font-sans flex items-start gap-1.5">
                     <Check size={14} className="shrink-0 mt-0.5" />
                     <span>{gpsSuccessNotice}</span>
                   </div>
                 )}
 
               {formError && (
-                <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-400 text-xs">
+                <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-600 dark:text-red-400 text-xs">
                   {formError}
                 </div>
               )}
@@ -789,7 +797,7 @@ export function AddressBook({
                       onClick={() => setLabel(preset)}
                       className={`py-1 px-3 rounded-lg text-xs font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] border cursor-pointer ${
                         label.toLowerCase() === preset.toLowerCase()
-                          ? "bg-brand-accent text-canvas border-brand-accent"
+                          ? "bg-brand-accent text-white border-brand-accent"
                           : "bg-surface-elevated border-border-subtle text-text-muted hover:text-text-primary"
                       }`}
                     >
@@ -971,7 +979,8 @@ export function AddressBook({
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* Dialog Konfirmasi Hapus */}

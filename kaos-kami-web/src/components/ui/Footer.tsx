@@ -210,25 +210,9 @@ export const Footer: React.FC = () => {
               &copy; {new Date().getFullYear()} Kaos Kami Makassar.
             </span>
             <span className="hidden sm:inline text-border-subtle/80">&bull;</span>
-            <div className="flex items-center gap-1.5">
-              <a
-                href="https://ipaymu.com"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 py-0.5 px-2 rounded-lg bg-white dark:bg-white/95 border border-border-subtle hover:border-brand-accent/60 shadow-2xs transition-[color,background-color,border-color,opacity,transform,box-shadow] group"
-                title="Didukung Resmi oleh PT Inti Prima Mandiri Utama (iPaymu Payment Gateway)"
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src="/brand/ipaymu-color.png"
-                  alt="iPaymu Gateway"
-                  className="h-3.5 w-auto object-contain transition-transform group-hover:scale-105"
-                />
-                <span className="text-[9px] font-bold text-slate-800 border-l border-slate-200 pl-1.5">
-                  Verified
-                </span>
-              </a>
-            </div>
+            <span className="inline-flex items-center gap-1.5 py-0.5 px-2.5 rounded-lg bg-surface border border-border-subtle text-[10px] font-semibold text-text-primary">
+              QRIS Dinamis Resmi BI
+            </span>
           </div>
 
           {/* Right: WITA & Back to top */}
