@@ -26,7 +26,11 @@ import {
   ShieldCheck,
   AlertCircle,
   UserCheck,
+  LogOut,
+  Settings,
+  KeyRound,
 } from "lucide-react";
+import { signOut, authClient } from "@/lib/auth-client";
 import { useCartStore } from "@/store/useCartStore";
 import { ReorderButton } from "@/components/commerce/ReorderButton";
 import { DesignCardActions } from "@/components/commerce/DesignCardActions";
@@ -451,6 +455,23 @@ export function CustomerDashboardView({
             <Sparkles size={14} />
             <span>Buat Desain</span>
           </Link>
+
+          <button
+            type="button"
+            onClick={async () => {
+              try {
+                await signOut();
+              } finally {
+                window.location.href = "/";
+              }
+            }}
+            aria-label="Keluar dari akun"
+            title="Keluar dari akun"
+            className="px-3 py-2.5 rounded-xl bg-canvas border border-border-subtle hover:border-red-500/40 hover:text-red-500 text-text-muted text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
+          >
+            <LogOut size={14} />
+            <span className="hidden md:inline">Keluar</span>
+          </button>
         </div>
       </section>
 
@@ -583,9 +604,9 @@ export function CustomerDashboardView({
               : "border-transparent text-text-muted hover:text-text-primary"
           }`}
         >
-          <MapPin size={14} className="shrink-0" />
-          <span className="sm:hidden">Akun & Alamat</span>
-          <span className="hidden sm:inline">Akun, Alamat & Voucher</span>
+          <Settings size={14} className="shrink-0" />
+          <span className="sm:hidden">Pengaturan</span>
+          <span className="hidden sm:inline">Pengaturan Akun</span>
         </button>
       </nav>
 
@@ -1039,6 +1060,8 @@ export function CustomerDashboardView({
             </div>
             <VoucherShelf />
           </section>
+
+          <AccountPasswordCard />
         </div>
       )}
 
@@ -1383,5 +1406,131 @@ export function CustomerDashboardView({
         document.body
       )}
     </div>
+  );
+}
+
+function AccountPasswordCard() {
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [status, setStatus] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setStatus(null);
+    if (newPassword.length < 8) {
+      setStatus({ type: "err", text: "Kata sandi baru minimal 8 karakter." });
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setStatus({ type: "err", text: "Konfirmasi kata sandi baru tidak cocok." });
+      return;
+    }
+    setSaving(true);
+    try {
+      const res = await authClient.changePassword({
+        currentPassword,
+        newPassword,
+        revokeOtherSessions: false,
+      });
+      if ((res as any)?.error) {
+        setStatus({
+          type: "err",
+          text: (res as any).error.message || "Gagal mengubah kata sandi. Periksa sandi lama Anda.",
+        });
+      } else {
+        setStatus({ type: "ok", text: "Kata sandi berhasil diperbarui." });
+        setCurrentPassword("");
+        setNewPassword("");
+        setConfirmPassword("");
+      }
+    } catch (err: any) {
+      setStatus({ type: "err", text: err?.message || "Gagal mengubah kata sandi." });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <section aria-label="Keamanan & Kata Sandi" className="p-5 rounded-2xl bg-surface border border-border-subtle space-y-4">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 text-text-primary font-bold text-sm">
+          <KeyRound size={15} className="text-brand-accent" />
+          <span>Keamanan &amp; Kata Sandi</span>
+        </div>
+        <button
+          type="button"
+          onClick={async () => {
+            try {
+              await signOut();
+            } finally {
+              window.location.href = "/";
+            }
+          }}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-red-500/10 border border-red-500/25 text-red-500 text-xs font-semibold hover:bg-red-500/20 cursor-pointer transition-colors"
+        >
+          <LogOut size={13} />
+          <span>Keluar dari Akun</span>
+        </button>
+      </div>
+
+      <form onSubmit={handleSubmit} className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+        <div>
+          <label className="block text-[11px] font-medium text-text-muted mb-1">Kata Sandi Lama</label>
+          <input
+            type="password"
+            required
+            value={currentPassword}
+            onChange={(e) => setCurrentPassword(e.target.value)}
+            placeholder="••••••••"
+            className="w-full px-3 py-2 rounded-xl bg-canvas border border-border-subtle text-text-primary focus:outline-none focus:border-brand-accent"
+          />
+        </div>
+        <div>
+          <label className="block text-[11px] font-medium text-text-muted mb-1">Kata Sandi Baru (min. 8)</label>
+          <input
+            type="password"
+            required
+            minLength={8}
+            value={newPassword}
+            onChange={(e) => setNewPassword(e.target.value)}
+            placeholder="••••••••"
+            className="w-full px-3 py-2 rounded-xl bg-canvas border border-border-subtle text-text-primary focus:outline-none focus:border-brand-accent"
+          />
+        </div>
+        <div>
+          <label className="block text-[11px] font-medium text-text-muted mb-1">Ulangi Kata Sandi Baru</label>
+          <input
+            type="password"
+            required
+            minLength={8}
+            value={confirmPassword}
+            onChange={(e) => setConfirmPassword(e.target.value)}
+            placeholder="••••••••"
+            className="w-full px-3 py-2 rounded-xl bg-canvas border border-border-subtle text-text-primary focus:outline-none focus:border-brand-accent"
+          />
+        </div>
+
+        <div className="sm:col-span-3 flex flex-wrap items-center justify-between gap-2 pt-1">
+          {status ? (
+            <span className={`text-xs font-medium ${status.type === "ok" ? "text-emerald-500" : "text-red-500"}`}>
+              {status.text}
+            </span>
+          ) : (
+            <span className="text-[11px] text-text-muted">
+              Jika Anda login dengan Google dan belum memiliki kata sandi, gunakan Lupa Password di halaman login untuk menyetel sandi baru.
+            </span>
+          )}
+          <button
+            type="submit"
+            disabled={saving}
+            className="px-4 py-2 rounded-xl bg-brand-accent text-white font-semibold text-xs hover:brightness-110 disabled:opacity-50 cursor-pointer transition-all"
+          >
+            {saving ? "Menyimpan..." : "Simpan Kata Sandi"}
+          </button>
+        </div>
+      </form>
+    </section>
   );
 }

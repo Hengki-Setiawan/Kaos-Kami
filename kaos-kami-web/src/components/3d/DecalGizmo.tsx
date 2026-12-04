@@ -644,7 +644,7 @@ export const DecalGizmo: React.FC<DecalGizmoProps> = ({ surfaceZ }) => {
             tabIndex={0}
             aria-label="Geser sablon"
             onPointerDown={onMoveDown}
-            className={`absolute inset-0 touch-none ${
+            className={`absolute inset-0 z-10 touch-none ${
               activeGizmoTool === "move" ? "cursor-grabbing" : "cursor-grab"
             }`}
             title="Klik & geser untuk memindahkan posisi sablon (Otomatis beralih ke samping/lengan saat digeser ke tepi)"
@@ -677,47 +677,52 @@ export const DecalGizmo: React.FC<DecalGizmoProps> = ({ surfaceZ }) => {
             <div className="w-px h-1.5 bg-brand-accent/60" />
           </div>
 
-          {/* 4 Corner Resize Handles (Compact 7px visual dots inside generous 28x28px touch hit target) */}
-          <div
-            role="button"
-            tabIndex={0}
-            aria-label="Ubah ukuran sablon (Kanan Atas)"
-            onPointerDown={onScaleDown}
-            className="absolute -top-3.5 -right-3.5 w-7 h-7 flex items-center justify-center cursor-nwse-resize touch-none group"
-            title="Tarik untuk mengubah ukuran sablon"
-          >
-            <span className="w-[7px] h-[7px] rounded-full bg-white border border-brand-accent shadow-xs group-hover:scale-125 transition-transform" />
-          </div>
-          <div
-            role="button"
-            tabIndex={0}
-            aria-label="Ubah ukuran sablon (Kanan Bawah)"
-            onPointerDown={onScaleDown}
-            className="absolute -bottom-3.5 -right-3.5 w-7 h-7 flex items-center justify-center cursor-nesw-resize touch-none group"
-            title="Tarik untuk mengubah ukuran sablon"
-          >
-            <span className="w-[7px] h-[7px] rounded-full bg-white border border-brand-accent shadow-xs group-hover:scale-125 transition-transform" />
-          </div>
-          <div
-            role="button"
-            tabIndex={0}
-            aria-label="Ubah ukuran sablon (Kiri Bawah)"
-            onPointerDown={onScaleDown}
-            className="absolute -bottom-3.5 -left-3.5 w-7 h-7 flex items-center justify-center cursor-nwse-resize touch-none group"
-            title="Tarik untuk mengubah ukuran sablon"
-          >
-            <span className="w-[7px] h-[7px] rounded-full bg-white border border-brand-accent shadow-xs group-hover:scale-125 transition-transform" />
-          </div>
-          <div
-            role="button"
-            tabIndex={0}
-            aria-label="Ubah ukuran sablon (Kiri Atas)"
-            onPointerDown={onScaleDown}
-            className="absolute -top-3.5 -left-3.5 w-7 h-7 flex items-center justify-center cursor-nesw-resize touch-none group"
-            title="Tarik untuk mengubah ukuran sablon"
-          >
-            <span className="w-[7px] h-[7px] rounded-full bg-white border border-brand-accent shadow-xs group-hover:scale-125 transition-transform" />
-          </div>
+          {/* 4 Corner Resize Handles — compact outside-corner hitboxes when decal is small (e.g. sleeve) so center drag is never blocked */}
+          {(() => {
+            const isCompact = boxWidthPx < 76 || boxHeightPx < 76;
+            const dotCls = isCompact
+              ? "w-[6px] h-[6px] rounded-full bg-white border border-brand-accent shadow-xs group-hover:scale-125 transition-transform"
+              : "w-[7px] h-[7px] rounded-full bg-white border border-brand-accent shadow-xs group-hover:scale-125 transition-transform";
+            const corners = [
+              {
+                label: "Ubah ukuran sablon (Kanan Atas)",
+                cls: isCompact
+                  ? "-top-3 -right-3 w-3.5 h-3.5 cursor-nwse-resize"
+                  : "-top-3.5 -right-3.5 w-7 h-7 cursor-nwse-resize",
+              },
+              {
+                label: "Ubah ukuran sablon (Kanan Bawah)",
+                cls: isCompact
+                  ? "-bottom-3 -right-3 w-3.5 h-3.5 cursor-nesw-resize"
+                  : "-bottom-3.5 -right-3.5 w-7 h-7 cursor-nesw-resize",
+              },
+              {
+                label: "Ubah ukuran sablon (Kiri Bawah)",
+                cls: isCompact
+                  ? "-bottom-3 -left-3 w-3.5 h-3.5 cursor-nwse-resize"
+                  : "-bottom-3.5 -left-3.5 w-7 h-7 cursor-nwse-resize",
+              },
+              {
+                label: "Ubah ukuran sablon (Kiri Atas)",
+                cls: isCompact
+                  ? "-top-3 -left-3 w-3.5 h-3.5 cursor-nesw-resize"
+                  : "-top-3.5 -left-3.5 w-7 h-7 cursor-nesw-resize",
+              },
+            ];
+            return corners.map((c) => (
+              <div
+                key={c.label}
+                role="button"
+                tabIndex={0}
+                aria-label={c.label}
+                onPointerDown={onScaleDown}
+                className={`absolute z-20 flex items-center justify-center touch-none group ${c.cls}`}
+                title="Tarik untuk mengubah ukuran sablon"
+              >
+                <span className={dotCls} />
+              </div>
+            ));
+          })()}
 
           {/* Real-world physical dimensions badge (Ultra-slim compact pill) */}
           {physicalDims && (

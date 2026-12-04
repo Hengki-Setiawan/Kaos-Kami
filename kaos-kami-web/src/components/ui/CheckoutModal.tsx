@@ -1320,22 +1320,13 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                           onChange={(e) => setPhoneNumber(e.target.value)}
                           placeholder="0812xxxxxxxx"
                           aria-label="Nomor WhatsApp"
-                          className="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-surface border border-slate-300 dark:border-white/15 focus:border-brand-accent text-sm text-slate-900 dark:text-white placeholder:text-slate-400 font-sans tabular-nums focus:outline-none transition-colors"
+                          className="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-surface border border-slate-300 dark:border-white/15 focus:border-brand-accent focus:ring-2 focus:ring-inset focus:ring-brand-accent/30 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 font-sans tabular-nums focus:outline-none transition-colors"
                         />
-                      </div>
-
-                      <div className="sm:col-span-2">
-                        <label className="block font-sans text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                          Email <span className="text-slate-400 font-normal">(opsional · untuk salinan nota &amp; pelacakan)</span>
-                        </label>
-                        <input
-                          type="email"
-                          value={email}
-                          onChange={(e) => setEmail(e.target.value)}
-                          placeholder="emailanda@contoh.com"
-                          aria-label="Email untuk nota"
-                          className="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-surface border border-slate-300 dark:border-white/15 focus:border-brand-accent text-sm text-slate-900 dark:text-white placeholder:text-slate-400 font-sans focus:outline-none transition-colors"
-                        />
+                        <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                          {isAccountPhoneVerified
+                            ? "Nomor WhatsApp ini sudah terverifikasi permanen pada akun Anda."
+                            : "Nota & pelacakan otomatis tersimpan di Dashboard Pesanan & halaman Lacak Pesanan."}
+                        </p>
                       </div>
                     </div>
                   )}
@@ -1999,7 +1990,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                 </div>
 
                 {/* Coupon Code Card */}
-                <div className="p-4 rounded-2xl bg-white dark:bg-[#161922] border border-slate-200/80 dark:border-white/10 space-y-1.5 font-sans text-xs">
+                <div className="p-4 rounded-2xl bg-white dark:bg-[#161922] border border-slate-200/80 dark:border-white/10 space-y-1.5 font-sans text-xs overflow-hidden">
                   <label htmlFor="coupon-input" className="block text-xs font-medium text-slate-700 dark:text-slate-300">
                     Kode Kupon Diskon <span className="text-slate-400 font-normal">(opsional)</span>
                   </label>
@@ -2009,7 +2000,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                     onChange={(e) => setCouponCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 32))}
                     placeholder="Masukkan kode kupon"
                     autoComplete="off"
-                    className="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-surface border border-slate-300 dark:border-white/15 text-slate-900 dark:text-white uppercase placeholder:normal-case placeholder:text-slate-400 text-xs focus:border-brand-accent focus:outline-none font-sans tabular-nums"
+                    className="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-surface border border-slate-300 dark:border-white/15 text-slate-900 dark:text-white uppercase placeholder:normal-case placeholder:text-slate-400 text-xs focus:border-brand-accent focus:ring-2 focus:ring-inset focus:ring-brand-accent/30 focus:outline-none font-sans tabular-nums"
                   />
                 </div>
 
@@ -2080,6 +2071,55 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                     </div>
                   </div>
                 )}
+
+                {/* Verifikasi OTP WhatsApp (1x per akun untuk custom order dengan nomor baru/belum terverifikasi) */}
+                {process.env.NEXT_PUBLIC_CHECKOUT_OTP_REQUIRED !== "false" &&
+                  !isAccountPhoneVerified &&
+                  !adminBypassActive &&
+                  !(isCartCheckout || !decals || decals.length === 0) && (
+                    <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 space-y-2.5 font-sans text-xs">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <span className="font-bold text-amber-900 dark:text-amber-300 block">
+                            Verifikasi WhatsApp (1x per Akun)
+                          </span>
+                          <p className="text-[11px] text-amber-800/80 dark:text-amber-200/80 mt-0.5 leading-relaxed">
+                            Kirim kode OTP 6 digit ke <strong>{phoneNumber || "nomor WA Anda"}</strong>. Setelah terverifikasi sekali, akun ini tidak perlu OTP lagi.
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          maxLength={6}
+                          value={otpCode}
+                          onChange={(e) => setOtpCode(e.target.value.replace(/[^0-9]/g, ""))}
+                          placeholder="Masukkan 6 digit OTP"
+                          className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-white dark:bg-[#0D1016] border border-amber-300 dark:border-amber-500/40 text-xs font-mono tracking-widest text-slate-900 dark:text-white focus:outline-none focus:border-brand-accent focus:ring-2 focus:ring-inset focus:ring-brand-accent/30"
+                        />
+                        <button
+                          type="button"
+                          onClick={handleSendOtp}
+                          disabled={isSendingOtp || resendCooldown > 0}
+                          className="shrink-0 px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold disabled:opacity-50 cursor-pointer transition-colors"
+                        >
+                          {isSendingOtp
+                            ? "Mengirim..."
+                            : resendCooldown > 0
+                            ? `Ulang (${resendCooldown}s)`
+                            : otpSent
+                            ? "Kirim Ulang"
+                            : "Kirim OTP"}
+                        </button>
+                      </div>
+                      {otpMsg && (
+                        <p className="text-[11px] font-medium text-amber-900 dark:text-amber-200">
+                          {otpMsg}
+                        </p>
+                      )}
+                    </div>
+                  )}
 
                 {/* Turnstile Anti-bot */}
                 {turnstileEnabled && !adminBypassActive && (

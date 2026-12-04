@@ -203,11 +203,15 @@ export function removeSolidBackground(
     };
 
     if (typeof imageSource === "string") {
+      const safeSrc =
+        imageSource.startsWith("http://") || imageSource.startsWith("https://")
+          ? `/api/proxy-image?url=${encodeURIComponent(imageSource)}`
+          : imageSource;
       const img = new Image();
       img.crossOrigin = "anonymous";
       img.onload = () => processImage(img);
-      img.onerror = () => reject(new Error("Failed to load image for background removal"));
-      img.src = imageSource;
+      img.onerror = () => reject(new Error("Gagal memuat gambar untuk hapus background."));
+      img.src = safeSrc;
     } else {
       processImage(imageSource);
     }

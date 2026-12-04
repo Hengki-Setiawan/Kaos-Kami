@@ -592,7 +592,7 @@ const ModularGarmentMount: React.FC<{
     const clonedMesh = new THREE.SkinnedMesh(clonedGeo, clothMaterial);
     clonedMesh.name = src.name || `Modular_${activeApparel}`;
     clonedMesh.castShadow = true;
-    clonedMesh.receiveShadow = true;
+    clonedMesh.receiveShadow = false; // Avoid skeletal self-shadow acne stripes on animated cloth
     clonedMesh.frustumCulled = false;
 
     // Must call updateMorphTargets() BEFORE restoring morphTargetDictionary because
@@ -1009,6 +1009,8 @@ const MannequinInner: React.FC<{ modelPath: string; isModularBase?: boolean }> =
       bakedNormalMap:
         (isModularBase ? modularMaps.normal : (fallbackWornMesh?.userData?.bakedNormalMap as THREE.Texture | undefined)) ?? null,
     });
+    // FrontSide prevents Z-fighting jagged artifacts along thin folded hem/cuff edges
+    mat.side = THREE.FrontSide;
     applyWindToMaterial(mat, 0.0);
     applyStretchToMaterial(mat, sharedStretchUniforms);
     applyStartupSimToMaterial(mat, startupSimUniforms);

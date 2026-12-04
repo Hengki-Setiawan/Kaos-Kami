@@ -49,6 +49,7 @@ export const ClothLabModal: React.FC = () => {
   const [activeSection, setActiveSection] = useState<"physics" | "npc" | "lighting">("physics");
 
   const handleCloseOnly = () => {
+    resetClothLab();
     setIsClothLabOpen(false);
   };
 
@@ -57,11 +58,12 @@ export const ClothLabModal: React.FC = () => {
     setIsClothLabOpen(false);
   };
 
-  // Escape key listener (closes panel while preserving mannequin/lighting if active)
+  // Escape key listener (resets simulation and closes panel cleanly)
   useEffect(() => {
     if (!isClothLabOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
+        resetClothLab();
         setIsClothLabOpen(false);
       }
     };
