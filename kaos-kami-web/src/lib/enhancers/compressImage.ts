@@ -173,12 +173,10 @@ export function compressImageClient(
       // ber-alpha maupun foto yang di-save .png tanpa transparansi).
       const needsAlpha = file.type !== "image/jpeg" && canvasHasAlpha(previewCanvas);
 
-      // 2. Format adaptif: transparan → WebP (alpha+lossy, ~30% < PNG) / PNG
-      // fallback; opaque → WebP / JPEG. Bukan selalu PNG (audit #27).
+      // 2. Format adaptif: transparan (PNG halftone/line-art) → PNG lossless agar
+      // titik halus tidak rusak oleh kompresi lossy WebP; opaque → WebP / JPEG.
       const format: AdaptiveImageFormat = needsAlpha
-        ? supportsWebP()
-          ? "webp"
-          : "png"
+        ? "png"
         : supportsWebP()
           ? "webp"
           : "jpeg";

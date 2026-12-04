@@ -577,7 +577,7 @@ export function MatrixStockGrid({ categories, initialVariants }: MatrixStockGrid
             className="flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-brand-accent text-canvas font-bold text-xs transition-[color,background-color,border-color,opacity,transform,box-shadow] shadow-md hover:opacity-90 w-full sm:w-auto"
           >
             <Zap className="w-3.5 h-3.5" />
-            <span>⚡ Aksi Massal Cerdas (Kategori)</span>
+            <span>Aksi Massal (Kategori)</span>
           </button>
         </div>
       </div>
@@ -595,7 +595,7 @@ export function MatrixStockGrid({ categories, initialVariants }: MatrixStockGrid
                 : "text-text-muted hover:text-text-primary"
             }`}
           >
-            🗂️ Kartu Warna
+            Kartu Warna
           </button>
           <button
             type="button"
@@ -606,7 +606,7 @@ export function MatrixStockGrid({ categories, initialVariants }: MatrixStockGrid
                 : "text-text-muted hover:text-text-primary"
             }`}
           >
-            📊 Matriks 2D
+            Matriks 2D
           </button>
         </div>
       </div>
@@ -807,14 +807,14 @@ export function MatrixStockGrid({ categories, initialVariants }: MatrixStockGrid
               <th className="p-2.5 pl-3 min-w-[145px]">WARNA & KODE</th>
               {activeSizes.map((sz) => (
                 <th key={sz} className="p-2.5 text-center min-w-[105px]">
-                  <div className="flex items-center justify-center gap-1">
-                    <span>{sz}</span>
+                  <div className="flex items-center justify-center">
                     <button
+                      type="button"
                       onClick={() => setColumnBatchModal({ size: sz })}
-                      className="p-1 rounded hover:bg-surface text-brand-accent hover:text-brand-accent/80 transition-colors"
-                      title={`⚡ Atur Massal Kolom ${sz}`}
+                      className="px-2 py-0.5 rounded hover:bg-surface text-text-primary hover:text-brand-accent transition-colors cursor-pointer"
+                      title={`Atur Massal Kolom ${sz}`}
                     >
-                      <Zap className="w-3 h-3" />
+                      {sz}
                     </button>
                   </div>
                 </th>

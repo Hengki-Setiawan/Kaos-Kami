@@ -11,7 +11,7 @@ import {
   ExternalLink,
   Layers,
   Printer,
-  Sparkles,
+  Store,
   Package,
   Palette,
   Users,
@@ -56,7 +56,7 @@ const NAV_GROUPS: NavGroup[] = [
   {
     title: "Kelola Toko",
     items: [
-      { href: "/admin/distro-catalog", label: "Produk Toko", Icon: Sparkles, roleLimit: ["ADMIN", "SUPER_ADMIN"] },
+      { href: "/admin/distro-catalog", label: "Produk Toko", Icon: Store, roleLimit: ["ADMIN", "SUPER_ADMIN"] },
       { href: "/admin/inventory", label: "Stok & Harga 3D", Icon: Package, roleLimit: ["ADMIN", "SUPER_ADMIN", "PRODUCTION_STAFF"] },
       { href: "/admin/coupons", label: "Kupon Promo", Icon: Tag, roleLimit: ["ADMIN", "SUPER_ADMIN"] },
       { href: "/admin/cms", label: "Konten Website", Icon: FileText, roleLimit: ["ADMIN", "SUPER_ADMIN"] },
@@ -173,7 +173,7 @@ export function AdminNav({ role }: { role?: string | null }) {
             Pratinjau
           </span>
           {[
-            { href: "/studio", label: "Studio 3D Mockup", icon: Sparkles },
+            { href: "/studio", label: "Studio 3D Mockup", icon: Palette },
             { href: "/", label: "Halaman Toko", icon: ExternalLink },
           ].map(({ href, label, icon: Icon }) => (
             <a

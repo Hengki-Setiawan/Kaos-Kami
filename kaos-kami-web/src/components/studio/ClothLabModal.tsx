@@ -109,8 +109,11 @@ export const ClothLabModal: React.FC = () => {
             <FlaskConical size={16} />
           </div>
           <div className="min-w-0">
-            <h3 className="text-xs sm:text-sm font-bold text-text-primary font-sans truncate">
-              Simulasi 3D
+            <h3 className="text-xs sm:text-sm font-bold text-text-primary font-sans truncate flex items-center gap-1.5">
+              <span>Simulasi 3D</span>
+              <span className="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-brand-accent/12 text-brand-accent border border-brand-accent/25 leading-none">
+                BETA
+              </span>
             </h3>
             <p className="text-[10px] text-text-muted font-sans truncate">
               {APPAREL_CATALOG[activeApparel]?.name ?? "Pakaian 3D"} · {activeColorName}

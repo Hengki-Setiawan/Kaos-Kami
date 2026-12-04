@@ -80,6 +80,11 @@ export function AppDownloadBanner() {
         <div className="flex-1 min-w-0">
           <p className="font-bold text-text-primary text-xs sm:text-sm leading-tight flex items-center gap-1.5 truncate">
             <span>{isIOS ? "Kaos Kami di iPhone" : "Buka di Aplikasi Android"}</span>
+            {!isIOS && (
+              <span className="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-brand-accent/12 text-brand-accent border border-brand-accent/25 leading-none shrink-0">
+                BETA
+              </span>
+            )}
           </p>
           <p className="font-sans text-[11px] text-text-muted leading-tight mt-0.5 truncate hidden sm:block">
             {isIOS

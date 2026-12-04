@@ -165,14 +165,14 @@ export function ThermalShippingLabelModal({ order, onClose }: ThermalShippingLab
     try {
       const res = await printThermalViaBluetooth(order, (msg) => setBluetoothStatus(msg));
       if (res.success) {
-        setBluetoothStatus(`✅ Berhasil cetak ke ${res.deviceName}!`);
+        setBluetoothStatus(`Berhasil cetak ke ${res.deviceName}!`);
         setTimeout(() => setBluetoothStatus(null), 5000);
       } else {
-        setBluetoothStatus(`❌ ${res.error}`);
+        setBluetoothStatus(`Gagal: ${res.error}`);
         setTimeout(() => setBluetoothStatus(null), 6000);
       }
     } catch (e: any) {
-      setBluetoothStatus(`❌ ${e?.message || "Gagal mencetak"}`);
+      setBluetoothStatus(`Gagal: ${e?.message || "Gagal mencetak"}`);
       setTimeout(() => setBluetoothStatus(null), 6000);
     } finally {
       setBluetoothLoading(false);

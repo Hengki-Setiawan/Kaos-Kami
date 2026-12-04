@@ -226,7 +226,7 @@ export function EditShopConfigModal({ initialConfig }: { initialConfig?: Partial
                   </div>
 
                   <div className="p-3 rounded-xl bg-blue-500/10 border border-blue-500/20 text-[11px] text-blue-600 dark:text-blue-300">
-                    💡 Perubahan yang disimpan akan langsung aktif untuk pembuatan invoice baru, label resi pengiriman kurir internal, serta kontak bantuan pelanggan.
+                    Perubahan yang disimpan akan langsung aktif untuk pembuatan invoice baru, label resi pengiriman kurir internal, serta kontak bantuan pelanggan.
                   </div>
                 </>
               )}

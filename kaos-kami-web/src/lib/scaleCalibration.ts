@@ -554,8 +554,15 @@ export function computePhysicalPrintDimensions(
   }
 
   const validAspectRatio = aspectRatio > 0 ? aspectRatio : 1.0;
-  const rawWidth = decalScale * spec.meshMultiplier;
-  const rawHeight = rawWidth / validAspectRatio;
+  // Samakan persis dengan proyeksi DecalLayerRenderer (landscape: lebar=scale, portrait: tinggi=scale)
+  const rawWidth =
+    validAspectRatio >= 1
+      ? decalScale * spec.meshMultiplier
+      : decalScale * spec.meshMultiplier * validAspectRatio;
+  const rawHeight =
+    validAspectRatio >= 1
+      ? rawWidth / validAspectRatio
+      : decalScale * spec.meshMultiplier;
   const fitK = Math.min(1, maxWidth / Math.max(rawWidth, 0.01), maxHeight / Math.max(rawHeight, 0.01));
   const widthCm = Math.max(3.5, Math.round(rawWidth * fitK * 10) / 10);
   const heightCm = Math.max(3.5, Math.round(rawHeight * fitK * 10) / 10);

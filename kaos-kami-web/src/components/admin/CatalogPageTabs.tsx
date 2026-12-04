@@ -751,10 +751,10 @@ export function CatalogPageTabs({
                   onChange={(e) => setEditingCategory({ ...editingCategory, statusType: e.target.value })}
                   className="w-full bg-surface-elevated border border-border-subtle rounded-xl px-3 py-2 text-text-primary focus:outline-none focus:border-brand-accent"
                 >
-                  <option value="ACTIVE">🟢 Siap Produksi & Pemesanan (Aktif)</option>
-                  <option value="COMING_SOON">🟡 Segera Hadir / Coming Soon</option>
-                  <option value="MOCKUP_ONLY">⚪ Mockup Saja (Hanya Tampil 3D)</option>
-                  <option value="INACTIVE">🔴 Nonaktif (Sembunyikan Total)</option>
+                  <option value="ACTIVE">Siap Produksi &amp; Pemesanan (Aktif)</option>
+                  <option value="COMING_SOON">Segera Hadir / Coming Soon</option>
+                  <option value="MOCKUP_ONLY">Mockup Saja (Hanya Tampil 3D)</option>
+                  <option value="INACTIVE">Nonaktif (Sembunyikan Total)</option>
                 </select>
               </div>
 

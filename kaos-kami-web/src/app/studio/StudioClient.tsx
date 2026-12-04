@@ -326,30 +326,20 @@ export function StudioClient() {
               </Link>
             )}
 
-            {/* Simulasi 3D Modal Trigger */}
+            {/* Simulasi 3D Modal Trigger (dengan badge BETA) */}
             <button
               id="studio-btn-labkain"
               type="button"
               onClick={toggleClothLab}
               className="flex items-center gap-1.5 px-2.5 sm:px-3 h-8 rounded-lg bg-transparent hover:bg-surface border border-transparent hover:border-border-subtle text-text-secondary hover:text-text-primary transition-colors font-sans text-xs font-medium cursor-pointer active:scale-95"
-              title="Simulasi 3D: regang kain, angin, manekin & cahaya"
+              title="Simulasi 3D (Beta): regang kain, angin, manekin & cahaya"
               aria-label="Simulasi 3D"
             >
               <FlaskConical size={14} />
               <span className="hidden md:inline">Simulasi 3D</span>
-            </button>
-
-            {/* Kamera AR & Try-On Trigger */}
-            <button
-              id="studio-btn-ar"
-              type="button"
-              onClick={() => setIsArModalOpen(true)}
-              className="flex items-center gap-1.5 px-2.5 sm:px-3 h-8 rounded-lg bg-transparent hover:bg-surface border border-transparent hover:border-border-subtle text-text-secondary hover:text-text-primary transition-colors font-sans text-xs font-medium cursor-pointer active:scale-95"
-              title="Tampilkan Aset 3D di Kamera AR / iPhone Quick Look"
-              aria-label="Kamera AR"
-            >
-              <Camera size={14} />
-              <span className="hidden lg:inline">Kamera AR</span>
+              <span className="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded bg-brand-accent/12 text-brand-accent border border-brand-accent/25 leading-none">
+                BETA
+              </span>
             </button>
 
             {/* Tombol Simpan ke Gang Sheet */}
@@ -365,19 +355,6 @@ export function StudioClient() {
                 <span className="hidden sm:inline">Simpan Gang Sheet</span>
               </button>
             )}
-
-            {/* Ekspor Studio Modal Trigger */}
-            <button
-              id="studio-btn-ekspor"
-              type="button"
-              onClick={toggleExportModal}
-              className="flex items-center gap-1.5 px-3 h-8 rounded-lg bg-brand-accent/12 border border-brand-accent/30 text-brand-accent hover:bg-brand-accent hover:text-white transition-colors font-sans text-xs font-semibold cursor-pointer active:scale-95"
-              title="Ekspor Mockup 2K & Video 360°"
-              aria-label="Buka Ekspor Mockup"
-            >
-              <Download size={13} />
-              <span className="hidden sm:inline">Ekspor</span>
-            </button>
 
             {/* User Account */}
             {session?.user ? (
@@ -429,6 +406,36 @@ export function StudioClient() {
                   aria-label="Opsi Studio"
                   className="absolute right-0 mt-2 w-52 rounded-xl bg-white dark:bg-[#12141A] border border-border-subtle shadow-xl py-1.5 z-[70] font-sans text-xs animate-fadeIn"
                 >
+                  <button
+                    id="studio-btn-ar"
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setIsOverflowOpen(false);
+                      setIsArModalOpen(true);
+                    }}
+                    className="w-full px-3.5 py-2 flex items-center gap-2.5 text-left text-text-primary hover:bg-surface transition-colors cursor-pointer"
+                  >
+                    <Camera size={14} className="text-text-muted shrink-0" />
+                    <span>Kamera AR</span>
+                  </button>
+
+                  <button
+                    id="studio-btn-ekspor"
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setIsOverflowOpen(false);
+                      toggleExportModal();
+                    }}
+                    className="w-full px-3.5 py-2 flex items-center gap-2.5 text-left text-text-primary hover:bg-surface transition-colors cursor-pointer"
+                  >
+                    <Download size={14} className="text-text-muted shrink-0" />
+                    <span>Ekspor Mockup</span>
+                  </button>
+
+                  <div className="my-1 border-t border-border-subtle" />
+
                   <button
                     id="studio-guide-btn"
                     type="button"

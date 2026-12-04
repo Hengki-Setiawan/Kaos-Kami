@@ -919,6 +919,22 @@ const MannequinInner: React.FC<{ modelPath: string; isModularBase?: boolean }> =
   const showUnderlayTee = !isGhostOnlyMode && npcLayeringEnabled && Boolean(underlayTee) && isBottomOrCap;
   const showUnderlayShorts =
     !isGhostOnlyMode && npcLayeringEnabled && Boolean(underlayShorts) && activeApparel !== "pants" && activeApparel !== "shorts";
+  const showModularUnderlayShorts =
+    !isGhostOnlyMode && isModularBase && npcLayeringEnabled && !underlayShorts && activeApparel !== "pants" && activeApparel !== "shorts";
+
+  // Preload outfit aktif segera paralel bersama mannequin base agar tidak tampil telanjang menunggu download
+  const slugFile = OUTFIT_SLUGS[activeApparel] ?? OUTFIT_SLUGS.tshirt;
+  const modularOutfitUrl = `/models/outfits/${mannequinGender}/${slugFile}`;
+  const modularShortsUrl = `/models/outfits/${mannequinGender}/${OUTFIT_SLUGS.shorts}`;
+  useEffect(() => {
+    if (!isModularBase) return;
+    try {
+      useGLTF.preload(modularOutfitUrl, false, true);
+      if (showModularUnderlayShorts) {
+        useGLTF.preload(modularShortsUrl, false, true);
+      }
+    } catch {}
+  }, [isModularBase, modularOutfitUrl, modularShortsUrl, showModularUnderlayShorts]);
 
   // Preload only neighboring modular outfits quietly at idle (saves ~22 MB initial bandwidth)
   useEffect(() => {
@@ -943,8 +959,6 @@ const MannequinInner: React.FC<{ modelPath: string; isModularBase?: boolean }> =
     normal: null,
   });
   const [readyOutfitUrl, setReadyOutfitUrl] = useState<string>("");
-  const slugFile = OUTFIT_SLUGS[activeApparel] ?? OUTFIT_SLUGS.tshirt;
-  const modularOutfitUrl = `/models/outfits/${mannequinGender}/${slugFile}`;
   const isOutfitMounted = !isModularBase || readyOutfitUrl === modularOutfitUrl;
 
   // Secondary Verlet SpringBone chain (`@pixiv/three-vrm-springbone`) attached to chest/collar spine
@@ -1013,11 +1027,33 @@ const MannequinInner: React.FC<{ modelPath: string; isModularBase?: boolean }> =
     clothMaterial.needsUpdate = true;
   }, [clothMaterial, bleedCheck]);
 
+  const underlayShortsMaterial = useMemo(
+    () =>
+      createClothPhysicalMaterial({
+        archetype: "bottoms",
+        color: "#27272a",
+        lowTier: tier === "low",
+      }),
+    [tier]
+  );
+
+  useEffect(() => {
+    const t = setTimeout(() => {
+      try {
+        underlayShortsMaterial.dispose();
+      } catch {}
+    }, 250);
+    return () => clearTimeout(t);
+  }, [underlayShortsMaterial]);
+
   useEffect(() => {
     return () => {
-      try {
-        clothMaterial.dispose();
-      } catch {}
+      const matToDispose = clothMaterial;
+      setTimeout(() => {
+        try {
+          matToDispose.dispose();
+        } catch {}
+      }, 250);
     };
   }, [clothMaterial]);
 
@@ -1311,6 +1347,27 @@ const MannequinInner: React.FC<{ modelPath: string; isModularBase?: boolean }> =
               stretchMode={testLabMode === "stretch"}
               onBakedMapsReady={setModularMaps}
               onOutfitReady={setReadyOutfitUrl}
+            />
+          </SilentModelFallback>
+        </Suspense>
+      )}
+
+      {showModularUnderlayShorts && (
+        <Suspense fallback={null}>
+          <SilentModelFallback fallback={null}>
+            <ModularGarmentMount
+              outfitUrl={modularShortsUrl}
+              baseRoot={clone}
+              boneByName={boneByName}
+              clothMaterial={underlayShortsMaterial}
+              activeApparel="shorts"
+              decals={[]}
+              morphs={npcBodyMorphs}
+              foldTarget={0}
+              poseId={activePoseId}
+              ghostDragTarget={0}
+              xpbdSolver={xpbdSolver}
+              stretchMode={false}
             />
           </SilentModelFallback>
         </Suspense>

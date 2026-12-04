@@ -228,14 +228,13 @@ const SingleDecalItem: React.FC<{
       polygonOffset: true,
       polygonOffsetFactor: -6 - order,
       polygonOffsetUnits: -6,
-      alphaTest: 0.01,
+      alphaTest: 0.002,
     });
-    // M2.3: alpha-feather tepi ±1–2px via shader — HARUS sebelum applyStretchToMaterial
-    // agar applyStretchToMaterial merantai onBeforeCompile & customProgramCacheKey tanpa saling menimpa.
+    // M2.3: alpha-feather sangat halus agar tepi halus & titik halftone mikro tidak hilang
     m.onBeforeCompile = (shader) => {
       shader.fragmentShader = shader.fragmentShader.replace(
         "#include <map_fragment>",
-        "#include <map_fragment>\n\tdiffuseColor.a = smoothstep(0.0, 0.08, diffuseColor.a);"
+        "#include <map_fragment>\n\tdiffuseColor.a = smoothstep(0.0, 0.02, diffuseColor.a);"
       );
     };
     m.customProgramCacheKey = () =>

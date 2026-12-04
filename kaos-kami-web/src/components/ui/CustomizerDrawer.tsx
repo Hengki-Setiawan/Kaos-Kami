@@ -693,18 +693,27 @@ export const CustomizerDrawer: React.FC = () => {
               cName.includes("obsidian") ||
               cName.includes("hitam");
 
+            const putVariant = (k: string, val: VariantItemInfo, isAlias = false) => {
+              const prev = map[k];
+              if (!prev) {
+                map[k] = val;
+              } else if (!isAlias && val.stockQty > 0 && prev.stockQty <= 0) {
+                map[k] = val;
+              }
+            };
+
             for (const s of slugs) {
-              if (hex) map[`${s}_${hex}_${sz}`] = info;
-              if (cName) map[`${s}_${cName}_${sz}`] = info;
+              if (hex) putVariant(`${s}_${hex}_${sz}`, info);
+              if (cName) putVariant(`${s}_${cName}_${sz}`, info);
 
               if (isWhiteAlias) {
                 for (const wh of ["#ffffff", "#f0efeb", "#efece6", "#f1f5f9", "#f7f5f0", "chalk", "chalk white"]) {
-                  if (!map[`${s}_${wh}_${sz}`]) map[`${s}_${wh}_${sz}`] = info;
+                  putVariant(`${s}_${wh}_${sz}`, info, true);
                 }
               }
               if (isBlackAlias) {
                 for (const bh of ["#121214", "#111111", "#000000", "obsidian", "obsidian black"]) {
-                  if (!map[`${s}_${bh}_${sz}`]) map[`${s}_${bh}_${sz}`] = info;
+                  putVariant(`${s}_${bh}_${sz}`, info, true);
                 }
               }
             }
