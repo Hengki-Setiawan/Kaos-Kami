@@ -44,8 +44,9 @@ export const DirectQrisSheet: React.FC<DirectQrisSheetProps> = ({
   // P0.3 (23 Okt 2026): QR dirender LOKAL dari QrString resmi iPaymu.
   const [localQrDataUrl, setLocalQrDataUrl] = useState<string | null>(null);
   const [qrRenderFailed, setQrRenderFailed] = useState(false);
-  // Docs iPaymu: QRIS tidak bisa custom expired — default 5 MENIT.
-  const [timeLeftSeconds, setTimeLeftSeconds] = useState(300);
+  // QRIS_MANDIRI = 2 jam (7200s); QRIS iPaymu = 5 menit (300s).
+  const initialTimeoutSeconds = paymentProvider === 'QRIS_MANDIRI' ? 7200 : 300;
+  const [timeLeftSeconds, setTimeLeftSeconds] = useState(initialTimeoutSeconds);
   const [toast, setToast] = useState<string | null>(null);
 
   // Regenerasi state QR setiap sheet dibuka / ganti orderId
@@ -54,9 +55,9 @@ export const DirectQrisSheet: React.FC<DirectQrisSheetProps> = ({
       setLocalQrDataUrl(null);
       setQrRenderFailed(false);
       setIsPaid(false);
-      setTimeLeftSeconds(300);
+      setTimeLeftSeconds(initialTimeoutSeconds);
     }
-  }, [open, orderId]);
+  }, [open, orderId, initialTimeoutSeconds]);
 
   const openInvoiceExternal = () => {
     if (!invoiceUrl) return;

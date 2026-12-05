@@ -36,7 +36,7 @@ export async function POST(req: NextRequest) {
     if (!user) {
       return NextResponse.json({ error: "Unauthorized: silakan login" }, { status: 401 });
     }
-    const validation = ClaimPayloadSchema.safeParse(await req.json());
+    const validation = ClaimPayloadSchema.safeParse(await req.json().catch(() => ({})));
     if (!validation.success) {
       return NextResponse.json({ error: validation.error.errors[0]?.message }, { status: 400 });
     }

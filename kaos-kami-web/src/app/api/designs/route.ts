@@ -400,12 +400,21 @@ export async function PATCH(req: NextRequest) {
       with: { category: true },
     });
 
+    const safeJsonParse = <T,>(raw: string | null | undefined, fallback: T): T => {
+      if (!raw) return fallback;
+      try {
+        return JSON.parse(raw) as T;
+      } catch {
+        return fallback;
+      }
+    };
+
     return NextResponse.json({
       success: true,
       design: updated ? {
         ...updated,
-        decals: JSON.parse(updated.decals || "[]"),
-        priceBreakdown: JSON.parse(updated.priceBreakdown || "{}"),
+        decals: safeJsonParse(updated.decals, []),
+        priceBreakdown: safeJsonParse(updated.priceBreakdown, {}),
       } : undefined,
     });
   } catch (e: any) {
@@ -458,10 +467,19 @@ export async function GET(req: NextRequest) {
       with: { category: true },
     });
 
+    const safeJsonParse = <T,>(raw: string | null | undefined, fallback: T): T => {
+      if (!raw) return fallback;
+      try {
+        return JSON.parse(raw) as T;
+      } catch {
+        return fallback;
+      }
+    };
+
     const parsedDesigns = designs.map((d) => ({
       ...d,
-      decals: JSON.parse(d.decals || "[]"),
-      priceBreakdown: JSON.parse(d.priceBreakdown || "{}"),
+      decals: safeJsonParse(d.decals, []),
+      priceBreakdown: safeJsonParse(d.priceBreakdown, {}),
     }));
 
     return NextResponse.json({ success: true, designs: parsedDesigns });

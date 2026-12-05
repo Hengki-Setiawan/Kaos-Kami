@@ -122,6 +122,10 @@ export async function POST(req: NextRequest) {
     const session = await auth.api.getSession({ headers: req.headers }).catch(() => null);
     const uid = (session?.user as any)?.id as string | undefined;
     if (!uid) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const rl = await checkRateLimitAsync(`notif-read:user:${uid}`, 30, 60);
+    if (rl.isLimited) {
+      return NextResponse.json({ error: "Terlalu sering." }, { status: 429, headers: rateLimitHeaders(rl, 30) });
+    }
 
     // Tandai pesan chat untuk user ini sebagai dibaca
     await db

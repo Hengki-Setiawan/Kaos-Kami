@@ -153,6 +153,9 @@ export const CleanDecal = forwardRef<THREE.Mesh, CleanDecalProps>(function Clean
       throw new Error("CleanDecal must have a Mesh as parent or specify its 'mesh' prop");
     }
 
+    const posAttr = parent.geometry?.attributes?.position;
+    if (!posAttr || posAttr.count === 0) return;
+
     applyProps(state.current, {
       position,
       scale,
@@ -161,69 +164,72 @@ export const CleanDecal = forwardRef<THREE.Mesh, CleanDecalProps>(function Clean
     const matrixWorld = parent.matrixWorld.clone();
     parent.matrixWorld.identity();
 
-    if (!rotation || typeof rotation === "number") {
-      const o = new THREE.Object3D();
-      o.position.copy(state.current.position);
+    try {
+      if (!rotation || typeof rotation === "number") {
+        const o = new THREE.Object3D();
+        o.position.copy(state.current.position);
 
-      const vertices = parent.geometry.attributes.position.array;
-      if (parent.geometry.attributes.normal === undefined) {
-        parent.geometry.computeVertexNormals();
-      }
-      const normal = parent.geometry.attributes.normal.array;
-      let distance = Infinity;
-      const closestNormal = new THREE.Vector3();
-      const ox = o.position.x;
-      const oy = o.position.y;
-      const oz = o.position.z;
-      const vLength = vertices.length;
-      let chosenIdx = -1;
-
-      for (let i = 0; i < vLength; i += 3) {
-        const x = vertices[i];
-        const y = vertices[i + 1];
-        const z = vertices[i + 2];
-        const distSquared = (x - ox) ** 2 + (y - oy) ** 2 + (z - oz) ** 2;
-        if (distSquared < distance) {
-          distance = distSquared;
-          chosenIdx = i;
+        const vertices = posAttr.array;
+        if (parent.geometry.attributes.normal === undefined) {
+          parent.geometry.computeVertexNormals();
         }
+        const normal = parent.geometry.attributes.normal.array;
+        let distance = Infinity;
+        const closestNormal = new THREE.Vector3();
+        const ox = o.position.x;
+        const oy = o.position.y;
+        const oz = o.position.z;
+        const vLength = vertices.length;
+        let chosenIdx = -1;
+
+        for (let i = 0; i < vLength; i += 3) {
+          const x = vertices[i];
+          const y = vertices[i + 1];
+          const z = vertices[i + 2];
+          const distSquared = (x - ox) ** 2 + (y - oy) ** 2 + (z - oz) ** 2;
+          if (distSquared < distance) {
+            distance = distSquared;
+            chosenIdx = i;
+          }
+        }
+
+        if (chosenIdx < 0) return;
+        closestNormal.fromArray(normal, chosenIdx);
+        o.lookAt(o.position.clone().add(closestNormal));
+        o.rotateZ(Math.PI);
+        o.rotateY(Math.PI);
+        if (typeof rotation === "number") o.rotateZ(rotation);
+
+        applyProps(state.current, {
+          rotation: o.rotation,
+        });
+      } else {
+        applyProps(state.current, {
+          rotation,
+        });
       }
 
-      closestNormal.fromArray(normal, chosenIdx);
-      o.lookAt(o.position.clone().add(closestNormal));
-      o.rotateZ(Math.PI);
-      o.rotateY(Math.PI);
-      if (typeof rotation === "number") o.rotateZ(rotation);
+      // Generate raw DecalGeometry
+      const rawGeometry = new DecalGeometry(
+        parent,
+        state.current.position,
+        state.current.rotation,
+        state.current.scale
+      );
 
-      applyProps(state.current, {
-        rotation: o.rotation,
-      });
-    } else {
-      applyProps(state.current, {
-        rotation,
-      });
+      // Apply strict backface culling with spatial isolation guard.
+      // Threshold optimal: cukup membungkus lengkungan dada/lengan tanpa memotong sablon maupun melar ke belakang.
+      const isSleeve = inferredSide === "left_sleeve" || inferredSide === "right_sleeve";
+      target.geometry = filterDecalBackfaces(
+        rawGeometry,
+        state.current.position,
+        state.current.rotation,
+        isSleeve ? -0.24 : -0.02,
+        inferredSide
+      );
+    } finally {
+      parent.matrixWorld = matrixWorld;
     }
-
-    // Generate raw DecalGeometry
-    const rawGeometry = new DecalGeometry(
-      parent,
-      state.current.position,
-      state.current.rotation,
-      state.current.scale
-    );
-
-    // Apply strict backface culling with spatial isolation guard.
-    // Threshold optimal: cukup membungkus lengkungan dada/lengan tanpa memotong sablon maupun melar ke belakang.
-    const isSleeve = inferredSide === "left_sleeve" || inferredSide === "right_sleeve";
-    target.geometry = filterDecalBackfaces(
-      rawGeometry,
-      state.current.position,
-      state.current.rotation,
-      isSleeve ? -0.24 : -0.02,
-      inferredSide
-    );
-
-    parent.matrixWorld = matrixWorld;
     invalidate();
 
     return () => {

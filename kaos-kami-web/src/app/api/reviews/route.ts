@@ -94,7 +94,15 @@ export async function GET(req: NextRequest) {
         customerName: r.customerName || "Pelanggan Terverifikasi",
         rating: r.rating,
         reviewText: r.reviewText,
-        photoUrls: r.photoUrls ? JSON.parse(r.photoUrls) : [],
+        photoUrls: (() => {
+          if (!r.photoUrls) return [];
+          try {
+            const p = JSON.parse(r.photoUrls);
+            return Array.isArray(p) ? p : [];
+          } catch {
+            return [];
+          }
+        })(),
         isVerifiedPurchase: r.isVerifiedPurchase,
         createdAt: r.createdAt,
       })),

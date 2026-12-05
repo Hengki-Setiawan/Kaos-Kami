@@ -304,7 +304,7 @@ export async function PATCH(req: NextRequest) {
     } catch {
       return NextResponse.json({ error: "Unauthorized: silakan login" }, { status: 401 });
     }
-    const body = await req.json();
+    const body = await req.json().catch(() => ({}));
     const parsed = z.object({
       taskId: z.string().min(1).optional(),
       taskIds: z.array(z.string().min(1)).max(50, "Maksimal 50 task per batch").optional(),

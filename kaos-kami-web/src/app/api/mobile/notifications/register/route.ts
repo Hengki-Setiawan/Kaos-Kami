@@ -23,7 +23,7 @@ export async function POST(req: NextRequest) {
     if (rl.isLimited) {
       return NextResponse.json({ error: "Terlalu banyak registrasi." }, { status: 429, headers: rateLimitHeaders(rl, 10) });
     }
-    const validation = RegisterSchema.safeParse(await req.json());
+    const validation = RegisterSchema.safeParse(await req.json().catch(() => ({})));
     if (!validation.success) {
       return NextResponse.json({ error: validation.error.errors[0]?.message }, { status: 400 });
     }

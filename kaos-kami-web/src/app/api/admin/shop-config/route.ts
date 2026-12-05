@@ -42,11 +42,8 @@ async function requireAdmin(req: NextRequest) {
 }
 
 export async function GET(req: NextRequest) {
-  const ip = getClientIp(req);
-  const rl = await checkRateLimitAsync(`shop-config-get:ip:${ip}`, 60, 60);
-  if (rl.isLimited) {
-    return NextResponse.json({ error: "Rate limited" }, { status: 429, headers: rateLimitHeaders(rl, 60) });
-  }
+  const gate = await requireAdmin(req);
+  if (gate.error) return gate.error;
   try {
     const rows = await db.select({ key: ShopConfig.key, value: ShopConfig.value }).from(ShopConfig).catch(() => []);
     const map = new Map<string, string>();

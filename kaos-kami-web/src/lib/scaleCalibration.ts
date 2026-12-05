@@ -458,6 +458,14 @@ export function maxDecalScaleUnits(
   return maxW / spec.meshMultiplier;
 }
 
+function normalizeApparelSpecKey(apparelType: string): string {
+  return apparelType === "sweater"
+    ? "crewneck"
+    : apparelType === "jacket"
+    ? "shirt"
+    : apparelType;
+}
+
 /**
  * Faktor fit sisi (0..1) agar artwork muat box sisi TANPA distorsi.
  * Dipakai renderer (ukuran tampil = ukuran produksi, audit) + compute dims.
@@ -468,8 +476,9 @@ export function fitScaleToSideBox(
   scale: number,
   aspectRatio: number = 1.0
 ): number {
+  const key = normalizeApparelSpecKey(apparelType);
   const spec =
-    APPAREL_PHYSICAL_SPECS[apparelType] ?? APPAREL_PHYSICAL_SPECS["tshirt"] ?? APPAREL_PHYSICAL_SPECS[Object.keys(APPAREL_PHYSICAL_SPECS)[0] as string]!;
+    APPAREL_PHYSICAL_SPECS[key] ?? APPAREL_PHYSICAL_SPECS["tshirt"] ?? APPAREL_PHYSICAL_SPECS[Object.keys(APPAREL_PHYSICAL_SPECS)[0] as string]!;
   const maxW =
     targetSide === "back"
       ? spec.maxBackWidthCm
@@ -491,8 +500,14 @@ export function fitScaleToSideBox(
       ? (spec.maxHoodHeightCm ?? 0)
       : spec.maxFrontHeightCm;
   const aspect = aspectRatio > 0 ? aspectRatio : 1.0;
-  const rawW = scale * spec.meshMultiplier;
-  const rawH = rawW / aspect;
+  const rawW =
+    aspect >= 1
+      ? scale * spec.meshMultiplier
+      : scale * spec.meshMultiplier * aspect;
+  const rawH =
+    aspect >= 1
+      ? rawW / aspect
+      : scale * spec.meshMultiplier;
   if (maxW <= 0 || maxH <= 0) return 1;
   return Math.min(1, maxW / Math.max(rawW, 0.01), maxH / Math.max(rawH, 0.01));
 }
@@ -518,7 +533,8 @@ export function computePhysicalPrintDimensions(
   aspectRatio: number = 1.0,
   targetSide: DecalTargetSide = "front"
 ): PhysicalPrintDimension {
-  const spec: ApparelSpec = APPAREL_PHYSICAL_SPECS[apparelType] || APPAREL_PHYSICAL_SPECS["tshirt"] || {
+  const key = normalizeApparelSpecKey(apparelType);
+  const spec: ApparelSpec = APPAREL_PHYSICAL_SPECS[key] || APPAREL_PHYSICAL_SPECS["tshirt"] || {
     name: "T-Shirt Cotton Combed 24s",
     chestWidthCm: 56.0,
     bodyLengthCm: 74.0,

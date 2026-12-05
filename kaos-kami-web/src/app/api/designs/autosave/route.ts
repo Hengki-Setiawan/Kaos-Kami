@@ -51,7 +51,7 @@ export async function POST(req: NextRequest) {
     if (rl.isLimited) {
       return NextResponse.json({ error: "Autosave dibatasi." }, { status: 429, headers: rateLimitHeaders(rl, 120) });
     }
-    const body = await req.json();
+    const body = await req.json().catch(() => ({}));
     const parsed = AutosaveSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json({ success: false, autosaved: false, error: "Payload autosave tidak valid" }, { status: 400 });

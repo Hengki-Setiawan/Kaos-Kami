@@ -22,7 +22,7 @@ export async function POST(req: NextRequest) {
     if (rl.isLimited) {
       return NextResponse.json({ error: 'Terlalu sering. Tunggu sebentar.' }, { status: 429, headers: rateLimitHeaders(rl, 30) });
     }
-    const body = await req.json();
+    const body = await req.json().catch(() => ({}));
     const parsed = AddItemSchema.safeParse(body);
     if (!parsed.success) return NextResponse.json({ error: parsed.error.errors[0]?.message || 'Invalid' }, { status: 400 });
     const { userId, productVariantId, designId, quantity } = parsed.data;
@@ -149,7 +149,7 @@ export async function PATCH(req: NextRequest) {
     if (rl.isLimited) {
       return NextResponse.json({ error: 'Terlalu sering. Tunggu sebentar.' }, { status: 429, headers: rateLimitHeaders(rl, 30) });
     }
-    const body = await req.json();
+    const body = await req.json().catch(() => ({}));
     const parsed = UpdateQtySchema.safeParse(body);
     if (!parsed.success) return NextResponse.json({ error: parsed.error.errors[0]?.message || 'Invalid itemId/quantity' }, { status: 400 });
     const { itemId, quantity } = parsed.data;

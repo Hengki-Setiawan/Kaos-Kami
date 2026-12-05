@@ -519,7 +519,12 @@ export async function POST(req: NextRequest) {
           return NextResponse.json({ error: "Akses ditolak ke desain milik pengguna lain" }, { status: 403 });
         }
         if (!Array.isArray(item.decals) || item.decals.length === 0) {
-          item.decals = JSON.parse(savedDesign.decals || "[]");
+          try {
+            const parsedDecals = JSON.parse(savedDesign.decals || "[]");
+            item.decals = Array.isArray(parsedDecals) ? parsedDecals : [];
+          } catch {
+            item.decals = [];
+          }
           if (savedDesign.category?.slug) {
             item.apparelSlug = savedDesign.category.slug as any;
           }

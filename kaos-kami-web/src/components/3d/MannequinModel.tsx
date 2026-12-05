@@ -503,11 +503,20 @@ const SkinnedDecalItem: React.FC<{
     return () => {
       try {
         skinnedGeo?.dispose();
+      } catch {}
+      invalidate();
+    };
+  }, [skinnedGeo, invalidate]);
+
+  useEffect(() => {
+    invalidate();
+    return () => {
+      try {
         material.dispose();
       } catch {}
       invalidate();
     };
-  }, [skinnedGeo, material, invalidate]);
+  }, [material, invalidate]);
 
   if (!skinnedGeo) return null;
 
@@ -1040,12 +1049,11 @@ const MannequinInner: React.FC<{ modelPath: string; isModularBase?: boolean }> =
   );
 
   useEffect(() => {
-    const t = setTimeout(() => {
+    return () => {
       try {
         underlayShortsMaterial.dispose();
       } catch {}
-    }, 250);
-    return () => clearTimeout(t);
+    };
   }, [underlayShortsMaterial]);
 
   useEffect(() => {

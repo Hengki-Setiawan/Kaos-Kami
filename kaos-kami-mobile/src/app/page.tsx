@@ -693,12 +693,12 @@ export default function MobileApp() {
   //   (orderable false cermin web; save-to-cart & checkout menolak ≈400,
   //   server validasi ulang).
   const apparelOptions: { key: ApparelType; label: string; gsm: string; price: number }[] = [
-    { key: 'tshirt', label: 'Kaos Polos & Custom Kaos Kami', gsm: 'Combed 24s / 30s', price: 79000 },
-    { key: 'longsleeve', label: 'Kaos Lengan Panjang Kaos Kami', gsm: 'Combed 24s', price: 99000 },
-    { key: 'crewneck', label: 'Sweater Crewneck Kaos Kami', gsm: 'Fleece 280 GSM', price: 149000 },
+    { key: 'tshirt', label: 'Kaos Polos & Custom Kaos Kami', gsm: 'Combed 24s / 30s', price: 59000 },
+    { key: 'longsleeve', label: 'Kaos Lengan Panjang Kaos Kami', gsm: 'Combed 24s', price: 69000 },
+    { key: 'crewneck', label: 'Sweater Crewneck Kaos Kami', gsm: 'Fleece 280 GSM', price: 119000 },
     { key: 'sweater', label: 'Sweater Pack Kaos Kami (Mockup)', gsm: 'Fleece 280 GSM', price: 0 },
-    { key: 'hoodie', label: 'Hoodie Jumper Kaos Kami', gsm: 'Fleece 330 GSM', price: 179000 },
-    { key: 'shirt', label: 'Coach Jacket Kaos Kami', gsm: 'Micro Ripstop', price: 189000 },
+    { key: 'hoodie', label: 'Hoodie Jumper Kaos Kami', gsm: 'Fleece 330 GSM', price: 139000 },
+    { key: 'shirt', label: 'Coach Jacket Kaos Kami', gsm: 'Micro Ripstop', price: 149000 },
     { key: 'cap', label: 'Topi Baseball Kaos Kami (Mockup)', gsm: 'Cotton Twill', price: 0 },
     { key: 'pants', label: 'Celana Cargo Kaos Kami (Mockup)', gsm: 'Twill Ripstop', price: 0 },
     { key: 'shorts', label: 'Celana Pendek Denim Kaos Kami (Mockup)', gsm: 'Denim Ringan', price: 0 },

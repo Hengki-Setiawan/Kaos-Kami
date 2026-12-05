@@ -240,6 +240,10 @@ export async function DELETE(req: NextRequest) {
   try {
     const viewer = await getAuthenticatedUser().catch(() => null);
     if (!viewer) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const rl = await checkRateLimitAsync(`profile-delete:user:${viewer.id}`, 3, 300);
+    if (rl.isLimited) {
+      return NextResponse.json({ error: "Terlalu sering mencoba menghapus akun." }, { status: 429, headers: rateLimitHeaders(rl, 3) });
+    }
     const body = await req.json().catch(() => null);
     if (body?.confirm !== "HAPUS") {
       return NextResponse.json({ error: 'Ketik konfirmasi "HAPUS" untuk menghapus akun.' }, { status: 400 });

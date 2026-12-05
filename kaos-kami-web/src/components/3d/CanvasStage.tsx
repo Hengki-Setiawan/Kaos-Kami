@@ -697,6 +697,7 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ camPos, lookAtPos }) =
             }}
             onCreated={handleCreated}
           >
+            <SceneDisposer />
             <PerfAdaptive isHighTier={deviceTier.tier === "high"} />
             {process.env.NODE_ENV !== "production" ? (
               <DevPerfInCanvas baseMaxDpr={cappedMaxDpr} />

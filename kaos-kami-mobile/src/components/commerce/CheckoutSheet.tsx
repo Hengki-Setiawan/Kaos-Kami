@@ -1296,6 +1296,7 @@ export function CheckoutSheet({ open, onOpenChange, onOrderSuccess, onNotify, on
         uniqueCodeDiscountIdr={directQrisData.uniqueCodeDiscountIdr}
         paymentProvider={directQrisData.paymentProvider}
         onPaymentSuccess={() => {
+          clearCart();
           setDirectQrisData(null);
           onNotify?.('Pembayaran berhasil dikonfirmasi! Pesanan masuk antrean produksi.');
         }}

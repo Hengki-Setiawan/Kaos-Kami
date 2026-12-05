@@ -15,15 +15,15 @@ export interface MobileKalkulatorSheetProps {
 }
 
 const APPAREL_PRICES: Record<ApparelType, { label: string; price: number }> = {
-  tshirt: { label: "Kaos Combed 24s", price: 79000 },
-  longsleeve: { label: "Longsleeve Combed 24s", price: 99000 },
-  crewneck: { label: "Crewneck Fleece", price: 149000 },
-  hoodie: { label: "Hoodie Jumper", price: 179000 },
-  shirt: { label: "Coach Jacket", price: 189000 },
-  sweater: { label: "Sweater Pack", price: 149000 },
-  cap: { label: "Topi Baseball", price: 45000 },
-  pants: { label: "Celana Cargo", price: 129000 },
-  shorts: { label: "Celana Denim", price: 99000 },
+  tshirt: { label: "Kaos Combed 24s", price: 59000 },
+  longsleeve: { label: "Longsleeve Combed 24s", price: 69000 },
+  crewneck: { label: "Crewneck Fleece", price: 119000 },
+  hoodie: { label: "Hoodie Jumper", price: 139000 },
+  shirt: { label: "Coach Jacket", price: 149000 },
+  sweater: { label: "Sweater Pack", price: 119000 },
+  cap: { label: "Topi Baseball", price: 35000 },
+  pants: { label: "Celana Cargo", price: 139000 },
+  shorts: { label: "Celana Denim", price: 79000 },
 };
 
 const PRINT_TIERS = [
@@ -107,10 +107,10 @@ export function MobileKalkulatorSheet({
           <div className="grid grid-cols-2 gap-2">
             {(
               [
-                { id: "tshirt", label: "Kaos Combed 24s", price: "Rp 79.000" },
-                { id: "longsleeve", label: "Kaos Lengan Panjang", price: "Rp 99.000" },
-                { id: "crewneck", label: "Crewneck Fleece", price: "Rp 149.000" },
-                { id: "hoodie", label: "Hoodie Jumper", price: "Rp 179.000" },
+                { id: "tshirt", label: "Kaos Combed 24s", price: "Rp 59.000" },
+                { id: "longsleeve", label: "Kaos Lengan Panjang", price: "Rp 69.000" },
+                { id: "crewneck", label: "Crewneck Fleece", price: "Rp 119.000" },
+                { id: "hoodie", label: "Hoodie Jumper", price: "Rp 139.000" },
               ] as const
             ).map((item) => (
               <button
