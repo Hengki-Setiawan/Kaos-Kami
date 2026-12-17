@@ -14,7 +14,7 @@ import {
   Loader2,
   Sparkles,
 } from "lucide-react";
-import { removeSolidBackground, upscaleImageForDtf } from "@/lib/enhancers/removeSolidBackground";
+import { removeSolidBackground, upscaleImageForDtf, vectorizeLogoToDtfPng } from "@/lib/enhancers/removeSolidBackground";
 import { useConfiguratorStore } from "@/store/useConfiguratorStore";
 import { useDeviceTier } from "@/hooks/useDeviceTier";
 import { BottomSheet } from "@/components/ui/BottomSheet";
@@ -114,6 +114,7 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
   const [dtfHardAlpha, setDtfHardAlpha] = useState<boolean>(true);
   const [isRemovingBg, setIsRemovingBg] = useState<boolean>(false);
   const [isUpscaling, setIsUpscaling] = useState<boolean>(false);
+  const [isVectorizing, setIsVectorizing] = useState<boolean>(false);
   const lastPushAt = useRef(0);
   const previewToken = useRef(0);
   // Mirror ref: updater setState wajib murni (StrictMode memanggilnya 2x) —
@@ -309,6 +310,32 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
       showPesan(`Gagal menghapus latar: ${err?.message ?? "kesalahan tidak diketahui"}`, 5000);
     } finally {
       setIsRemovingBg(false);
+    }
+  };
+
+  const handleVectorizeDtf = async () => {
+    if (isVectorizing) return;
+    setIsVectorizing(true);
+    try {
+      try { setOriginalMasterDataUrl(decalId, editBaseRef.current); } catch {}
+      const { pngDataUrl } = await vectorizeLogoToDtfPng(editBaseRef.current, 8, 2400);
+      editBaseRef.current = pngDataUrl;
+      setMasterDataUrl(decalId, pngDataUrl);
+      try {
+        const { getImageSize } = await import("@/lib/imageEditPipeline");
+        const sz = await getImageSize(pngDataUrl);
+        updateDecal(decalId, { url: pngDataUrl, printPx: { w: sz.w, h: sz.h } });
+      } catch {
+        updateDecal(decalId, { url: pngDataUrl });
+      }
+      const previewOut = await applyImageEdits(pngDataUrl, jobRef.current).catch(() => pngDataUrl);
+      setPreviewUrl(previewOut);
+      setHasOriginal(true);
+      showPesan("Logo berhasil divektorisasi tajam (2400px / 300 DPI DTF).", 3500);
+    } catch (err: any) {
+      showPesan(`Gagal vektorisasi logo: ${err?.message ?? "kesalahan tidak diketahui"}`, 5000);
+    } finally {
+      setIsVectorizing(false);
     }
   };
 
@@ -721,6 +748,15 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
           >
             {isUpscaling ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
             <span>{isUpscaling ? "Meningkatkan HD…" : "Perjelas HD 2× (300 DPI DTF)"}</span>
+          </button>
+          <button
+            type="button"
+            disabled={isVectorizing}
+            onClick={() => void handleVectorizeDtf()}
+            className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-xl border border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 text-xs font-semibold hover:bg-emerald-500/15 active:scale-[0.99] transition-all disabled:opacity-50 cursor-pointer"
+          >
+            {isVectorizing ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
+            <span>{isVectorizing ? "Memvektorisasi…" : "Vektorisasi Logo SVG (Tajam 300 DPI)"}</span>
           </button>
         </div>
       )}

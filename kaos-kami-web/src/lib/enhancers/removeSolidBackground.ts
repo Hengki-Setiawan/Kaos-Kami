@@ -152,6 +152,117 @@ export function upscaleImageForDtf(
   });
 }
 
+/**
+ * Client-side DTF Logo Vectorizer (Run-Length SVG Trace + Rasterisasi 2400px 300 DPI).
+ * Mengubah logo/grafis bitmap beresolusi rendah menjadi vektor SVG tajam lalu
+ * merendernya ke PNG transparan beresolusi cetak 300 DPI (0 biaya server).
+ */
+export function vectorizeLogoToDtfPng(
+  imageSource: string | HTMLImageElement,
+  colorSteps = 8,
+  targetLongSide = 2400
+): Promise<{ pngDataUrl: string; svgDataUrl: string }> {
+  return new Promise((resolve, reject) => {
+    const trace = (img: HTMLImageElement) => {
+      try {
+        const srcW = img.naturalWidth || img.width;
+        const srcH = img.naturalHeight || img.height;
+        const traceMax = 320;
+        const k = Math.min(1, traceMax / Math.max(srcW, srcH));
+        const tw = Math.max(16, Math.round(srcW * k));
+        const th = Math.max(16, Math.round(srcH * k));
+
+        const c = document.createElement("canvas");
+        c.width = tw;
+        c.height = th;
+        const ctx = c.getContext("2d", { willReadFrequently: true });
+        if (!ctx) return reject(new Error("Canvas 2D unavailable"));
+        ctx.drawImage(img, 0, 0, tw, th);
+        const { data } = ctx.getImageData(0, 0, tw, th);
+
+        const qStep = Math.max(16, Math.round(255 / Math.max(2, colorSteps)));
+        const quant = (v: number) => Math.min(255, Math.round(v / qStep) * qStep);
+
+        // Horizontal run-length encoding per quantized RGB color -> crisp SVG rects
+        const pathsByColor = new Map<string, string[]>();
+        for (let y = 0; y < th; y++) {
+          let x = 0;
+          while (x < tw) {
+            const idx = (y * tw + x) * 4;
+            const a = data[idx + 3] ?? 0;
+            if (a < 140) {
+              x++;
+              continue;
+            }
+            const r = quant(data[idx] ?? 0);
+            const g = quant(data[idx + 1] ?? 0);
+            const b = quant(data[idx + 2] ?? 0);
+            const hex = `#${((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1)}`;
+            let runEnd = x + 1;
+            while (runEnd < tw) {
+              const nIdx = (y * tw + runEnd) * 4;
+              const na = data[nIdx + 3] ?? 0;
+              if (
+                na < 140 ||
+                quant(data[nIdx] ?? 0) !== r ||
+                quant(data[nIdx + 1] ?? 0) !== g ||
+                quant(data[nIdx + 2] ?? 0) !== b
+              ) {
+                break;
+              }
+              runEnd++;
+            }
+            const wRun = runEnd - x;
+            const arr = pathsByColor.get(hex) || [];
+            arr.push(`M${x} ${y}h${wRun}v1h-${wRun}z`);
+            pathsByColor.set(hex, arr);
+            x = runEnd;
+          }
+        }
+
+        const pathTags = Array.from(pathsByColor.entries())
+          .map(([fill, cmds]) => `<path fill="${fill}" d="${cmds.join("")}"/>`)
+          .join("");
+        const svgStr = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${tw} ${th}" shape-rendering="crispEdges">${pathTags}</svg>`;
+        const svgDataUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgStr)}`;
+
+        const outScale = targetLongSide / Math.max(tw, th);
+        const outW = Math.max(tw, Math.round(tw * outScale));
+        const outH = Math.max(th, Math.round(th * outScale));
+        const svgImg = new Image();
+        svgImg.onload = () => {
+          const outCanvas = document.createElement("canvas");
+          outCanvas.width = outW;
+          outCanvas.height = outH;
+          const octx = outCanvas.getContext("2d");
+          if (!octx) return reject(new Error("Canvas 2D unavailable"));
+          octx.imageSmoothingEnabled = false;
+          octx.drawImage(svgImg, 0, 0, outW, outH);
+          resolve({ pngDataUrl: outCanvas.toDataURL("image/png"), svgDataUrl });
+        };
+        svgImg.onerror = () => reject(new Error("Gagal merender SVG hasil vektorisasi."));
+        svgImg.src = svgDataUrl;
+      } catch (e) {
+        reject(e);
+      }
+    };
+
+    if (typeof imageSource === "string") {
+      const safeSrc =
+        imageSource.startsWith("http://") || imageSource.startsWith("https://")
+          ? `/api/proxy-image?url=${encodeURIComponent(imageSource)}`
+          : imageSource;
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.onload = () => trace(img);
+      img.onerror = () => reject(new Error("Gagal memuat gambar untuk vektorisasi."));
+      img.src = safeSrc;
+    } else {
+      trace(imageSource);
+    }
+  });
+}
+
 /** True bila sumber akan di-downscale oleh cap (UI wajib badge jujur). */
 export function wasBgDownscaled(srcW: number, srcH: number, maxSide: number = BG_MAX_SIDE): boolean {
   return Math.max(srcW, srcH) > maxSide;
