@@ -933,8 +933,8 @@ const MannequinInner: React.FC<{ modelPath: string; isModularBase?: boolean }> =
 
   // Preload outfit aktif segera paralel bersama mannequin base agar tidak tampil telanjang menunggu download
   const slugFile = OUTFIT_SLUGS[activeApparel] ?? OUTFIT_SLUGS.tshirt;
-  const modularOutfitUrl = `/models/outfits/${mannequinGender}/${slugFile}`;
-  const modularShortsUrl = `/models/outfits/${mannequinGender}/${OUTFIT_SLUGS.shorts}`;
+  const modularOutfitUrl = `/models/outfits/${mannequinGender}/${slugFile}?v=20`;
+  const modularShortsUrl = `/models/outfits/${mannequinGender}/${OUTFIT_SLUGS.shorts}?v=20`;
   useEffect(() => {
     if (!isModularBase) return;
     try {
@@ -956,7 +956,7 @@ const MannequinInner: React.FC<{ modelPath: string; isModularBase?: boolean }> =
         const file = OUTFIT_SLUGS[a];
         if (!file) continue;
         try {
-          useGLTF.preload(`/models/outfits/${mannequinGender}/${file}`, false, true);
+          useGLTF.preload(`/models/outfits/${mannequinGender}/${file}?v=20`, false, true);
         } catch {}
       }
     }, 600);
