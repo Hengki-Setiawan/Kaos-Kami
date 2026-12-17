@@ -9,7 +9,8 @@ const androidModelsDir = path.resolve('kaos-kami-mobile/android/app/src/main/ass
 // JANGAN salin varian Draco (*.draco.glb), decoder, atau model web-only/duplikat ke mobile.
 const EXCLUDE_PATTERNS = [
   /\.draco\.glb$/i,
-  /^mannequin(-pants)?\.glb$/i,
+  /^mannequin.*\.glb$/i,
+  /^outfits$/i,
   /^hoodie\.glb$/i,
   /^jacket\.lod1\.glb$/i,
 ];

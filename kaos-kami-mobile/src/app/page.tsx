@@ -570,6 +570,9 @@ export default function MobileApp() {
       if (!ok) return;
     } catch {}
     try {
+      await mobileApiClient.adminSignOut();
+    } catch {}
+    try {
       const { prefRemove } = await import('@/lib/offline/preferencesStorage');
       const { KK_USER_ID, KK_ACTIVE_ORDER, KK_PENDING_PAYMENT } = await import(
         '@/lib/offline/persistentKeys'
@@ -584,10 +587,14 @@ export default function MobileApp() {
         'kaoskami_active_order',
         'kaoskami_pending_payment',
         'kaoskami_cart_pending_order',
+        'kaoskami_cached_admin_session',
+        'kaoskami_auth_session_cache',
+        'kaoskami_order_history',
       ]) {
         localStorage.removeItem(k);
       }
     } catch {}
+    setAuthUser(null);
     setActiveOrderId(null);
     setPendingPaymentUrl(null);
     setToastMessage('Keluar. Identitas perangkat dihapus.');

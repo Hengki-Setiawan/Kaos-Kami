@@ -136,8 +136,15 @@ export async function PATCH(req: NextRequest) {
           );
         }
 
+        const canonCheck = canonicalPhone(cleanPhone!);
+        const alt08 = normalizePhoneId(cleanPhone!);
+        const alt62 = alt08.replace(/^0/, "62");
         const existingPhoneUser = await db.query.User.findFirst({
-          where: (t, { and, eq, ne }) => and(eq(t.phoneNumber, cleanPhone!), ne(t.id, viewer.id)),
+          where: (t, { and, or, eq, ne }) =>
+            and(
+              or(eq(t.phoneNumber, cleanPhone!), eq(t.phoneNumber, alt08), eq(t.phoneNumber, alt62), eq(t.phoneNumber, canonCheck)),
+              ne(t.id, viewer.id)
+            ),
         });
 
         if (existingPhoneUser) {
@@ -161,6 +168,10 @@ export async function PATCH(req: NextRequest) {
             return NextResponse.json({ error: "Terlalu sering." }, { status: 429, headers: rateLimitHeaders(rl, 10) });
           }
           const canonNew = canonicalPhone(cleanPhone);
+          const rlPhone = await checkRateLimitAsync(`otp-verify:phone:${canonNew}`, 5, 300);
+          if (rlPhone.isLimited) {
+            return NextResponse.json({ error: "Terlalu banyak percobaan OTP." }, { status: 429, headers: rateLimitHeaders(rlPhone, 5) });
+          }
           const otpRecord = await db.query.Verification.findFirst({
             where: (t, { and, eq }) =>
               and(eq(t.identifier, `otp:${canonNew}`), eq(t.value, hashOtp(otpCode))),
@@ -174,6 +185,10 @@ export async function PATCH(req: NextRequest) {
         }
       } else {
         cleanPhone = null;
+        if (meNow?.phoneNumber) {
+          phoneChanged = true;
+          verifiedNow = false;
+        }
       }
     }
 

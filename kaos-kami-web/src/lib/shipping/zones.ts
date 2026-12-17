@@ -12,8 +12,8 @@ export interface ZoneQuote {
   etdLabel: string;
 }
 
-// Fallback aman bila tabel kosong / kota tidak ada di master 514 kota.
-export const DEFAULT_EXPEDITION_COST_IDR = 40000;
+// Fallback aman bila tabel kosong / kota tidak ada di master 514 kota (SSOT flat Rp 25.000).
+export const DEFAULT_EXPEDITION_COST_IDR = 25000;
 
 function toQuote(z: typeof ExpeditionZone.$inferSelect): ZoneQuote {
   return {
@@ -38,12 +38,12 @@ export async function listActiveZones(): Promise<ZoneQuote[]> {
 
 /** Quote per kota (cocok substring, case-insensitive ASCII). Fallback: zona default. */
 export async function quoteZones(city?: string): Promise<ZoneQuote[]> {
-  const q = (city || "").trim();
+  const q = (city || "").trim().replace(/[%_]/g, "");
   if (q.length >= 2) {
     const rows = await db
       .select()
       .from(ExpeditionZone)
-      .where(like(ExpeditionZone.city, `%${q.replace(/[%_]/g, "")}%`))
+      .where(like(ExpeditionZone.city, `%${q}%`))
       .orderBy(asc(ExpeditionZone.sortOrder), asc(ExpeditionZone.costIdr));
     const active = rows.filter((r) => r.isActive);
     if (active.length > 0) return active.map(toQuote);
@@ -74,8 +74,12 @@ export async function resolveExpeditionCost(opts: {
     if (z && z.isActive) return { costIdr: z.costIdr, zone: toQuote(z) };
   }
   const q = (opts.city || "").trim().toLowerCase();
-  if (q.length >= 2) {
-    const rows = await db.select().from(ExpeditionZone).where(eq(ExpeditionZone.isActive, true));
+  if (q.length >= 3) {
+    const rows = await db
+      .select()
+      .from(ExpeditionZone)
+      .where(eq(ExpeditionZone.isActive, true))
+      .orderBy(asc(ExpeditionZone.sortOrder), asc(ExpeditionZone.city));
     // Cocok persis dulu (nama kota sama), lalu awalan — bukan substring bebas.
     const exact =
       rows.find((r) => r.city.trim().toLowerCase() === q) ||

@@ -215,7 +215,7 @@ export async function checkRateLimitAsync(
   // Sinkron ke KV HANYA untuk bucket proteksi biaya/OTP lintas-isolate atau
   // ketika hit di memori sudah mendekati batas (<= 1 tersisa) pada rute sensitif.
   // Rute terautentikasi admin / webhook HMAC / chat high-volume cukup L1 memory.
-  const isStrictKvBucket = /^(otp:|otp-check:|reset-otp:|email-otp:|track:phone:|verify)/i.test(key);
+  const isStrictKvBucket = /^(otp:|otp-check:|otp-verify:|reset-otp:|reset-confirm:|email-otp:|update-phone:|verify-phone:|track:phone:|verify|repay:otp:|upload:user:)/i.test(key);
   const isAuthOrCheckoutNearing =
     /^(auth|checkout|m-checkout|repay|upload:user)/i.test(key) && mem.remaining <= 1;
   if (!isStrictKvBucket && !isAuthOrCheckoutNearing) {

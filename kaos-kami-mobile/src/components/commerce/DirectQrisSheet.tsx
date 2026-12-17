@@ -111,7 +111,11 @@ export const DirectQrisSheet: React.FC<DirectQrisSheetProps> = ({
 
         if (
           status === 'PAYMENT_CONFIRMED' ||
+          status === 'IN_PRODUCTION_QUEUE' ||
           status === 'IN_PRODUCTION' ||
+          status === 'READY_TO_SHIP' ||
+          status === 'SHIPPED' ||
+          status === 'DELIVERED' ||
           status === 'COMPLETED' ||
           paymentStatus === 'SETTLEMENT' ||
           paymentStatus === 'SETTLED'

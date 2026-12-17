@@ -28,7 +28,7 @@ export default async function AdminCouponsPage({
     myRole = null;
   }
 
-  if (isDevOrTest() && myRole !== "CUSTOMER") {
+  if (isDevOrTest() && myRole && myRole !== "CUSTOMER") {
     myRole = "SUPER_ADMIN";
   }
 

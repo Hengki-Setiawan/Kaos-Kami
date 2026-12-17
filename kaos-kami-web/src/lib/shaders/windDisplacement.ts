@@ -33,6 +33,8 @@ export function applyWindToMaterial(
   }
   // Guard inject ganda (StrictMode dev / apply ulang material sama).
   if (material.userData.windInjectedV2) return material;
+  const prevCacheKey = typeof material.customProgramCacheKey === "function" ? material.customProgramCacheKey.bind(material) : null;
+  material.customProgramCacheKey = () => `${prevCacheKey ? prevCacheKey() : "std"}-windv2`;
   material.userData.windInjectedV2 = true;
   const prevOnBeforeCompile = material.onBeforeCompile;
   material.onBeforeCompile = (shader: any) => {

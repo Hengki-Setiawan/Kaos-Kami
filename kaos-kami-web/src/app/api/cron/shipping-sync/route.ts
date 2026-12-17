@@ -20,9 +20,12 @@ export async function GET(req: NextRequest) {
   if (!isCronAuthed) {
     try {
       const session = await auth.api.getSession({ headers: await headers() });
-      const role = (session?.user as any)?.role;
-      if (session?.user && ["ADMIN", "SUPER_ADMIN"].includes(role)) {
-        isAdminAuthed = true;
+      if (session?.user) {
+        const { resolveFreshRole } = await import("@/lib/security/authGuard");
+        const role = await resolveFreshRole((session.user as any).id, (session.user as any)?.role);
+        if (["ADMIN", "SUPER_ADMIN"].includes(role)) {
+          isAdminAuthed = true;
+        }
       }
     } catch {
       isAdminAuthed = false;

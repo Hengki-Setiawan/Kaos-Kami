@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { and, desc, eq, gte } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { Order, ShopConfig } from "@/lib/drizzle-schema";
+import { Order, Payment, ShopConfig } from "@/lib/drizzle-schema";
 import { withBusyRetry } from "@/lib/dbRetry";
 import { checkRateLimitAsync, getClientIp, rateLimitHeaders } from "@/lib/security/rateLimiter";
 import { secretsEqual } from "@/lib/timingSafe";
@@ -52,16 +52,18 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Unauthorized webhook secret." }, { status: 401 });
   }
 
-  const rawText =
-    typeof body.amount === "number" || typeof body.amount === "string"
-      ? body.amount
-      : typeof body.text === "string"
-      ? body.text
-      : typeof body.message === "string"
-      ? body.message
-      : typeof body.notification === "string"
-      ? body.notification
-      : "";
+  const hasNumericAmount =
+    typeof body.amount === "number" ||
+    (typeof body.amount === "string" && body.amount.trim().length > 0);
+  const rawText: string | number = hasNumericAmount
+    ? (body.amount as string | number)
+    : typeof body.text === "string"
+    ? body.text
+    : typeof body.message === "string"
+    ? body.message
+    : typeof body.notification === "string"
+    ? body.notification
+    : "";
 
   const amountIdr = parseIndonesianCurrencyAmount(rawText);
   if (!amountIdr) {
@@ -72,7 +74,8 @@ export async function POST(req: NextRequest) {
     });
   }
 
-  // Cari order PENDING_PAYMENT dalam 48 jam terakhir dengan totalIdr persis sama
+  // Cari order PENDING_PAYMENT QRIS_MANDIRI dalam 48 jam terakhir (hitung dari updatedAt
+  // agar pesanan custom yang baru di-ACC setelah >48 jam DESIGN_REVIEW tetap cocok)
   const cutoff = new Date(Date.now() - 48 * 60 * 60 * 1000);
   const candidates = await withBusyRetry(() =>
     db
@@ -83,14 +86,16 @@ export async function POST(req: NextRequest) {
         status: Order.status,
       })
       .from(Order)
+      .innerJoin(Payment, eq(Payment.orderId, Order.id))
       .where(
         and(
           eq(Order.status, "PENDING_PAYMENT"),
+          eq(Payment.provider, "QRIS_MANDIRI"),
           eq(Order.totalIdr, amountIdr),
-          gte(Order.createdAt, cutoff)
+          gte(Order.updatedAt, cutoff)
         )
       )
-      .orderBy(desc(Order.createdAt))
+      .orderBy(desc(Order.updatedAt))
       .limit(2)
   );
 

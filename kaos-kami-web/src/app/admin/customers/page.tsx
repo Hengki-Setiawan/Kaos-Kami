@@ -29,7 +29,7 @@ export default async function AdminCustomersPage({
     myRole = null;
   }
 
-  if (isDevOrTest() && myRole !== "CUSTOMER") {
+  if (isDevOrTest() && myRole && myRole !== "CUSTOMER") {
     myRole = "SUPER_ADMIN";
   }
 

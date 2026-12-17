@@ -127,7 +127,7 @@ export async function GET(req: NextRequest) {
       })
       .from(Order)
       .leftJoin(Payment, eq(Payment.orderId, Order.id))
-      .where(and(eq(Order.status, "PENDING_PAYMENT"), lt(Order.createdAt, cutoff)))
+      .where(and(eq(Order.status, "PENDING_PAYMENT"), lt(Order.updatedAt, cutoff)))
       .limit(BATCH);
 
     let cancelled = 0;

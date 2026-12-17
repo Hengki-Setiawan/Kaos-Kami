@@ -468,7 +468,9 @@ export const useConfiguratorStore = create<ConfiguratorState>((set, get) => ({
 
   setActiveApparel: (apparel) => {
     const info = APPAREL_CATALOG[apparel];
-    set({
+    const hasHood = apparel === "hoodie";
+    const hasSleeves = !["cap", "pants", "shorts"].includes(apparel);
+    set((state) => ({
       activeApparel: apparel,
       isStudio3DReady: false,
       studioLoadProgress: 25,
@@ -477,7 +479,14 @@ export const useConfiguratorStore = create<ConfiguratorState>((set, get) => ({
       modelPosY: 0,
       modelScale: 1.0,
       modelRotY: 0,
-    });
+      decals: state.decals.map((d) => {
+        if (d.targetSide === "hood" && !hasHood) return { ...d, targetSide: "front" as const };
+        if ((d.targetSide === "left_sleeve" || d.targetSide === "right_sleeve") && !hasSleeves) {
+          return { ...d, targetSide: "front" as const };
+        }
+        return d;
+      }),
+    }));
   },
 
   setSelectedColor: (hex, name) => {
@@ -936,9 +945,9 @@ export const useConfiguratorStore = create<ConfiguratorState>((set, get) => ({
       inspectMode: "none" as const,
       showMannequin: false,
       npcClip: "idle" as const,
-      lightingPreset: "studio" as LightingPreset,
+      lightingPreset: "editorial" as LightingPreset,
       isWireframe: false,
-      specialInkEffect: "none" as SpecialInkEffect,
+      specialInkEffect: "standard" as SpecialInkEffect,
       studioTheme: state.preLabTheme ?? state.studioTheme,
       preLabTheme: null,
     })),

@@ -434,7 +434,8 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
       setOtpMsg("Nomor WhatsApp tidak valid atau belum lengkap.");
       return;
     }
-    if (!session?.user && turnstileEnabled && !adminBypassActive && !otpTurnstileToken) {
+    const effectiveOtpTs = otpTurnstileToken || turnstileToken;
+    if (!session?.user && turnstileEnabled && !adminBypassActive && !effectiveOtpTs) {
       setOtpMsg("Selesaikan verifikasi anti-bot di bawah sebelum mengirim OTP.");
       return;
     }
@@ -446,10 +447,11 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           phoneNumber: norm,
-          ...(otpTurnstileToken ? { turnstileToken: otpTurnstileToken } : {}),
+          ...(effectiveOtpTs ? { turnstileToken: effectiveOtpTs } : {}),
         }),
       });
       setOtpTurnstileToken(null);
+      if (effectiveOtpTs === turnstileToken) setTurnstileToken(null);
       if (data.alreadyVerified) {
         setOtpMsg("Nomor ini sudah terverifikasi permanen — langsung klik BAYAR tanpa kode.");
         return;

@@ -229,6 +229,12 @@ export const mobileApiClient = {
           localStorage.setItem('kaoskami_user_id', user.id);
         } catch {}
         return u;
+        if (response.status === 401 || response.status === 403) {
+          try {
+            localStorage.removeItem('kaoskami_cached_admin_session');
+          } catch {}
+          return null;
+        }
       }
     } catch {}
     // 2) Fallback PWA/web same-origin: fetch + credentials (WebView cookie).
@@ -246,10 +252,17 @@ export const mobileApiClient = {
             } catch {}
             return u;
           }
+        } else if (r.status === 401 || r.status === 403) {
+          try {
+            localStorage.removeItem('kaoskami_cached_admin_session');
+          } catch {}
+          return null;
         }
       }
     } catch {}
-    // 3) Fallback Offline: jika perangkat offline atau sinyal mati, baca cache lokal
+    // 3) Fallback Offline: hanya jika offline atau request jaringan gagal
+    const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
+    if (!isOffline) return null;
     try {
       if (typeof localStorage !== 'undefined') {
         const cached = localStorage.getItem('kaoskami_cached_admin_session');

@@ -63,7 +63,7 @@ export function ReorderButton({ userId, items }: { userId: string; items: Reorde
               size: it.size || "All Size",
               colorName: it.colorName || "Standar",
               colorHex: "#121214",
-              image: it.image || "/images/placeholder-tee.png",
+              image: it.image || "/lookbook/look-01.jpg",
               quantity: it.quantity || 1,
               productVariantId: it.productVariantId || undefined,
               designId: it.designId || undefined,

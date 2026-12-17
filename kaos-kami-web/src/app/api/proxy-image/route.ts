@@ -44,6 +44,7 @@ function isAllowedProxyUrl(raw: string): boolean {
     const dev = isDevOrTest();
     if (u.protocol !== "https:" && !(dev && u.protocol === "http:")) return false;
     if (u.username || u.password) return false;
+    if (u.pathname.startsWith("/api/proxy-image")) return false;
 
     const allowedHosts = new Set<string>();
     for (const envUrl of [process.env.R2_PUBLIC_URL, process.env.NEXT_PUBLIC_SITE_URL]) {
@@ -113,6 +114,7 @@ export async function GET(req: NextRequest) {
     }
 
     const res = await fetch(targetUrl, {
+      redirect: "error",
       headers: {
         Accept: "image/webp,image/png,image/jpeg,image/*;q=0.8",
       },

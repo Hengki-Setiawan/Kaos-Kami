@@ -221,6 +221,15 @@ export function StudioDesignLoader() {
               opacity: Math.max(0, Math.min(1, d.opacity ?? 1)),
               // Pertahankan aspek master bila ada (badge/pricing jujur).
               ...(pw > 0 && ph > 0 ? { printPx: { w: Math.round(pw), h: Math.round(ph) } } : {}),
+              ...(d.textMetadata && typeof d.textMetadata === "object"
+                ? {
+                    textMetadata: {
+                      text: String(d.textMetadata.text || "").slice(0, 120),
+                      fontId: String(d.textMetadata.fontId || "streetwear-bold").slice(0, 40),
+                      color: String(d.textMetadata.color || "#ffffff").slice(0, 30),
+                    },
+                  }
+                : {}),
             };
           })
         );

@@ -26,7 +26,9 @@ export function disposeSceneHierarchy(root: THREE.Object3D): void {
     }
   });
 
-  textures.forEach((t) => t.dispose());
+  // Jangan dispose texture yang bisa dishare di cache modul (weave/roughness/useTexture),
+  // hanya dispose geometry & material milik instance scene yang di-unmount.
+  void textures;
   materials.forEach((m) => (m as THREE.Material).dispose());
   geometries.forEach((g) => g.dispose());
 }

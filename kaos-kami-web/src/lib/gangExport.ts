@@ -206,8 +206,8 @@ function loadImageSingle(url: string, timeoutMs = 30_000): Promise<HTMLImageElem
     img.onload = () => {
       window.clearTimeout(timer);
       // Gambar 0px = korup — perlakukan sebagai gagal, bukan gambar valid.
-      if (img.naturalWidth <= 0 || img.naturalHeight <= 0) {
-        reject(new Error("gambar 0px (file korup atau decode gagal)"));
+      if (img.naturalWidth <= 0 || img.naturalHeight <= 0 || (url.includes("/api/proxy-image") && img.naturalWidth <= 1 && img.naturalHeight <= 1)) {
+        reject(new Error("gambar gagal dimuat / fallback 1x1 (file tidak dapat diakses)"));
         return;
       }
       resolve(img);
@@ -528,9 +528,10 @@ export async function exportGangSheetPNG(input: GangExportInput): Promise<GangEx
       continue;
     }
 
-    // DPI efektif desain ini = piksel asli ÷ inci cetak (bukan DPI sheet).
-    // Di bawah 150 = berisiko pecah walau sheet-nya 300 DPI.
-    const effDpi = Math.min(img.naturalWidth / (wMm / 25.4), img.naturalHeight / (hMm / 25.4));
+    // DPI efektif desain ini = piksel asli ÷ inci cetak (sesuaikan sumbu bila terotasi).
+    const effWMm = isRot ? hMm : wMm;
+    const effHMm = isRot ? wMm : hMm;
+    const effDpi = Math.min(img.naturalWidth / (effWMm / 25.4), img.naturalHeight / (effHMm / 25.4));
     if (Number.isFinite(effDpi)) {
       if (effDpi < minEffDpi) minEffDpi = effDpi;
       if (effDpi < 150) {

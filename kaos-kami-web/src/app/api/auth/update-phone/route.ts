@@ -27,6 +27,9 @@ export async function POST(req: NextRequest) {
     }
 
     const clean = normalizePhoneId(parsed.data.phoneNumber);
+    if (clean.length < 9 || clean.length > 16) {
+      return NextResponse.json({ error: "Format nomor WhatsApp tidak valid" }, { status: 400 });
+    }
     const ip = getClientIp(req);
     const rl = await checkRateLimitAsync(`update-phone:ip:${ip}`, 10, 300);
     if (rl.isLimited) {
@@ -35,6 +38,10 @@ export async function POST(req: NextRequest) {
 
     const { canonicalPhone } = await import("@/lib/phone");
     const canonNew = canonicalPhone(clean);
+    const rlPhone = await checkRateLimitAsync(`otp-verify:phone:${canonNew}`, 5, 300);
+    if (rlPhone.isLimited) {
+      return NextResponse.json({ error: "Terlalu banyak percobaan OTP." }, { status: 429, headers: rateLimitHeaders(rlPhone, 5) });
+    }
 
     const current = await db.query.User.findFirst({
       where: (t, { eq }) => eq(t.id, session.user.id),
@@ -46,7 +53,7 @@ export async function POST(req: NextRequest) {
     const isChangingNumber = hasExistingPhone && canonOld !== canonNew;
 
     // A3: Jika akun SUDAH memiliki nomor dan nomor diganti, WAJIB menyertakan kode OTP milik nomor BARU.
-    // Jika akun BELUM memiliki nomor telepon (misal baru mendaftar email), simpan dengan phoneVerified: false.
+    // Jika akun BELUM memiliki nomor telepon, jangan pernah warisi phoneVerified=true tanpa OTP.
     if (isChangingNumber && !parsed.data.otpCode) {
       return NextResponse.json(
         { error: "Perubahan nomor WhatsApp terdaftar wajib diverifikasi dengan kode OTP ke nomor baru." },
@@ -54,7 +61,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    let isVerified = Boolean(current?.phoneVerified && !isChangingNumber);
+    let isVerified = Boolean(hasExistingPhone && !isChangingNumber && current?.phoneVerified);
 
     if (parsed.data.otpCode) {
       const otpRecord = await db.query.Verification.findFirst({
@@ -69,9 +76,14 @@ export async function POST(req: NextRequest) {
       isVerified = true;
     }
 
-    // Cek apakah nomor sudah dipakai user lain
+    // Cek apakah nomor sudah dipakai user lain (kanonis 08/62/+62)
+    const alt62 = clean.replace(/^0/, "62");
     const existing = await db.query.User.findFirst({
-      where: (t, { and, eq, ne }) => and(eq(t.phoneNumber, clean), ne(t.id, session.user.id)),
+      where: (t, { and, or, eq, ne }) =>
+        and(
+          or(eq(t.phoneNumber, clean), eq(t.phoneNumber, alt62), eq(t.phoneNumber, canonNew)),
+          ne(t.id, session.user.id)
+        ),
     });
 
     if (existing) {

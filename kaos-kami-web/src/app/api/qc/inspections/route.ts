@@ -40,9 +40,9 @@ async function requireStaff(): Promise<
 > {
   try {
     const { auth } = await import("@/lib/auth");
+    const { resolveFreshRole } = await import("@/lib/security/authGuard");
     const hdrs = await headers();
     const session = await auth.api.getSession({ headers: hdrs as any });
-    const role = (session?.user as any)?.role;
     if (!session?.user) {
       return {
         response: NextResponse.json(
@@ -51,6 +51,7 @@ async function requireStaff(): Promise<
         ),
       };
     }
+    const role = await resolveFreshRole((session.user as any).id, (session.user as any)?.role);
     if (!(STAFF_ROLES as readonly string[]).includes(role)) {
       return {
         response: NextResponse.json(

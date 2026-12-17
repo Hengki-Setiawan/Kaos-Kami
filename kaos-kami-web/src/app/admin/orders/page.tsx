@@ -52,12 +52,16 @@ export default async function AdminOrdersPage({
 }) {
   try {
     const session = await auth.api.getSession({ headers: (await headers()) as any });
-    const userRole = ((session?.user as any)?.role || "ADMIN").toUpperCase();
+    const rawRole = (session?.user as any)?.role;
+    const userRole = typeof rawRole === "string" ? rawRole.toUpperCase() : "";
     if (userRole === "PRODUCTION_STAFF") {
       redirect("/admin/production");
     }
     if (userRole === "COURIER") {
       redirect("/admin/deliveries");
+    }
+    if (!["ADMIN", "SUPER_ADMIN"].includes(userRole)) {
+      redirect("/?denied=admin");
     }
   } catch (err: any) {
     if (err?.digest?.startsWith?.("NEXT_REDIRECT") || err?.message === "NEXT_REDIRECT") throw err;

@@ -267,14 +267,20 @@ export async function confirmOrderPaid(
   try {
     batchResults = await withBusyRetry(() => db.batch(batchQueries as [any, ...any[]]));
   } catch (e: any) {
-    // Batch atomik gagal total: kembalikan kunci status agar webhook/repay
-    // bisa mengulang (tanpa ini order "PAYMENT_CONFIRMED" tanpa task/stok).
-    await withBusyRetry(() =>
-      db
-        .update(Order)
-        .set({ status: "PENDING_PAYMENT" })
-        .where(and(eq(Order.id, order.id), eq(Order.status, "PAYMENT_CONFIRMED")))
-    ).catch(() => {});
+    // Batch atomik gagal: cek apakah ProductionTask sudah tercommit sebelum
+    // rollback status (cegah false-revert saat dbRetry retry write yang sudah sukses).
+    const alreadyCommitted = await db.query.ProductionTask.findFirst({
+      where: (t, { eq: eqCol }) => eqCol(t.orderId, order.id),
+      columns: { id: true },
+    }).catch(() => null);
+    if (!alreadyCommitted) {
+      await withBusyRetry(() =>
+        db
+          .update(Order)
+          .set({ status: "PENDING_PAYMENT" })
+          .where(and(eq(Order.id, order.id), eq(Order.status, "PAYMENT_CONFIRMED")))
+      ).catch(() => {});
+    }
     throw e;
   }
 

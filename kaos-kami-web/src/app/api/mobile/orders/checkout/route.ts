@@ -577,11 +577,13 @@ export async function POST(req: NextRequest) {
             deliveryMethod,
             subtotalIdr,
             shippingCostIdr: shippingIdr,
-            discountIdr,
+            discountIdr: discountIdr + uniqueCodeDiscountIdr,
             totalIdr: finalTotalIdr,
             shippingAddressId: address?.id,
-            // Marker kupon & diskon kode unik untuk restore/idempoten
-            notes: [appliedCoupon ? `COUPON:${appliedCoupon}` : null, uniqueTag].filter(Boolean).join(" ") || null,
+            reviewedBy: qrisCfg.active ? "SYSTEM_CATALOG" : undefined,
+            reviewedAt: qrisCfg.active ? new Date() : undefined,
+            // Marker kupon & diskon kode unik untuk restore/idempoten (pemisah `|` agar getOrderCouponCode match)
+            notes: [appliedCoupon ? `COUPON:${appliedCoupon}` : null, uniqueTag].filter(Boolean).join(" | ") || null,
             courierNotes: [
               (courierNotes || "").replace(/\[(TIER|STOCK_OK|REVIEW|CATSTOCK):[^\]]*\]/gi, "").replace(/\[STOCK_OK[^\]]*\]/gi, "").trim(),
               expeditionLabel,
@@ -724,7 +726,7 @@ export async function POST(req: NextRequest) {
         const { generateDynamicQris } = await import("@/lib/payments/qrisDynamic");
         mobileQrisString = generateDynamicQris(qrisCfg.staticPayload, finalTotalIdr);
         mobileQrisReference = `QRIS-MANDIRI-${order.orderNumber}`;
-        mobileQrisExpiredAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+        mobileQrisExpiredAt = new Date(Date.now() + 2 * 60 * 60 * 1000).toISOString();
         await withBusyRetry(() => db.insert(Payment).values({
           id: nanoid(),
           orderId: order.id,

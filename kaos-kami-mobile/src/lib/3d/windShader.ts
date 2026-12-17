@@ -17,11 +17,10 @@ export function applyMobileWind(material: THREE.Material, strength = 0.3): void 
     shader.vertexShader = shader.vertexShader.replace(
       '#include <begin_vertex>',
       [
-        'vec3 transformed = vec3(position);',
+        '#include <begin_vertex>',
         'float wave = sin(uTime * 2.1 + position.y * 5.0) * uWindStrength;',
         'transformed.x += wave * windWeight * 0.035;',
         'transformed.z += cos(uTime * 1.7 + position.x * 4.0) * uWindStrength * windWeight * 0.028;',
-        '#include <begin_vertex>',
       ].join('\n')
     );
     mat.userData.shader = shader;

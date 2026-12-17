@@ -251,10 +251,24 @@ export function sniffImageMime(buffer: Uint8Array): "image/png" | "image/jpeg" |
 
 function keyFromR2Url(raw: unknown): string | null {
   if (typeof raw !== "string") return null;
-  const idx = raw.indexOf(".r2.dev/");
-  if (idx === -1) return null;
-  const key = raw.slice(idx + ".r2.dev/".length).split("?")[0]?.trim();
-  return key || null;
+  const trimmed = raw.trim();
+  if (!trimmed.startsWith("https://")) return null;
+  try {
+    const parsed = new URL(trimmed);
+    const configuredOrigin = process.env.R2_PUBLIC_URL
+      ? new URL(process.env.R2_PUBLIC_URL).origin
+      : null;
+    const isAllowedHost = configuredOrigin
+      ? parsed.origin === configuredOrigin
+      : parsed.hostname.endsWith(".r2.dev");
+    if (!isAllowedHost) return null;
+    const key = parsed.pathname.replace(/^\/+/, "").trim();
+    if (!key || key.includes("..") || key.includes("\\")) return null;
+    const allowedPrefix = /^(uploads|masters|decals|previews)\//i.test(key);
+    return allowedPrefix ? key : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Ekstrak semua key objek R2 dari baris Design (decals, preview, dan string/JSON-map masterAssetUrl). */

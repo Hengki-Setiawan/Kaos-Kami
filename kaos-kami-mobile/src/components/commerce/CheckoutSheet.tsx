@@ -654,6 +654,8 @@ export function CheckoutSheet({ open, onOpenChange, onOrderSuccess, onNotify, on
       if (!hasPendingQris) {
         clearCart();
         try { localStorage.removeItem('kaoskami_cart_pending_order'); } catch {}
+      } else if (res.orderId) {
+        try { localStorage.setItem('kaoskami_cart_pending_order', res.orderId); } catch {}
       }
       onOrderSuccess(
         res.orderId!,

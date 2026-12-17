@@ -197,12 +197,15 @@ export function parseIndonesianCurrencyAmount(raw: string | number | null | unde
     return Number.isSafeInteger(num) && num >= 100 && num <= 500_000_000 ? num : null;
   }
 
-  // Cari pola mata uang Rp / IDR terlebih dahulu
-  const rpMatch = trimmed.match(/(?:rp\.?|idr)\s*([\d.,]+)(?:[.,]00)?/i);
-  const candidateStr = rpMatch?.[1] ?? trimmed.match(/\b(\d{1,3}(?:[.,]\d{3})+|\d{4,9})\b/)?.[1];
-  if (!candidateStr) return null;
+  // Cari pola mata uang Rp / IDR terlebih dahulu — ambil kemunculan TERAKHIR
+  // (hindari menangkap "Saldo DANA Rp 500.000 bertambah Rp 78.999" -> 500000)
+  const rpMatches = [...trimmed.matchAll(/(?:rp\.?|idr)\s*([\d.,]+?)(?:[.,]00)?(?=\s|$|[^\d.,])/gi)];
+  const lastRp = rpMatches.length > 0 ? rpMatches[rpMatches.length - 1]?.[1] : undefined;
+  const rawCandidate = lastRp ?? trimmed.match(/\b(\d{1,3}(?:[.,]\d{3})+|\d{4,9})\b/)?.[1];
+  if (!rawCandidate) return null;
 
-  // Buang desimal sen di akhir jika formatnya ,00 atau .00 lalu bersihkan pemisah ribuan
+  // Buang tanda baca akhir kalimat (mis. "100.000,00.") dan desimal sen (,00 / .00)
+  const candidateStr = rawCandidate.replace(/[.,]+$/, "");
   const cleaned = candidateStr.replace(/(?:,00|\.00)$/, "").replace(/[.,]/g, "");
   const parsed = Number(cleaned);
   return Number.isSafeInteger(parsed) && parsed >= 100 && parsed <= 500_000_000 ? parsed : null;

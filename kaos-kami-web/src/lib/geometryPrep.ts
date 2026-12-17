@@ -54,8 +54,19 @@ export function ensureWindWeights(
   skipFoldDisplacement = false
 ): THREE.BufferGeometry {
   if (geo.getAttribute("windWeight")) return geo;
-  const pos = geo.getAttribute("position") as THREE.BufferAttribute | undefined;
+  let pos = geo.getAttribute("position") as THREE.BufferAttribute | undefined;
   if (!pos) return geo;
+  if ((pos as any).isInterleavedBufferAttribute) {
+    const count = pos.count;
+    const arr = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      arr[i * 3] = pos.getX(i);
+      arr[i * 3 + 1] = pos.getY(i);
+      arr[i * 3 + 2] = pos.getZ(i);
+    }
+    pos = new THREE.BufferAttribute(arr, 3);
+    geo.setAttribute("position", pos);
+  }
   geo.computeBoundingBox();
   const bb = geo.boundingBox!;
   const top = pinY ?? (bb.min.y + (bb.max.y - bb.min.y) * 0.72);
@@ -167,8 +178,19 @@ export function ensureWindAndStretchWeights(
   const needWind = !geo.getAttribute("windWeight");
   const needStretch = !geo.getAttribute("aStretchW");
   if (!needWind && !needStretch) return geo;
-  const pos = geo.getAttribute("position") as THREE.BufferAttribute | undefined;
+  let pos = geo.getAttribute("position") as THREE.BufferAttribute | undefined;
   if (!pos) return geo;
+  if ((pos as any).isInterleavedBufferAttribute) {
+    const count = pos.count;
+    const arr = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      arr[i * 3] = pos.getX(i);
+      arr[i * 3 + 1] = pos.getY(i);
+      arr[i * 3 + 2] = pos.getZ(i);
+    }
+    pos = new THREE.BufferAttribute(arr, 3);
+    geo.setAttribute("position", pos);
+  }
   const { pinY, hemY, mode = "chest", collarY = 0.12, sleeveX = 0.165, feather = 0.02 } = opts;
   geo.computeBoundingBox();
   const bb = geo.boundingBox!;

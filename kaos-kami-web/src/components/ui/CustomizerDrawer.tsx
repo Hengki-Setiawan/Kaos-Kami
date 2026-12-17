@@ -800,22 +800,39 @@ export const CustomizerDrawer: React.FC = () => {
       initScale = 0.08;
     }
 
-    const id = addDecal({
-      name: `Teks: ${customTextString.slice(0, 10)}`,
-      url: textDataUrl,
-      targetSide,
-      x: initX,
-      y: initY,
-      scale: initScale,
-      rotation: 0,
-      opacity: 1,
-      // Bab 52/53 (3) — simpan metadata teks agar re-editable (client-only).
-      textMetadata: {
-        text: customTextString.trim().slice(0, 24),
-        fontId: customTextFont,
-        color: customTextColor,
-      },
-    });
+    const editingLayer = selectedDecalId
+      ? decals.find((d) => d.id === selectedDecalId && Boolean(d.textMetadata))
+      : undefined;
+    let id: string;
+    if (editingLayer) {
+      updateDecal(editingLayer.id, {
+        name: `Teks: ${customTextString.slice(0, 10)}`,
+        url: textDataUrl,
+        textMetadata: {
+          text: customTextString.trim().slice(0, 24),
+          fontId: customTextFont,
+          color: customTextColor,
+        },
+      });
+      id = editingLayer.id;
+    } else {
+      id = addDecal({
+        name: `Teks: ${customTextString.slice(0, 10)}`,
+        url: textDataUrl,
+        targetSide,
+        x: initX,
+        y: initY,
+        scale: initScale,
+        rotation: 0,
+        opacity: 1,
+        // Bab 52/53 (3) — simpan metadata teks agar re-editable (client-only).
+        textMetadata: {
+          text: customTextString.trim().slice(0, 24),
+          fontId: customTextFont,
+          color: customTextColor,
+        },
+      });
+    }
     // M3.5: master teks = raster mesin (wajib agar badge/checkout jujur).
     try { setMasterDataUrl(id, textDataUrl); } catch {}
     try { setOriginalMasterDataUrl(id, textDataUrl); } catch {}

@@ -11,7 +11,12 @@ const SubmitReviewSchema = z.object({
   productVariantId: z.string().max(64).optional(),
   rating: z.number().int().min(1).max(5),
   reviewText: z.string().min(5, "Ulasan minimal 5 karakter").max(1000),
-  photoUrls: z.array(z.string().url()).max(5).optional(),
+  photoUrls: z
+    .array(
+      z.string().url().refine((u) => u.startsWith("https://"), "URL foto ulasan wajib https")
+    )
+    .max(5)
+    .optional(),
 });
 
 /** POST /api/reviews — Pembeli mengirimkan ulasan kepuasan produk (1-5 bintang). */
@@ -37,17 +42,34 @@ export async function POST(req: NextRequest) {
 
     const { orderId, productVariantId, rating, reviewText, photoUrls } = parsed.data;
 
-    // Verifikasi kepemilikan pesanan jika disertakan
-    let isVerified = true;
+    // Verifikasi kepemilikan pesanan & status selesai (jangan set isVerified=true tanpa order!)
+    let isVerified = false;
     if (orderId) {
       const ord = await db.query.Order.findFirst({
         where: (t, { eq }: any) => eq(t.id, orderId),
         columns: { id: true, userId: true, status: true },
+        with: { items: { columns: { productVariantId: true } } },
       });
-      if (ord && ord.userId !== user.id) {
-        return NextResponse.json({ error: "Order bukan milik Anda" }, { status: 403 });
+      if (!ord || ord.userId !== user.id) {
+        return NextResponse.json({ error: "Order bukan milik Anda atau tidak ditemukan" }, { status: 403 });
       }
-      isVerified = ord?.status === "COMPLETED" || ord?.status === "DELIVERED";
+      if (productVariantId && Array.isArray((ord as any).items)) {
+        const hasVariant = (ord as any).items.some((it: any) => it.productVariantId === productVariantId);
+        if (!hasVariant) {
+          return NextResponse.json({ error: "Varian produk tidak ada pada pesanan ini" }, { status: 400 });
+        }
+      }
+      isVerified = ord.status === "COMPLETED" || ord.status === "DELIVERED";
+      const dup = await db.query.ProductReview.findFirst({
+        where: (t, { and: andFn, eq: eqFn }: any) =>
+          productVariantId
+            ? andFn(eqFn(t.userId, user.id), eqFn(t.orderId, orderId), eqFn(t.productVariantId, productVariantId))
+            : andFn(eqFn(t.userId, user.id), eqFn(t.orderId, orderId)),
+        columns: { id: true },
+      });
+      if (dup) {
+        return NextResponse.json({ error: "Anda sudah mengirim ulasan untuk item pesanan ini." }, { status: 409 });
+      }
     }
 
     const reviewId = nanoid();

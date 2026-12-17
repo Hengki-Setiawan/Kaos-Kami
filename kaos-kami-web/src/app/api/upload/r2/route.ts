@@ -56,7 +56,11 @@ export async function POST(req: NextRequest) {
 
     // JSON base64 mode — validasi sama ketatnya dengan multipart.
     if (contentType.includes("application/json")) {
-      const { imageBase64, kind } = await req.json().catch(() => ({}));
+      const parsedBody = await req.json().catch(() => null);
+      const { imageBase64, kind } =
+        parsedBody && typeof parsedBody === "object" && !Array.isArray(parsedBody)
+          ? (parsedBody as { imageBase64?: unknown; kind?: unknown })
+          : {};
       if (typeof imageBase64 !== "string" || !imageBase64.startsWith("data:")) {
         return NextResponse.json({ error: "Missing imageBase64" }, { status: 400 });
       }

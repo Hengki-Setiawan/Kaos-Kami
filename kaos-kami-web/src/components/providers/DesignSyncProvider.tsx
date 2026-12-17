@@ -18,10 +18,12 @@ export const DesignSyncProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   useEffect(() => {
     if (lastUserIdRef.current === sessionUserId) return;
     lastUserIdRef.current = sessionUserId;
-    hydrateFromServer();
-    if (sessionUserId) {
-      claimGuestDesigns();
-    }
+    (async () => {
+      if (sessionUserId) {
+        await claimGuestDesigns();
+      }
+      await hydrateFromServer();
+    })();
   }, [sessionUserId]);
 
   // Autosave debounce 1.5s when in studio mode and decals/color/size changes

@@ -349,15 +349,6 @@ export async function POST(req: NextRequest) {
     const catalogChecks = new Map<string, { cpId: string; name: string; size: string; availableStock: number; requestedQty: number }>();
 
     for (const item of items) {
-      // Pigment surcharge DITENTUKAN server dari colorHex (client tak
-      // dipercaya). Acid-wash NONAKTIF Sep 2026: legacy `isAcidWash` /
-      // finish "acid-wash" diabaikan (tanpa surcharge, tanpa 400).
-      const matchedColor = PRODUCT_COLORS.find(
-        (c) => c.hex.toLowerCase() === item.colorHex.toLowerCase()
-      );
-      const isSpecialPigment = !!matchedColor?.isSpecialPigment;
-      const finishPricing = materialFinishToPricing(item.materialFinishSlug);
-
       // Item katalog: harga dari varian DB atau CatalogProduct (pakaian jadi)
       if (item.productVariantId) {
         if (Array.isArray(item.decals) && item.decals.length > 0) {
@@ -540,6 +531,20 @@ export async function POST(req: NextRequest) {
           }
         }
       }
+
+      // Validasi orderable & hitung pigmen/finish SETELAH savedDesign override agar tak bisa dibypass via designId.
+      const resolvedOpt = APPAREL_CATALOG[item.apparelSlug as ApparelType];
+      if (!resolvedOpt?.orderable) {
+        return NextResponse.json(
+          { error: `${resolvedOpt?.name || item.apparelSlug} belum bisa dipesan — keluarkan item ini lalu checkout ulang.` },
+          { status: 400 }
+        );
+      }
+      const matchedColor = PRODUCT_COLORS.find(
+        (c) => c.hex.toLowerCase() === item.colorHex.toLowerCase()
+      );
+      const isSpecialPigment = !!matchedColor?.isSpecialPigment;
+      const finishPricing = materialFinishToPricing(item.materialFinishSlug);
 
       const pricing = calculate6VariablePrice({
         apparelSlug: item.apparelSlug,

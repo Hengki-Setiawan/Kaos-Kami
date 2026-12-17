@@ -61,7 +61,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   const { id: orderId } = await params;
   const order = await db.query.Order.findFirst({
     where: (t, { eq }) => eq(t.id, orderId),
-    columns: { id: true, orderNumber: true, status: true, userId: true },
+    columns: { id: true, orderNumber: true, status: true, userId: true, notes: true, discountIdr: true },
   });
   if (!order) return NextResponse.json({ error: "Order tidak ditemukan" }, { status: 404 });
 
@@ -146,6 +146,14 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     .where(and(eq(Order.id, order.id), eq(Order.status, "DESIGN_REVIEW")));
   if ((race.rowsAffected ?? 0) === 0) {
     return NextResponse.json({ error: "Status berubah, muat ulang dulu" }, { status: 409 });
+  }
+
+  if (action === "reject") {
+    const { getOrderCouponCode, restoreCoupon } = await import("@/lib/coupons");
+    const couponCode = getOrderCouponCode(order);
+    if (couponCode) {
+      await restoreCoupon(couponCode).catch(() => {});
+    }
   }
 
   await db.insert(OrderStatusEvent).values({

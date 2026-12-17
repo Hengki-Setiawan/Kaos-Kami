@@ -395,7 +395,7 @@ export const ExportStudioModal: React.FC = () => {
         link.download = `kaos-kami-360-${activeApparel}.${mimeType.includes("mp4") ? "mp4" : "webm"}`;
         link.href = url;
         link.click();
-        URL.revokeObjectURL(url);
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
         setFeedbackMsg("Video 360° berhasil diunduh!");
         setTimeout(() => setFeedbackMsg(null), 4000);
         cleanup();

@@ -122,8 +122,13 @@ function sanitizeItem(raw: unknown): CartProductItem | null {
   if (!raw || typeof raw !== "object") return null;
   const r = raw as Record<string, unknown>;
   if (typeof r.id !== "string" || !r.id || typeof r.size !== "string" || !r.size) return null;
-  // Custom 3D Studio design tidak masuk keranjang e-commerce (kecuali teamwear batch)
-  if (r.isCustom === true && !r.productVariantId && !(typeof r.teamwearLabel === "string" && r.teamwearLabel.length > 0)) {
+  // Custom 3D Studio design tidak masuk keranjang e-commerce (kecuali teamwear batch / reorder designId)
+  if (
+    r.isCustom === true &&
+    !r.productVariantId &&
+    !(typeof r.designId === "string" && r.designId.length > 0) &&
+    !(typeof r.teamwearLabel === "string" && r.teamwearLabel.length > 0)
+  ) {
     return null;
   }
   const priceIdr = typeof r.priceIdr === "number" && Number.isFinite(r.priceIdr) && r.priceIdr >= 0
@@ -162,6 +167,7 @@ function sanitizeItem(raw: unknown): CartProductItem | null {
     ...(typeof r.isCustom === "boolean" ? { isCustom: r.isCustom } : {}),
     ...(typeof r.apparelSlug === "string" ? { apparelSlug: r.apparelSlug } : {}),
     ...(typeof r.productVariantId === "string" ? { productVariantId: r.productVariantId } : {}),
+    ...(typeof r.designId === "string" ? { designId: r.designId } : {}),
     ...(cap !== null ? { stockQty: cap } : {}),
     ...(teamwearDecals ? { decals: teamwearDecals } : {}),
     ...(hasTeamwearFlag && typeof r.teamwearLabel === "string" ? { teamwearLabel: r.teamwearLabel.slice(0, 40) } : {}),

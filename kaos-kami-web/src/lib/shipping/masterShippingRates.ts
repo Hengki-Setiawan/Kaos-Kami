@@ -105,13 +105,13 @@ export function calculateMasterCourierRates(
   const match =
     MASTER_INDONESIA_CITIES.find((c) => c.id === cityOrId) ||
     MASTER_INDONESIA_CITIES.find((c) => c.postalCode === rawQ) ||
-    MASTER_INDONESIA_CITIES.find((c) => cleanQuery(c.city) === cleanQ) ||
     MASTER_INDONESIA_CITIES.find((c) => c.city.toLowerCase() === rawQ) ||
-    (cleanQ.length >= 2
+    MASTER_INDONESIA_CITIES.find((c) => cleanQuery(c.city) === cleanQ) ||
+    (cleanQ.length >= 3
       ? MASTER_INDONESIA_CITIES.find(
           (c) =>
             cleanQuery(c.city).includes(cleanQ) ||
-            (cleanQ.length >= 3 && cleanQ.includes(cleanQuery(c.city)))
+            cleanQ.includes(cleanQuery(c.city))
         )
       : undefined) ||
     (rawQ.length >= 3

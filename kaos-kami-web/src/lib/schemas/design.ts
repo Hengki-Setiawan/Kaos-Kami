@@ -21,7 +21,17 @@ export const ApparelSlugSchema = z.preprocess(
 
 export const DecalLayerSchema = z.object({
   id: z.string().max(64),
-  url: z.string().min(1, "URL decal wajib diisi").max(500_000, "Decal terlalu besar"),
+  url: z
+    .string()
+    .min(1, "URL decal wajib diisi")
+    .max(500_000, "Decal terlalu besar")
+    .refine(
+      (v) =>
+        v.startsWith("https://") ||
+        /^data:image\/(png|jpeg|jpg|webp);base64,/i.test(v) ||
+        (v.startsWith("/") && !v.startsWith("//")),
+      "URL decal tidak valid (wajib https, data:image, atau path relatif aman)"
+    ),
   name: z.string().default("Grafis"),
   targetSide: z.enum(["front", "back", "left_sleeve", "right_sleeve", "side_left", "side_right", "hood"]),
   x: z.number().min(-0.75).max(0.75),
@@ -36,6 +46,13 @@ export const DecalLayerSchema = z.object({
     .object({
       w: z.number().int().positive().max(8000),
       h: z.number().int().positive().max(8000),
+    })
+    .optional(),
+  textMetadata: z
+    .object({
+      text: z.string().max(120),
+      fontId: z.string().max(40),
+      color: z.string().max(30),
     })
     .optional(),
 });
@@ -54,7 +71,7 @@ export const DecalLayerSchema = z.object({
 export const CheckoutMasterMapSchema = z
   .record(
     z.string().min(1).max(64),
-    z.string().url("URL master tidak valid (wajib https R2)").max(2048)
+    z.string().url("URL master tidak valid (wajib https R2)").startsWith("https://", "URL master wajib https").max(2048)
   )
   .refine((o) => Object.keys(o).length <= 20, {
     message: "Terlalu banyak master (maks 20)",

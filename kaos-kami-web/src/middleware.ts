@@ -4,6 +4,7 @@ const ALLOWED_ORIGINS = new Set([
   "https://kaoskami.biz.id",
   "https://www.kaoskami.biz.id",
   "https://app.kaoskami.local",
+  "https://localhost",
   "capacitor://localhost",
   "capacitor://app.kaoskami.local",
   "http://localhost",
@@ -25,7 +26,7 @@ function applyCorsHeaders(res: NextResponse, allowedOrigin: string) {
   res.headers.set("Access-Control-Allow-Methods", "GET,POST,PUT,PATCH,DELETE,OPTIONS");
   res.headers.set(
     "Access-Control-Allow-Headers",
-    "Content-Type, Authorization, X-Requested-With, Idempotency-Key, x-email-verification-ticket"
+    "Content-Type, Authorization, X-Requested-With, Idempotency-Key, x-email-verification-ticket, Cache-Control, If-None-Match"
   );
   res.headers.set("Vary", "Origin");
   return res;

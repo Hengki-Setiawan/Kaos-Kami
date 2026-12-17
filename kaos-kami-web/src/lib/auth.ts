@@ -71,6 +71,7 @@ export const auth = betterAuth({
       "https://kaoskami.biz.id",
       "https://www.kaoskami.biz.id",
       "https://app.kaoskami.local",
+      "https://localhost",
       "capacitor://localhost",
       "capacitor://app.kaoskami.local",
       "http://localhost",
@@ -85,6 +86,11 @@ export const auth = betterAuth({
   })(),
   // Rate limit bawaan Better Auth = 100/10 dtk (terlalu longgar untuk login).
   // Perketat endpoint kredensial; server-side auth.api tidak terkena limit ini.
+  advanced: {
+    ipAddress: {
+      ipAddressHeaders: ["cf-connecting-ip"],
+    },
+  },
   rateLimit: {
     enabled: true,
     window: 60,
@@ -169,6 +175,9 @@ export const auth = betterAuth({
       clientId: process.env.GOOGLE_CLIENT_ID || "",
       clientSecret: process.env.GOOGLE_CLIENT_SECRET || "",
     },
+  },
+  account: {
+    skipStateCookieCheck: true,
   },
   plugins: [
     // Dipakai oleh mobile Capacitor OAuth bridge (POST /api/auth/one-time-token/verify)

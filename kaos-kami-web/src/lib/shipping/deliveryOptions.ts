@@ -151,7 +151,12 @@ export function isMakassarAddress(input?: {
   }
 
   // 3. Cek apakah string alamat lengkap mengandung kata kunci Kota Makassar
-  if (fullAddress.includes("kota makassar") || fullAddress.includes("makassar")) {
+  // (hanya jika city kosong atau sudah Makassar — cegah "Jl. Makassar, Jakarta" / "Kab. Maros")
+  const cityAllowsMakassar = city === "" || city.includes("makassar") || city.includes("sulawesi selatan");
+  if (
+    cityAllowsMakassar &&
+    (fullAddress.includes("kota makassar") || (/\bmakassar\b/i.test(fullAddress) && !/\b(jakarta|kab\.?\s*(gowa|maros|takalar))\b/i.test(fullAddress)))
+  ) {
     return true;
   }
 

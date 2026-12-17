@@ -41,7 +41,7 @@ export default async function AdminSettingsPage() {
     myRole = null;
   }
 
-  if (isDevOrTest() && myRole !== "CUSTOMER") {
+  if (isDevOrTest() && myRole && myRole !== "CUSTOMER") {
     myRole = "SUPER_ADMIN";
   }
 
@@ -119,7 +119,7 @@ export default async function AdminSettingsPage() {
           expressSlaEnabled: configMap.get("express_sla_enabled") === "false" ? "false" : "true",
           announcementActive: configMap.get("announcement_active") === "false" ? "false" : "true",
           announcementText: configMap.get("announcement_text") ?? "",
-          flatOuterShippingIdr: configMap.get("flat_outer_shipping_idr") || "40000",
+          flatOuterShippingIdr: configMap.get("flat_outer_shipping_idr") || "25000",
           maxDesignsPerUser: configMap.get("max_designs_per_user") || "30",
         }}
       />

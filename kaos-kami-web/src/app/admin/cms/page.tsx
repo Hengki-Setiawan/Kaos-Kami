@@ -17,7 +17,7 @@ export default async function AdminCMSPage() {
     myRole = null;
   }
 
-  if (isDevOrTest() && myRole !== "CUSTOMER") {
+  if (isDevOrTest() && myRole && myRole !== "CUSTOMER") {
     myRole = "SUPER_ADMIN";
   }
 

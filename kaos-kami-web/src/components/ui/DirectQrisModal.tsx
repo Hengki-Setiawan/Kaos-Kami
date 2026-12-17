@@ -80,6 +80,7 @@ export const DirectQrisModal: React.FC<DirectQrisModalProps> = ({
     if (!isOpen) {
       setLocalQrDataUrl(null);
       setQrRenderFailed(false);
+      setIsPaid(false);
       setConfirmCancel(false);
       setCancelError(null);
     } else {
@@ -197,6 +198,7 @@ export const DirectQrisModal: React.FC<DirectQrisModalProps> = ({
     }
     try {
       const response = await fetch(source, { mode: "cors" });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const blob = await response.blob();
       const blobUrl = URL.createObjectURL(blob);
       const a = document.createElement("a");
@@ -221,7 +223,7 @@ export const DirectQrisModal: React.FC<DirectQrisModalProps> = ({
 
   const copyQrString = () => {
     if (!qrString) return;
-    navigator.clipboard.writeText(qrString);
+    navigator.clipboard?.writeText(qrString).catch(() => {});
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };

@@ -14,21 +14,12 @@ async function resolveNotifUserId(req: NextRequest): Promise<string | undefined>
     const cookieStore = await cookies();
     const devRole = cookieStore.get("kaos_dev_role")?.value;
     const devUserId = cookieStore.get("kaos_dev_user_id")?.value;
-    if (devRole && devRole !== "GUEST") {
-      if (devUserId) {
-        const found = await db.query.User.findFirst({
-          where: (t, { eq }) => eq(t.id, devUserId),
-          columns: { id: true },
-        });
-        if (found) uid = found.id;
-      }
-      if (!uid) {
-        const sample = await db.query.User.findFirst({
-          where: devRole === "CUSTOMER" ? (t, { eq }) => eq(t.role, "CUSTOMER") : undefined,
-          columns: { id: true },
-        });
-        if (sample) uid = sample.id;
-      }
+    if (devRole && devRole !== "GUEST" && devUserId) {
+      const found = await db.query.User.findFirst({
+        where: (t, { eq }) => eq(t.id, devUserId),
+        columns: { id: true },
+      });
+      if (found) uid = found.id;
     }
   }
   return uid;

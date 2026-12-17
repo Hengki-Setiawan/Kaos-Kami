@@ -169,32 +169,35 @@ export const CleanDecal = forwardRef<THREE.Mesh, CleanDecalProps>(function Clean
         const o = new THREE.Object3D();
         o.position.copy(state.current.position);
 
-        const vertices = posAttr.array;
         if (parent.geometry.attributes.normal === undefined) {
           parent.geometry.computeVertexNormals();
         }
-        const normal = parent.geometry.attributes.normal.array;
+        const normalAttr = parent.geometry.attributes.normal;
         let distance = Infinity;
         const closestNormal = new THREE.Vector3();
         const ox = o.position.x;
         const oy = o.position.y;
         const oz = o.position.z;
-        const vLength = vertices.length;
-        let chosenIdx = -1;
+        const vCount = posAttr.count;
+        let chosenVert = -1;
 
-        for (let i = 0; i < vLength; i += 3) {
-          const x = vertices[i];
-          const y = vertices[i + 1];
-          const z = vertices[i + 2];
+        for (let i = 0; i < vCount; i++) {
+          const x = posAttr.getX(i);
+          const y = posAttr.getY(i);
+          const z = posAttr.getZ(i);
           const distSquared = (x - ox) ** 2 + (y - oy) ** 2 + (z - oz) ** 2;
           if (distSquared < distance) {
             distance = distSquared;
-            chosenIdx = i;
+            chosenVert = i;
           }
         }
 
-        if (chosenIdx < 0) return;
-        closestNormal.fromArray(normal, chosenIdx);
+        if (chosenVert < 0) return;
+        closestNormal.set(
+          normalAttr.getX(chosenVert),
+          normalAttr.getY(chosenVert),
+          normalAttr.getZ(chosenVert)
+        );
         o.lookAt(o.position.clone().add(closestNormal));
         o.rotateZ(Math.PI);
         o.rotateY(Math.PI);

@@ -438,7 +438,17 @@ export async function DELETE(req: NextRequest) {
     }
     const gate = await ownDesignOr403(parsed.data.id);
     if (gate.error) return gate.error;
-    const keysToDelete = gate.design ? extractR2KeysFromDesign(gate.design) : [];
+    const ownerId = gate.design?.userId;
+    const keysToDelete =
+      ownerId && gate.design
+        ? extractR2KeysFromDesign(gate.design).filter(
+            (k) =>
+              k.startsWith(`uploads/${ownerId}/`) ||
+              k.startsWith(`masters/${ownerId}/`) ||
+              k.startsWith(`decals/${ownerId}/`) ||
+              k.startsWith(`previews/${ownerId}/`)
+          )
+        : [];
     await db.delete(Design).where(eq(Design.id, parsed.data.id));
     if (keysToDelete.length > 0) {
       await Promise.allSettled(keysToDelete.map((k) => deleteFromR2(k)));

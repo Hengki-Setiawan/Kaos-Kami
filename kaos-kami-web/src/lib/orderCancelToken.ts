@@ -1,13 +1,16 @@
 import crypto from "crypto";
 import { secretsEqual } from "@/lib/timingSafe";
+import { isDevOrTest } from "@/lib/envMode";
 
 function getCancelSecret(): string {
-  return (
+  const configured =
     process.env.BETTER_AUTH_SECRET ||
     process.env.AUTH_SECRET ||
     process.env.IPAYMU_API_KEY ||
-    "kk-local-order-cancel-fallback"
-  ).trim();
+    "";
+  if (configured.trim()) return configured.trim();
+  if (isDevOrTest()) return "kk-local-order-cancel-fallback";
+  throw new Error("ORDER_CANCEL_SECRET missing in production");
 }
 
 /**

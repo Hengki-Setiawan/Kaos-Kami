@@ -61,6 +61,8 @@ const INSPECTOR_MODEL_CALIBRATION: Record<string, { scaleMultiplier: number; cro
   hoodie: { scaleMultiplier: 0.74, crownYOffset: 0.0 },
   shirt: { scaleMultiplier: 0.35, crownYOffset: -0.075 },
   cap: { scaleMultiplier: 1.0, crownYOffset: -0.11 },
+  pants: { scaleMultiplier: 1.0, crownYOffset: -0.05 },
+  shorts: { scaleMultiplier: 0.0125, crownYOffset: -0.05 },
 };
 
 /** Proyeksi Decal Presisi Menggunakan CleanDecal & Matematika getDecal3DPlacement */

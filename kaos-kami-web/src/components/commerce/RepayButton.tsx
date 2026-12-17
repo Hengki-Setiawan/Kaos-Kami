@@ -76,6 +76,8 @@ export function RepayButton({
     invoiceUrl?: string;
     expiredAt?: string;
     cancelToken?: string;
+    uniqueCodeDiscountIdr?: number;
+    paymentProvider?: "IPAYMU" | "QRIS_MANDIRI";
   } | null>(null);
 
   const sendCode = async () => {
@@ -123,6 +125,9 @@ export function RepayButton({
         qrImage?: string;
         expiredAt?: string;
         cancelToken?: string;
+        amount?: number;
+        uniqueCodeDiscountIdr?: number;
+        paymentProvider?: "IPAYMU" | "QRIS_MANDIRI";
         alreadyPaid?: boolean;
         reference?: string;
       }>(
@@ -140,12 +145,14 @@ export function RepayButton({
         setQrisData({
           orderId,
           orderNumber: orderNumber || orderId,
-          amountIdr: totalAmountIdr || 0,
+          amountIdr: Number(data.amount) || totalAmountIdr || 0,
           qrImage: data.qrImage,
           qrString: data.qrString,
           invoiceUrl: `/orders/${orderId}`,
           expiredAt: data.expiredAt,
           cancelToken: data.cancelToken,
+          uniqueCodeDiscountIdr: data.uniqueCodeDiscountIdr,
+          paymentProvider: data.paymentProvider,
         });
         setStep("idle");
         return;

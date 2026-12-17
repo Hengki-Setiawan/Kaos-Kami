@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { nanoid } from 'nanoid';
 import { db } from '@/lib/db';
-import { Design } from '@/lib/drizzle-schema';
+import { Design, ShopConfig } from '@/lib/drizzle-schema';
+import { and, eq, ne, sql } from 'drizzle-orm';
 import { getAuthenticatedUser } from '@/lib/security/authGuard';
 import { checkRateLimitAsync, getClientIp, rateLimitHeaders } from "@/lib/security/rateLimiter";
 import { DecalLayerSchema, ApparelSlugSchema } from "@/lib/schemas/design";
@@ -43,7 +44,19 @@ export async function POST(req: NextRequest) {
     let claimed = 0;
     const { calculate6VariablePrice } = await import("@/lib/pricingEngine");
     const { PRODUCT_COLORS } = await import("@/lib/constants");
+    const cfgRow = await db.query.ShopConfig.findFirst({
+      where: (t, { eq: eqCol }) => eqCol(t.key, "max_designs_per_user"),
+    }).catch(() => null);
+    const maxDesigns = Math.max(1, Math.min(200, Number(cfgRow?.value) || 30));
+    const countRows = await db
+      .select({ cnt: sql<number>`count(*)` })
+      .from(Design)
+      .where(and(eq(Design.userId, user.id), ne(Design.status, "ORDERED")))
+      .catch(() => [{ cnt: 0 }]);
+    let currentCount = Number(countRows[0]?.cnt ?? 0);
+
     for (const d of validation.data.designs) {
+      if (currentCount >= maxDesigns) break;
       const category = await db.query.ApparelCategory.findFirst({
         where: (t, { eq }) => eq(t.slug, d.apparelSlug),
       });
@@ -81,6 +94,7 @@ export async function POST(req: NextRequest) {
         status: "SAVED",
       });
       claimed++;
+      currentCount++;
     }
     return NextResponse.json({ success: true, claimed });
   } catch(e:any){ return NextResponse.json({ error: e.message }, { status: 500 }); }

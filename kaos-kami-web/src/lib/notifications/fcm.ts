@@ -151,6 +151,11 @@ export async function sendUserPushNotification(input: {
                 title: input.title.slice(0, 100),
                 body: input.body.slice(0, 240),
               },
+              android: {
+                notification: {
+                  channel_id: "kaoskami_orders",
+                },
+              },
               data: input.data || {},
             },
           }),
