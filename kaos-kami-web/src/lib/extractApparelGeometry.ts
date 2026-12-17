@@ -165,10 +165,12 @@ export function extractApparelGeometry(
       merged.computeVertexNormals();
     }
     ensureWindAndStretchWeights(merged);
-    ensureBoxUV(merged);
     if (!merged.getAttribute("uv1") && merged.getAttribute("uv")) {
       merged.setAttribute("uv1", merged.getAttribute("uv").clone());
     }
+    // Regenerate continuous world-scale Box UV on UV0 for normalMap/roughnessMap
+    // (eliminates Sketchfab flipped/degenerate UV0 seams on sleeves while preserving UV1 for bakedAoMap).
+    ensureBoxUV(merged, true);
     if (bakedAoMap) {
       merged.userData.bakedAoMap = bakedAoMap;
     }

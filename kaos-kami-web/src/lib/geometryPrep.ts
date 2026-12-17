@@ -104,8 +104,8 @@ export function ensureWindWeights(
   return geo;
 }
 
-export function ensureBoxUV(geo: THREE.BufferGeometry): THREE.BufferGeometry {
-  if (geo.getAttribute("uv")) return geo;
+export function ensureBoxUV(geo: THREE.BufferGeometry, force = false): THREE.BufferGeometry {
+  if (!force && geo.getAttribute("uv")) return geo;
   const pos = geo.getAttribute("position") as THREE.BufferAttribute | undefined;
   const nor = geo.getAttribute("normal") as THREE.BufferAttribute | undefined;
   if (!pos || !nor) return geo;
