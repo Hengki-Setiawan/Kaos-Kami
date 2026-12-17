@@ -33,6 +33,123 @@ export interface BgRemovalOptions {
   maxSide?: number;
   /** Dipanggil tiap ~16k piksel terhapus + sekali di akhir dengan total. */
   onProgress?: (removed: number) => void;
+  /** DTF Anti-"White Halo": snap alpha semi-transparan agar tinta putih DTF tidak nge-halo. */
+  dtfHardAlpha?: boolean;
+  /** Ambang alpha 0..255 (default 180). */
+  dtfAlphaCutoff?: number;
+}
+
+/**
+ * Filter Anti-"White Halo" khusus cetak DTF:
+ * Mesin DTF mencetak tinta putih di bawah piksel semi-transparan.
+ * Memotong alpha < cutoff -> 0 dan >= cutoff -> 255 membuat tepi sablon tajam di kaos gelap.
+ */
+export function applyDtfAlphaThreshold(canvas: HTMLCanvasElement, cutoff = 180): HTMLCanvasElement {
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  if (!ctx) return canvas;
+  const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  const d = imgData.data;
+  for (let i = 3; i < d.length; i += 4) {
+    d[i] = (d[i] ?? 0) >= cutoff ? 255 : 0;
+  }
+  ctx.putImageData(imgData, 0, 0);
+  return canvas;
+}
+
+/**
+ * Client-side Progressive Sharp Upscaler (72 DPI -> 300 DPI DTF)
+ * Memperbesar gambar resolusi rendah secara bertahap (2x step) + unsharp mask ringan
+ * langsung di browser pembeli (0 biaya server).
+ */
+export function upscaleImageForDtf(
+  imageSource: string | HTMLImageElement,
+  scaleFactor: 2 | 3 | 4 = 2,
+  maxOutputSide = 3000
+): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const run = (img: HTMLImageElement) => {
+      try {
+        const srcW = img.naturalWidth || img.width;
+        const srcH = img.naturalHeight || img.height;
+        const targetW = Math.min(maxOutputSide, Math.round(srcW * scaleFactor));
+        const targetH = Math.min(maxOutputSide, Math.round(srcH * scaleFactor));
+
+        let curCanvas = document.createElement("canvas");
+        curCanvas.width = srcW;
+        curCanvas.height = srcH;
+        const c0 = curCanvas.getContext("2d");
+        if (!c0) return reject(new Error("Canvas 2D unavailable"));
+        c0.drawImage(img, 0, 0, srcW, srcH);
+
+        // Progressive 1.5x-2x upscale agar tidak blur seperti 1-pass resize
+        while (curCanvas.width < targetW || curCanvas.height < targetH) {
+          const nextW = Math.min(targetW, Math.round(curCanvas.width * 1.5) + 1);
+          const nextH = Math.min(targetH, Math.round(curCanvas.height * 1.5) + 1);
+          const nextCanvas = document.createElement("canvas");
+          nextCanvas.width = Math.min(targetW, nextW);
+          nextCanvas.height = Math.min(targetH, nextH);
+          const nctx = nextCanvas.getContext("2d");
+          if (!nctx) break;
+          nctx.imageSmoothingEnabled = true;
+          nctx.imageSmoothingQuality = "high";
+          nctx.drawImage(curCanvas, 0, 0, nextCanvas.width, nextCanvas.height);
+          curCanvas = nextCanvas;
+          if (nextCanvas.width >= targetW && nextCanvas.height >= targetH) break;
+        }
+
+        // Subtle unsharp contrast pass (3x3 kernel) untuk ketajaman tepi sablon
+        const fctx = curCanvas.getContext("2d", { willReadFrequently: true });
+        if (fctx) {
+          const w = curCanvas.width;
+          const h = curCanvas.height;
+          const src = fctx.getImageData(0, 0, w, h);
+          const out = fctx.createImageData(w, h);
+          const sd = src.data;
+          const od = out.data;
+          const amt = 0.28;
+          for (let y = 0; y < h; y++) {
+            for (let x = 0; x < w; x++) {
+              const i = (y * w + x) * 4;
+              od[i + 3] = sd[i + 3]!;
+              if (x === 0 || y === 0 || x === w - 1 || y === h - 1 || sd[i + 3]! === 0) {
+                od[i] = sd[i]!;
+                od[i + 1] = sd[i + 1]!;
+                od[i + 2] = sd[i + 2]!;
+                continue;
+              }
+              const up = ((y - 1) * w + x) * 4;
+              const dn = ((y + 1) * w + x) * 4;
+              const lf = (y * w + (x - 1)) * 4;
+              const rt = (y * w + (x + 1)) * 4;
+              for (let c = 0; c < 3; c++) {
+                const blur = (sd[up + c]! + sd[dn + c]! + sd[lf + c]! + sd[rt + c]!) * 0.25;
+                od[i + c] = Math.max(0, Math.min(255, Math.round(sd[i + c]! + amt * (sd[i + c]! - blur))));
+              }
+            }
+          }
+          fctx.putImageData(out, 0, 0);
+        }
+
+        resolve(curCanvas.toDataURL("image/png"));
+      } catch (e) {
+        reject(e);
+      }
+    };
+
+    if (typeof imageSource === "string") {
+      const safeSrc =
+        imageSource.startsWith("http://") || imageSource.startsWith("https://")
+          ? `/api/proxy-image?url=${encodeURIComponent(imageSource)}`
+          : imageSource;
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.onload = () => run(img);
+      img.onerror = () => reject(new Error("Gagal memuat gambar untuk upscale HD."));
+      img.src = safeSrc;
+    } else {
+      run(imageSource);
+    }
+  });
 }
 
 /** True bila sumber akan di-downscale oleh cap (UI wajib badge jujur). */
@@ -123,6 +240,9 @@ export function removeSolidBackground(
         // JANGAN hapus apa-apa (lebih aman daripada melubangi gambar).
         if (removed === 0) {
           const trimmed = trimTransparentCanvas(canvas, 2);
+        if (opts?.dtfHardAlpha) {
+          applyDtfAlphaThreshold(trimmed, opts.dtfAlphaCutoff ?? 180);
+        }
         resolve(trimmed.toDataURL("image/png"));
           return;
         }
@@ -200,6 +320,9 @@ export function removeSolidBackground(
         }
 
         const trimmed = trimTransparentCanvas(canvas, 2);
+        if (opts?.dtfHardAlpha) {
+          applyDtfAlphaThreshold(trimmed, opts.dtfAlphaCutoff ?? 180);
+        }
         resolve(trimmed.toDataURL("image/png"));
       } catch (err) {
         reject(err);

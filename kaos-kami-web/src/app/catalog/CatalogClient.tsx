@@ -118,29 +118,54 @@ export function CatalogClient() {
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [selectedCategory, setSelectedCategory] = useState<string>("ALL");
 
-  useEffect(() => {
-    const cat = new URLSearchParams(window.location.search).get("cat")?.trim().toLowerCase();
-    if (!cat) return;
-    const map: Record<string, string> = {
-      kaos: "KAOS",
-      tee: "KAOS",
-      tshirt: "KAOS",
-      longsleeve: "KAOS",
-      hoodie: "HOODIE",
-      crewneck: "HOODIE",
-      sweater: "HOODIE",
-      kemeja: "JAKET",
-      jacket: "JAKET",
-      jaket: "JAKET",
-      topi: "AKSESORI",
-      cap: "AKSESORI",
-      aksesoris: "AKSESORI",
-      aksesori: "AKSESORI",
-    };
-    setSelectedCategory(map[cat] || cat.toUpperCase());
-  }, []);
   const [selectedSizeFilter, setSelectedSizeFilter] = useState<string>("ALL");
   const [sortBy, setSortBy] = useState<"default" | "price-asc" | "price-desc" | "stock-desc">("default");
+  const [urlHydrated, setUrlHydrated] = useState(false);
+
+  useEffect(() => {
+    const sp = new URLSearchParams(window.location.search);
+    const q = sp.get("q")?.trim();
+    const size = sp.get("size")?.trim().toUpperCase();
+    const cat = sp.get("cat")?.trim().toLowerCase();
+    if (q) setSearchQuery(q);
+    if (size && ["S", "M", "L", "XL", "XXL", "XXXL", "XXXXL"].includes(size)) {
+      setSelectedSizeFilter(size);
+    }
+    if (cat) {
+      const map: Record<string, string> = {
+        kaos: "KAOS",
+        tee: "KAOS",
+        tshirt: "KAOS",
+        longsleeve: "KAOS",
+        hoodie: "HOODIE",
+        crewneck: "HOODIE",
+        sweater: "HOODIE",
+        kemeja: "JAKET",
+        jacket: "JAKET",
+        jaket: "JAKET",
+        topi: "AKSESORI",
+        cap: "AKSESORI",
+        aksesoris: "AKSESORI",
+        aksesori: "AKSESORI",
+      };
+      setSelectedCategory(map[cat] || cat.toUpperCase());
+    }
+    setUrlHydrated(true);
+  }, []);
+
+  useEffect(() => {
+    if (!urlHydrated || typeof window === "undefined") return;
+    const sp = new URLSearchParams(window.location.search);
+    if (searchQuery.trim()) sp.set("q", searchQuery.trim());
+    else sp.delete("q");
+    if (selectedCategory !== "ALL") sp.set("cat", selectedCategory.toLowerCase());
+    else sp.delete("cat");
+    if (selectedSizeFilter !== "ALL") sp.set("size", selectedSizeFilter);
+    else sp.delete("size");
+    const qs = sp.toString();
+    const nextUrl = `${window.location.pathname}${qs ? `?${qs}` : ""}`;
+    window.history.replaceState(null, "", nextUrl);
+  }, [urlHydrated, searchQuery, selectedCategory, selectedSizeFilter]);
 
   // Per-card selected size state
   const [cardSelectedSizes, setCardSelectedSizes] = useState<Record<string, string>>({});

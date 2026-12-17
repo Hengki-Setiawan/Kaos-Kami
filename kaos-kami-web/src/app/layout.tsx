@@ -115,6 +115,22 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           `}
         </Script>
 
+        {/* Speculation Rules API (Instant Navigation Prefetch untuk Rute Utama) */}
+        <script
+          type="speculationrules"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify({
+              prefetch: [
+                {
+                  source: "list",
+                  urls: ["/studio", "/catalog", "/kalkulator-sablon", "/track"],
+                  eagerness: "moderate",
+                },
+              ],
+            }),
+          }}
+        />
+
         {/* Google Analytics 4 (Free Tier) */}
         {gaId && (
           <>

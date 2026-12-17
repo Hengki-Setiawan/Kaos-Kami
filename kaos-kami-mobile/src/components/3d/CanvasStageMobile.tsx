@@ -16,6 +16,8 @@ import { MobileStudioLighting, MobileStudioTheme } from './MobileStudioLighting'
 import { MobileTestLabOverlay3D } from './MobileTestLabOverlay3D';
 import { PrintZoneGuideMobile } from './PrintZoneGuideMobile';
 
+import { patchThreeMeshBvh } from '@/lib/3d/bvhMesh';
+
 // SOFT-DISABLE DRACO 14 Sep 2026 (keputusan owner, paritas web non-Draco):
 // setDecoderPath dibiarkan (harmless bila tak ada mesh Draco) — nonaktif
 // sementara, arsip di backups/draco-archive/. Guard window agar SSR/export
@@ -23,6 +25,7 @@ import { PrintZoneGuideMobile } from './PrintZoneGuideMobile';
 if (typeof window !== 'undefined') {
   try {
     (useGLTF as any).setDecoderPath?.('/decoders/draco/');
+    patchThreeMeshBvh();
   } catch {}
 }
 

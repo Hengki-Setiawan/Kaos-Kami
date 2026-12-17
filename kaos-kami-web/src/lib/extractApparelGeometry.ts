@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import * as BufferGeometryUtils from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { ensureWindAndStretchWeights, ensureBoxUV } from "./geometryPrep";
+import { ensureGeometryBvh } from "./3d/bvhMesh";
 
 export interface ExtractGeometryOptions {
   scaleMultiplier?: number;
@@ -129,6 +130,7 @@ export function extractApparelGeometry(
     if (bakedAoMap) {
       merged.userData.bakedAoMap = bakedAoMap;
     }
+    ensureGeometryBvh(merged);
 
     return merged;
   } catch (err) {

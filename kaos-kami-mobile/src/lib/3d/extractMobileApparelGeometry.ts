@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import * as BufferGeometryUtils from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { ensureWindWeights } from './windShader';
 import { ensureStretchWeights } from './mobileStretchDeform';
+import { ensureGeometryBvh } from './bvhMesh';
 
 export interface ExtractMobileGeometryOptions {
   scaleMultiplier?: number;
@@ -126,6 +127,7 @@ export function extractMobileApparelGeometry(
     ensureWindWeights(merged);
     ensureStretchWeights(merged);
     ensureBoxUV(merged);
+    ensureGeometryBvh(merged);
 
     return merged;
   } catch (err) {

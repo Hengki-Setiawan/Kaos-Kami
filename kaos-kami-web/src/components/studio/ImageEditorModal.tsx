@@ -12,8 +12,9 @@ import {
   Undo2,
   Scissors,
   Loader2,
+  Sparkles,
 } from "lucide-react";
-import { removeSolidBackground } from "@/lib/enhancers/removeSolidBackground";
+import { removeSolidBackground, upscaleImageForDtf } from "@/lib/enhancers/removeSolidBackground";
 import { useConfiguratorStore } from "@/store/useConfiguratorStore";
 import { useDeviceTier } from "@/hooks/useDeviceTier";
 import { BottomSheet } from "@/components/ui/BottomSheet";
@@ -110,7 +111,9 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
   const [previewBg, setPreviewBg] = useState<"dark" | "light" | "checker">("checker");
   const [bgTarget, setBgTarget] = useState<"white" | "black">("white");
   const [bgTolerance, setBgTolerance] = useState<number>(32);
+  const [dtfHardAlpha, setDtfHardAlpha] = useState<boolean>(true);
   const [isRemovingBg, setIsRemovingBg] = useState<boolean>(false);
+  const [isUpscaling, setIsUpscaling] = useState<boolean>(false);
   const lastPushAt = useRef(0);
   const previewToken = useRef(0);
   // Mirror ref: updater setState wajib murni (StrictMode memanggilnya 2x) —
@@ -285,7 +288,9 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
     setIsRemovingBg(true);
     try {
       try { setOriginalMasterDataUrl(decalId, editBaseRef.current); } catch {}
-      const resDataUrl = await removeSolidBackground(editBaseRef.current, bgTarget, bgTolerance);
+      const resDataUrl = await removeSolidBackground(editBaseRef.current, bgTarget, bgTolerance, {
+        dtfHardAlpha,
+      });
       editBaseRef.current = resDataUrl;
       setMasterDataUrl(decalId, resDataUrl);
       try {
@@ -304,6 +309,32 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
       showPesan(`Gagal menghapus latar: ${err?.message ?? "kesalahan tidak diketahui"}`, 5000);
     } finally {
       setIsRemovingBg(false);
+    }
+  };
+
+  const handleUpscaleDtf = async () => {
+    if (isUpscaling) return;
+    setIsUpscaling(true);
+    try {
+      try { setOriginalMasterDataUrl(decalId, editBaseRef.current); } catch {}
+      const hdUrl = await upscaleImageForDtf(editBaseRef.current, 2);
+      editBaseRef.current = hdUrl;
+      setMasterDataUrl(decalId, hdUrl);
+      try {
+        const { getImageSize } = await import("@/lib/imageEditPipeline");
+        const sz = await getImageSize(hdUrl);
+        updateDecal(decalId, { url: hdUrl, printPx: { w: sz.w, h: sz.h } });
+      } catch {
+        updateDecal(decalId, { url: hdUrl });
+      }
+      const previewOut = await applyImageEdits(hdUrl, jobRef.current).catch(() => hdUrl);
+      setPreviewUrl(previewOut);
+      setHasOriginal(true);
+      showPesan("Resolusi gambar berhasil ditingkatkan 2x (HD DTF).", 3500);
+    } catch (err: any) {
+      showPesan(`Gagal upscale gambar: ${err?.message ?? "kesalahan tidak diketahui"}`, 5000);
+    } finally {
+      setIsUpscaling(false);
     }
   };
 
@@ -664,6 +695,15 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
             display={`${bgTolerance}`}
             onChange={(v) => setBgTolerance(v)}
           />
+          <label className="flex items-center justify-between gap-2 text-[11px] text-slate-700 dark:text-slate-200 cursor-pointer select-none">
+            <span>Anti-Halo Putih DTF (Tepi Tajam)</span>
+            <input
+              type="checkbox"
+              checked={dtfHardAlpha}
+              onChange={(e) => setDtfHardAlpha(e.target.checked)}
+              className="accent-brand-accent h-3.5 w-3.5"
+            />
+          </label>
           <button
             type="button"
             disabled={isRemovingBg}
@@ -672,6 +712,15 @@ export const ImageEditorModal: React.FC<ImageEditorModalProps> = ({
           >
             {isRemovingBg ? <Loader2 size={14} className="animate-spin" /> : <Scissors size={14} />}
             <span>{isRemovingBg ? "Menghapus Latar…" : "Terapkan Hapus Latar"}</span>
+          </button>
+          <button
+            type="button"
+            disabled={isUpscaling}
+            onClick={() => void handleUpscaleDtf()}
+            className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-xl border border-brand-accent/40 bg-brand-accent/10 text-brand-accent text-xs font-semibold hover:bg-brand-accent/15 active:scale-[0.99] transition-all disabled:opacity-50 cursor-pointer"
+          >
+            {isUpscaling ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
+            <span>{isUpscaling ? "Meningkatkan HD…" : "Perjelas HD 2× (300 DPI DTF)"}</span>
           </button>
         </div>
       )}

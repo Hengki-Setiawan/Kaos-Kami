@@ -87,10 +87,13 @@ import {
   CAP_MODEL_CANDIDATES,
 } from "@/hooks/useDeviceTier";
 
-// Draco decoder path for KHR_draco_mesh_compression (hoodie/jacket glbs)
+import { patchThreeMeshBvh } from "@/lib/3d/bvhMesh";
+
+// Draco decoder path + BVH raycast patch (client-only)
 if (typeof window !== "undefined") {
   try {
     (useGLTF as any).setDecoderPath?.("/decoders/draco/");
+    patchThreeMeshBvh();
   } catch { }
 }
 
