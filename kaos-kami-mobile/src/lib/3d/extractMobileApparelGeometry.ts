@@ -60,6 +60,41 @@ export function ensureBoxUV(geo: THREE.BufferGeometry): THREE.BufferGeometry {
  * 5. Menempatkan geometry tepat di origin (geo.center()).
  * 6. Menghitung vertex normals, box UV, dan wind displacement weights.
  */
+function dequantizeAttribute(
+  attr: THREE.BufferAttribute | THREE.InterleavedBufferAttribute
+): THREE.BufferAttribute {
+  const isInterleaved = (attr as THREE.InterleavedBufferAttribute).isInterleavedBufferAttribute;
+  if (!isInterleaved && (attr as THREE.BufferAttribute).array instanceof Float32Array) {
+    return attr as THREE.BufferAttribute;
+  }
+  const count = attr.count;
+  const itemSize = attr.itemSize;
+  const out = new Float32Array(count * itemSize);
+  for (let i = 0; i < count; i++) {
+    const base = i * itemSize;
+    if (itemSize >= 1) out[base] = attr.getX(i);
+    if (itemSize >= 2) out[base + 1] = attr.getY(i);
+    if (itemSize >= 3) out[base + 2] = attr.getZ(i);
+    if (itemSize >= 4) out[base + 3] = attr.getW(i);
+  }
+  return new THREE.BufferAttribute(out, itemSize);
+}
+
+function dequantizeGeometry(geo: THREE.BufferGeometry): void {
+  for (const name of Object.keys(geo.attributes)) {
+    const attr = geo.attributes[name];
+    if (attr) {
+      geo.setAttribute(name, dequantizeAttribute(attr));
+    }
+  }
+  for (const morphKey of Object.keys(geo.morphAttributes) as Array<keyof typeof geo.morphAttributes>) {
+    const list = geo.morphAttributes[morphKey];
+    if (Array.isArray(list)) {
+      geo.morphAttributes[morphKey] = list.map((m) => dequantizeAttribute(m));
+    }
+  }
+}
+
 export function extractMobileApparelGeometry(
   scene: THREE.Group | THREE.Object3D,
   options?: ExtractMobileGeometryOptions
@@ -71,6 +106,7 @@ export function extractMobileApparelGeometry(
   scene.traverse((child: any) => {
     if (child.isMesh && child.geometry) {
       const cloned = child.geometry.clone();
+      dequantizeGeometry(cloned);
       cloned.applyMatrix4(child.matrixWorld);
       const tang = cloned.getAttribute("tangent");
       const posAttr = cloned.getAttribute("position");

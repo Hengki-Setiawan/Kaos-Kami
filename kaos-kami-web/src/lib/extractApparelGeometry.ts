@@ -8,6 +8,47 @@ export interface ExtractGeometryOptions {
   crownYOffset?: number;
 }
 
+function dequantizeAttribute(
+  attr: THREE.BufferAttribute | THREE.InterleavedBufferAttribute
+): THREE.BufferAttribute {
+  const isInterleaved = (attr as THREE.InterleavedBufferAttribute).isInterleavedBufferAttribute;
+  if (!isInterleaved && (attr as THREE.BufferAttribute).array instanceof Float32Array) {
+    return attr as THREE.BufferAttribute;
+  }
+  const count = attr.count;
+  const itemSize = attr.itemSize;
+  const out = new Float32Array(count * itemSize);
+  for (let i = 0; i < count; i++) {
+    const base = i * itemSize;
+    if (itemSize >= 1) out[base] = attr.getX(i);
+    if (itemSize >= 2) out[base + 1] = attr.getY(i);
+    if (itemSize >= 3) out[base + 2] = attr.getZ(i);
+    if (itemSize >= 4) out[base + 3] = attr.getW(i);
+  }
+  return new THREE.BufferAttribute(out, itemSize);
+}
+
+/**
+ * KHR_mesh_quantization (Meshopt) stores POSITION/NORMAL/UV as Int16/Uint16 or
+ * InterleavedBufferAttribute. Three.js applyMatrix4/scale/center/translate write floats
+ * back into the underlying TypedArray — truncating Int16 coordinates to integers (-1,0,1).
+ * Dequantize to Float32BufferAttribute BEFORE any matrix/scale/center mutation.
+ */
+function dequantizeGeometry(geo: THREE.BufferGeometry): void {
+  for (const name of Object.keys(geo.attributes)) {
+    const attr = geo.attributes[name];
+    if (attr) {
+      geo.setAttribute(name, dequantizeAttribute(attr));
+    }
+  }
+  for (const morphKey of Object.keys(geo.morphAttributes) as Array<keyof typeof geo.morphAttributes>) {
+    const list = geo.morphAttributes[morphKey];
+    if (Array.isArray(list)) {
+      geo.morphAttributes[morphKey] = list.map((m) => dequantizeAttribute(m));
+    }
+  }
+}
+
 function findBakedAoMap(mat: THREE.Material | THREE.Material[] | null | undefined): THREE.Texture | null {
   if (!mat) return null;
   const arr = Array.isArray(mat) ? mat : [mat];
@@ -47,6 +88,7 @@ export function extractApparelGeometry(
         bakedAoMap = findBakedAoMap(child.material);
       }
       const cloned = child.geometry.clone();
+      dequantizeGeometry(cloned);
       cloned.applyMatrix4(child.matrixWorld);
       const tang = cloned.getAttribute("tangent");
       const posAttr = cloned.getAttribute("position");
