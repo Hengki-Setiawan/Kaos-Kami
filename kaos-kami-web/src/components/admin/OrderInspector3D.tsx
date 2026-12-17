@@ -44,14 +44,14 @@ export interface OrderInspector3DProps {
 }
 
 const APPAREL_MODEL_PATHS: Record<string, string> = {
-  tshirt: "/models/tee-basic.glb?v=7",
-  hoodie: "/models/hoodie-blue.glb?v=8",
-  crewneck: "/models/sweater.glb?v=16",
-  longsleeve: "/models/longsleeve.glb?v=9",
-  shirt: "/models/jacket.glb?v=12",
-  cap: "/models/cap.glb?v=6",
-  pants: "/models/pants.glb?v=1",
-  shorts: "/models/shorts.glb?v=1",
+  tshirt: "/models/tee-basic.glb?v=20",
+  hoodie: "/models/hoodie-blue.glb?v=20",
+  crewneck: "/models/sweater.glb?v=20",
+  longsleeve: "/models/longsleeve.glb?v=20",
+  shirt: "/models/jacket.glb?v=20",
+  cap: "/models/cap.glb?v=20",
+  pants: "/models/pants.glb?v=20",
+  shorts: "/models/shorts.glb?v=20",
 };
 
 const INSPECTOR_MODEL_CALIBRATION: Record<string, { scaleMultiplier: number; crownYOffset: number }> = {

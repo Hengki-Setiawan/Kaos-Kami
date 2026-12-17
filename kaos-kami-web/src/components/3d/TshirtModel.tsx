@@ -21,8 +21,8 @@ import { syncMorphTargets, updateGarmentMorphTargets } from "@/lib/3d/clothMorph
 // FASE 13 (keputusan owner: mesh aktif DIGANTI): kaos → tee-basic.glb
 // (basic_t-shirt Sketchfab; draco -18% bila decoder ada). Rantai fallback
 // DIAM: draco → master → file lama (tanpa chrome error).
-const MODEL_PATH_NEW = "/models/tee-basic.glb?v=7";
-const MODEL_PATH_LEGACY = "/models/tshirt-heavyweight.glb?v=7";
+const MODEL_PATH_NEW = "/models/tee-basic.glb?v=20";
+const MODEL_PATH_LEGACY = "/models/tshirt-heavyweight.glb?v=20";
 
 // PERF 14 Sep 2026: top-level useGLTF.preload DIHAPUS — preload terpusat
 // HANYA via idle-preload di CanvasStage (aktif + tetangga katalog) agar tak

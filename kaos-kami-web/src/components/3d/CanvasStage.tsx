@@ -561,9 +561,9 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ camPos, lookAtPos }) =
           return firstOf(CAP_MODEL_CANDIDATES);
         case "pants":
           // F2-fix: varian draco tak ada di disk (Draco soft-disable) — non-Draco.
-          return "/models/pants.glb";
+          return "/models/pants.glb?v=20";
         case "shorts":
-          return "/models/shorts.glb";
+          return "/models/shorts.glb?v=20";
         case "tshirt":
         default:
           return firstOf(TSHIRT_MODEL_CANDIDATES);

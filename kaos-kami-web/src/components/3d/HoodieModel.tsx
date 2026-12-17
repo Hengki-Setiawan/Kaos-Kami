@@ -22,8 +22,8 @@ import { syncMorphTargets, updateGarmentMorphTargets } from "@/lib/3d/clothMorph
 
 // FASE 13 & P0-4: hoodie default & fallback = hoodie-blue (lisensi CC-BY 4.0 Irevex11).
 // Model legacy hoodie.glb dipensiunkan ke backups/ demi keamanan lisensi.
-const MODEL_PATH_NEW_DRC = "/models/hoodie-blue.glb?v=7";
-const MODEL_PATH_NEW = "/models/hoodie-blue.glb?v=7";
+const MODEL_PATH_NEW_DRC = "/models/hoodie-blue.glb?v=20";
+const MODEL_PATH_NEW = "/models/hoodie-blue.glb?v=20";
 
 // PERF 14 Sep 2026: top-level useGLTF.preload DIHAPUS — preload terpusat
 // HANYA via idle-preload di CanvasStage (aktif + tetangga katalog) agar tak

@@ -28,7 +28,7 @@ import { TshirtModel } from "./TshirtModel";
 // - lidah menghadap +Z (penonton) — decal depan di +Z sudah benar.
 // - single-color SELALU (satu panel; multi-part tak bermakna untuk topi).
 // - validSidesFor(cap) = ["front"] — PatternStudio cap nonaktif eksplisit.
-const MODEL_PATH_NEW = "/models/cap.glb?v=7";
+const MODEL_PATH_NEW = "/models/cap.glb?v=20";
 
 // PERF 14 Sep 2026: top-level useGLTF.preload DIHAPUS — preload terpusat
 // HANYA via idle-preload di CanvasStage (aktif + tetangga katalog) agar tak

@@ -17,7 +17,7 @@ import { applyStretchToMaterial, sharedStretchUniforms } from "@/lib/3d/stretchD
 import { syncMorphTargets, updateGarmentMorphTargets } from "@/lib/3d/clothMorphDriver";
 
 // RESTORED OPEN-FRONT ZIP HOODIE (Pieter Ferreira CC-BY 4.0, solidified + centered, tinggi 1.8473).
-const MODEL_PATH = "/models/jacket.glb?v=17";
+const MODEL_PATH = "/models/jacket.glb?v=20";
 
 // PERF 14 Sep 2026: top-level useGLTF.preload DIHAPUS — preload terpusat
 // HANYA via idle-preload di CanvasStage (aktif + tetangga katalog) agar tak

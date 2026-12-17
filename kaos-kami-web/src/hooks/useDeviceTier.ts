@@ -118,36 +118,36 @@ export function useDeviceTier(): DeviceTierInfo {
 // FASE 13 & P0-4: rantai default BARU (draco → master). Model legacy hoodie.glb
 // dipensiunkan ke backups/ demi lisensi CC-BY 4.0 terverifikasi (Irevex11).
 export const HOODIE_MODEL_CANDIDATES: Record<"high" | "low", string[]> = {
-  high: ["/models/hoodie-blue.glb?v=7"],
-  low: ["/models/hoodie-blue.glb?v=7"],
+  high: ["/models/hoodie-blue.glb?v=20"],
+  low: ["/models/hoodie-blue.glb?v=20"],
 };
 
 export const JACKET_MODEL_CANDIDATES: Record<"high" | "low", string[]> = {
   // SWAP 20 Sep 2026: hoodie Pieter Ferreira (v16). lod1 lama (fleece) mismatch → tak dirantai.
-  high: ["/models/jacket.glb?v=16"],
-  low: ["/models/jacket.glb?v=16"],
+  high: ["/models/jacket.glb?v=20"],
+  low: ["/models/jacket.glb?v=20"],
 };
 
 export const TSHIRT_MODEL_CANDIDATES: Record<"high" | "low", string[]> = {
-  high: ["/models/tee-basic.glb?v=7", "/models/tshirt-heavyweight.glb?v=7"],
-  low: ["/models/tee-basic.glb?v=7", "/models/tshirt-heavyweight.glb?v=7"],
+  high: ["/models/tee-basic.glb?v=20", "/models/tshirt-heavyweight.glb?v=20"],
+  low: ["/models/tee-basic.glb?v=20", "/models/tshirt-heavyweight.glb?v=20"],
 };
 
 export const LONGSLEEVE_MODEL_CANDIDATES: Record<"high" | "low", string[]> = {
   // SWAP 20 Sep 2026: mesh = ex-sweater.glb (v16).
-  high: ["/models/longsleeve.glb?v=16"],
-  low: ["/models/longsleeve.glb?v=16"],
+  high: ["/models/longsleeve.glb?v=20"],
+  low: ["/models/longsleeve.glb?v=20"],
 };
 
 export const CREWNECK_MODEL_CANDIDATES: Record<"high" | "low", string[]> = {
   // SWAP 20 Sep 2026: sweater Tristen (v16).
-  high: ["/models/sweater.glb?v=16"],
-  low: ["/models/sweater.glb?v=16"],
+  high: ["/models/sweater.glb?v=20"],
+  low: ["/models/sweater.glb?v=20"],
 };
 
 export const CAP_MODEL_CANDIDATES: Record<"high" | "low", string[]> = {
-  high: ["/models/cap.glb?v=7"],
-  low: ["/models/cap.glb?v=7"],
+  high: ["/models/cap.glb?v=20"],
+  low: ["/models/cap.glb?v=20"],
 };
 
 // Kembalikan URL kandidat pertama yang TERBUKTI ada (HEAD). Tak pernah throw:

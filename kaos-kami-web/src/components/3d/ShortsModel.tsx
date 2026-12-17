@@ -33,7 +33,7 @@ import { TshirtModel } from "./TshirtModel";
 //   hampir simetris; decal depan di +Z sudah benar).
 // - single-color SELALU (satu panel; multi-part tak bermakna untuk celana).
 // - validSidesFor(shorts) = ["front"] — PatternStudio shorts nonaktif eksplisit.
-const MODEL_PATH = "/models/shorts.glb?v=9";
+const MODEL_PATH = "/models/shorts.glb?v=20";
 
 // PERF 14 Sep 2026: top-level useGLTF.preload DIHAPUS — preload terpusat
 // HANYA via idle-preload di CanvasStage (aktif + tetangga katalog) agar tak

@@ -18,7 +18,7 @@ import { syncMorphTargets, updateGarmentMorphTargets } from "@/lib/3d/clothMorph
 
 // SWAP 20 Sep 2026: mesh = ex-sweater.glb (lengan panjang + rib cuff sejati,
 // torso parity 2.6% vs longsleeve lama) — scale 0.72/crown -0.12 dipertahankan.
-const MODEL_PATH = "/models/longsleeve.glb?v=16";
+const MODEL_PATH = "/models/longsleeve.glb?v=20";
 
 // PERF 14 Sep 2026: top-level useGLTF.preload DIHAPUS — preload terpusat
 // HANYA via idle-preload di CanvasStage (aktif + tetangga katalog) agar tak

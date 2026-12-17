@@ -24,7 +24,7 @@ import { HoodieModel } from "./HoodieModel";
 // TshirtModel (single-mesh + center + cloth material + DecalLayerRenderer).
 // Fallback DIAM ke mesh cadangan (HoodieModel / hoodie-blue) bila sweater gagal dimuat.
 // SWAP 20 Sep 2026: sweater Tristen (CC-BY 4.0, low-poly 5.6k tris, Y-up native).
-const MODEL_PATH_NEW = "/models/sweater.glb?v=16";
+const MODEL_PATH_NEW = "/models/sweater.glb?v=20";
 
 // PERF 14 Sep 2026: top-level useGLTF.preload DIHAPUS — preload terpusat
 // HANYA via idle-preload di CanvasStage (aktif + tetangga katalog) agar tak
