@@ -218,7 +218,7 @@ const GltfLongsleeve: React.FC<{ path: string }> = ({ path }) => {
     >
       <mesh
         castShadow
-        receiveShadow
+        receiveShadow={false}
         geometry={coloredGeometry || baseGeometry}
         material={material}
       >

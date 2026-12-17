@@ -208,7 +208,7 @@ const GltfHoodieNew: React.FC<{ path: string }> = ({ path }) => {
     >
       <mesh
         castShadow
-        receiveShadow
+        receiveShadow={false}
         geometry={mergedGeometry}
         material={material}
       >

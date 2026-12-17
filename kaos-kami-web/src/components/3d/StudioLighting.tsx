@@ -171,7 +171,8 @@ export const StudioLighting: React.FC = () => {
         color={keyColor}
         castShadow={!isLow}
         shadow-mapSize={[isHigh ? 2048 : 1024, isHigh ? 2048 : 1024]}
-        shadow-bias={-0.0001}
+        shadow-bias={-0.0002}
+        shadow-normalBias={0.025}
         shadow-radius={2.5}
         shadow-camera-near={0.5}
         shadow-camera-far={15}

@@ -249,7 +249,7 @@ const GltfTeeNew: React.FC<{ path: string }> = ({ path }) => {
     >
       <mesh
         castShadow
-        receiveShadow
+        receiveShadow={false}
         geometry={(coloredGeometry as any) || baseGeometry}
         material={material}
       >
@@ -424,7 +424,7 @@ const GltfTeeLegacy: React.FC = () => {
     >
       <mesh
         castShadow
-        receiveShadow
+        receiveShadow={false}
         geometry={(coloredGeometry as any) || nodes?.T_Shirt_male?.geometry}
         material={material}
       >

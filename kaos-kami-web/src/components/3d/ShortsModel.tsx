@@ -170,7 +170,7 @@ const GltfShorts: React.FC<{ path: string }> = ({ path }) => {
     >
       <mesh
         castShadow
-        receiveShadow
+        receiveShadow={false}
         geometry={baseGeometry || undefined}
         material={material}
       >
