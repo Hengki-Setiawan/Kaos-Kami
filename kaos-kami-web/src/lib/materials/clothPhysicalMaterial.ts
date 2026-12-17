@@ -292,7 +292,8 @@ export function createClothPhysicalMaterial(options: ClothMaterialOptions): THRE
       roughness: Math.min(1, roughness),
       metalness,
       wireframe: isWireframe,
-      side: THREE.DoubleSide,
+      // FrontSide prevents Z-fighting jagged artifacts along thin folded hem/cuff edges (matches MannequinModel)
+      side: THREE.FrontSide,
       vertexColors: isMultiPart,
       normalMap: bakedNormalMap || normalMap || null,
       normalScale: new THREE.Vector2(normalScaleValue, normalScaleValue),
@@ -324,7 +325,8 @@ export function createClothPhysicalMaterial(options: ClothMaterialOptions): THRE
     clearcoat,
     clearcoatRoughness,
     wireframe: isWireframe,
-    side: THREE.DoubleSide,
+    // FrontSide prevents Z-fighting jagged artifacts along thin folded hem/cuff edges (matches MannequinModel)
+    side: THREE.FrontSide,
     vertexColors: isMultiPart,
     normalMap: activeNormalMap || null,
     normalScale: new THREE.Vector2(normalScaleValue, normalScaleValue),
