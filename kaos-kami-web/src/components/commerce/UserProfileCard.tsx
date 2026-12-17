@@ -43,6 +43,26 @@ export function UserProfileCard({ user, onProfileUpdated }: UserProfileProps) {
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [promoOptOut, setPromoOptOut] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    try {
+      return window.localStorage.getItem("kaoskami_notif_optout_v1") === "1";
+    } catch {
+      return false;
+    }
+  });
+
+  const togglePromoOptOut = (next: boolean) => {
+    setPromoOptOut(next);
+    try {
+      window.localStorage.setItem("kaoskami_notif_optout_v1", next ? "1" : "0");
+    } catch {}
+    setSuccessMsg(
+      next
+        ? "Berhasil berhenti berlangganan notifikasi promosi/pemasaran."
+        : "Notifikasi info promo diaktifkan kembali."
+    );
+  };
 
   const phoneChanged = (phone.trim() || "") !== (user?.phoneNumber || "");
 
@@ -394,6 +414,28 @@ export function UserProfileCard({ user, onProfileUpdated }: UserProfileProps) {
                   className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-canvas border border-border-subtle text-text-muted text-xs cursor-not-allowed"
                 />
               </div>
+            </div>
+
+            <div className="pt-2 border-t border-border-subtle flex items-center justify-between gap-3">
+              <div>
+                <p className="text-[11px] font-semibold text-text-primary">Preferensi Notifikasi Pemasaran</p>
+                <p className="text-[10px] text-text-muted">
+                  Berhenti berlangganan (opt-out) pesan promo WhatsApp/email. Notifikasi status pesanan tetap aktif.
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={promoOptOut}
+                onClick={() => togglePromoOptOut(!promoOptOut)}
+                className={`px-3 py-1.5 rounded-lg border text-[11px] font-semibold transition-colors cursor-pointer shrink-0 ${
+                  promoOptOut
+                    ? "bg-emerald-500/15 border-emerald-500/40 text-emerald-600 dark:text-emerald-400"
+                    : "bg-canvas border-border-subtle text-text-muted hover:text-text-primary"
+                }`}
+              >
+                {promoOptOut ? "Opt-Out Aktif (Berhenti)" : "Berhenti Berlangganan"}
+              </button>
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border-subtle">

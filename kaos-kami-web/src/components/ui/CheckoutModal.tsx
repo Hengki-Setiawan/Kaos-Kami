@@ -201,6 +201,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
   const turnaroundSurcharge = 0;
 
   const [couponCode, setCouponCode] = useState("");
+  const [checkoutConsent, setCheckoutConsent] = useState(false);
 
   interface QuoteOption {
     key: string;
@@ -2052,7 +2053,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                         }`}
                       >
                         <div className="font-bold text-xs">QRIS Dinamis (Langsung)</div>
-                        <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">
+                        <div className="text-[10px] text-slate-600 dark:text-slate-300 mt-0.5">
                           Scan langsung di website (Mandiri, BCA, BRI, DANA, GoPay, OVO)
                         </div>
                       </button>
@@ -2066,7 +2067,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                         }`}
                       >
                         <div className="font-bold text-xs">Halaman Pembayaran Alternatif</div>
-                        <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">
+                        <div className="text-[10px] text-slate-600 dark:text-slate-300 mt-0.5">
                           Buka halaman pembayaran eksternal (VA / Bank / E-Wallet)
                         </div>
                       </button>
@@ -2203,6 +2204,30 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
 
                 {/* Primary Action CTA — Desktop & Mobile Tahap 2 */}
                 <div className="space-y-2.5 pt-1">
+                  <label className="flex items-start gap-2.5 p-2.5 rounded-xl bg-slate-50 dark:bg-surface border border-slate-200 dark:border-white/10 text-[11px] text-slate-600 dark:text-slate-300 leading-snug cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      required
+                      checked={checkoutConsent}
+                      onChange={(e) => setCheckoutConsent(e.target.checked)}
+                      className="mt-0.5 rounded border-slate-300 dark:border-white/20 text-brand-accent focus:ring-brand-accent shrink-0"
+                    />
+                    <span>
+                      Saya menyetujui{" "}
+                      <a href="/terms" target="_blank" rel="noopener noreferrer" className="underline font-semibold text-slate-900 dark:text-white hover:text-brand-accent">
+                        Syarat &amp; Ketentuan
+                      </a>
+                      ,{" "}
+                      <a href="/privacy" target="_blank" rel="noopener noreferrer" className="underline font-semibold text-slate-900 dark:text-white hover:text-brand-accent">
+                        Kebijakan Privasi
+                      </a>
+                      , serta{" "}
+                      <a href="/refund" target="_blank" rel="noopener noreferrer" className="underline font-semibold text-slate-900 dark:text-white hover:text-brand-accent">
+                        Garansi &amp; Retur
+                      </a>{" "}
+                      (termasuk potongan kupon jika berlaku yang diverifikasi server).
+                    </span>
+                  </label>
                   {errorMessage && (
                     <div role="alert" className="p-3 rounded-xl bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 text-red-700 dark:text-red-300 text-xs font-medium flex items-center gap-2">
                       <AlertCircle size={15} className="shrink-0 text-red-600 dark:text-red-400" />
@@ -2211,7 +2236,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                   )}
                   <button
                     type="submit"
-                    disabled={isLoading}
+                    disabled={isLoading || !checkoutConsent}
                     className={`w-full py-3.5 px-5 rounded-xl font-sans text-xs font-semibold transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas shadow-md ${adminBypassActive
                       ? "bg-amber-500 text-black hover:brightness-110 shadow-amber-500/20"
                       : "bg-brand-accent text-white hover:brightness-110 shadow-brand-accent/25"

@@ -17,9 +17,14 @@ export function ComplaintForm({ orderId }: { orderId: string }) {
   const [category, setCategory] = useState("SABLON_CACAT");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [consentAccepted, setConsentAccepted] = useState(false);
   const [result, setResult] = useState<string | null>(null);
 
   const submit = async () => {
+    if (!consentAccepted) {
+      setResult("Centang persetujuan pemrosesan data klaim terlebih dahulu.");
+      return;
+    }
     if (message.trim().length < 10) {
       setResult("Ceritakan masalahnya minimal 10 karakter agar workshop paham.");
       return;
@@ -85,11 +90,30 @@ export function ComplaintForm({ orderId }: { orderId: string }) {
         placeholder="Ceritakan: bagian mana yg cacat, sejak kapan, dsb. (min. 10 karakter)"
         className="w-full px-3 py-2 rounded-xl bg-canvas border border-border-subtle text-xs text-text-primary focus:outline-none focus:border-brand-accent"
       />
+      <label className="flex items-start gap-2 text-[11px] text-text-muted leading-snug cursor-pointer select-none">
+        <input
+          type="checkbox"
+          checked={consentAccepted}
+          onChange={(e) => setConsentAccepted(e.target.checked)}
+          className="mt-0.5 rounded border-border-subtle text-amber-500 focus:ring-amber-500 shrink-0"
+        />
+        <span>
+          Saya menyetujui pemrosesan data pesanan &amp; keluhan ini sesuai{" "}
+          <a href="/privacy" target="_blank" rel="noopener noreferrer" className="underline text-text-primary">
+            Kebijakan Privasi
+          </a>{" "}
+          dan{" "}
+          <a href="/refund" target="_blank" rel="noopener noreferrer" className="underline text-text-primary">
+            Garansi &amp; Retur
+          </a>
+          .
+        </span>
+      </label>
       <div className="flex gap-2">
         <button
           type="button"
           onClick={() => void submit()}
-          disabled={busy}
+          disabled={busy || !consentAccepted}
           className="flex-1 py-2 rounded-xl bg-amber-500 text-black font-bold text-xs uppercase disabled:opacity-50"
         >
           {busy ? "Mengirim…" : "Kirim Komplain"}

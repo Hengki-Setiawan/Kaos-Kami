@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Navbar } from "@/components/ui/Navbar";
 import { Footer } from "@/components/ui/Footer";
-import { SHOP_WHATSAPP } from "@/lib/shop";
+import { SHOP_WHATSAPP, SHOP_SUPPORT_EMAIL } from "@/lib/shop";
 
 export const metadata = {
   title: "Kebijakan Privasi · Kaos Kami Makassar",
@@ -9,11 +9,7 @@ export const metadata = {
   alternates: { canonical: "/privacy" },
 };
 
-// Tanggal dinamis (audit H3) — mengikuti waktu build, bukan hardcode.
-const UPDATED = new Date().toLocaleDateString("id-ID", {
-  month: "long",
-  year: "numeric",
-});
+const UPDATED = "Desember 2026";
 
 export default function PrivacyPage() {
   return (
@@ -36,7 +32,9 @@ export default function PrivacyPage() {
           <li><a href="#data-dikumpulkan" className="hover:text-brand-accent hover:underline">1. Data yang kami kumpulkan</a></li>
           <li><a href="#penggunaan-data" className="hover:text-brand-accent hover:underline">2. Penggunaan data</a></li>
           <li><a href="#penyimpanan-keamanan" className="hover:text-brand-accent hover:underline">3. Penyimpanan &amp; keamanan</a></li>
-          <li><a href="#hak-anda" className="hover:text-brand-accent hover:underline">4. Hak Anda</a></li>
+          <li><a href="#hak-anda" className="hover:text-brand-accent hover:underline">4. Hak Anda &amp; Hapus Akun</a></li>
+          <li><a href="#cookie-sdk" className="hover:text-brand-accent hover:underline">5. Cookie &amp; Layanan Pihak Ketiga</a></li>
+          <li><a href="#batas-usia" className="hover:text-brand-accent hover:underline">6. Batas Usia &amp; Berhenti Berlangganan</a></li>
         </ol>
       </nav>
       <div className="space-y-4 font-sans text-xs leading-relaxed text-text-muted">
@@ -69,12 +67,30 @@ export default function PrivacyPage() {
           <h2 className="font-bold text-text-primary text-sm">4. Hak Anda</h2>
           <p>
             Anda dapat meminta salinan atau perbaikan data melalui WhatsApp{" "}
-            <span className="text-text-primary">{SHOP_WHATSAPP}</span> (Workshop Kaos Kami, Makassar).
-            Penghapusan akun bisa dilakukan sendiri di <strong>Dasbor → Profil → Hapus Akun</strong>{" "}
-            (konfirmasi ketik HAPUS). Sistem mencabut semua sesi dan menganonimkan nama, email,
-            telepon, alamat lengkap, catatan pesanan, chat, keluhan, ulasan, serta data rekening
-            refund. Riwayat transaksi tetap disimpan tanpa identitas untuk kewajiban pembukuan dan
-            pajak.
+            <span className="text-text-primary">{SHOP_WHATSAPP}</span> atau email{" "}
+            <a href={`mailto:${SHOP_SUPPORT_EMAIL}`} className="text-text-primary underline underline-offset-2 hover:text-brand-accent">
+              {SHOP_SUPPORT_EMAIL}
+            </a>{" "}
+            (Workshop Kaos Kami, Makassar). Penghapusan akun bisa dilakukan sendiri di{" "}
+            <strong>Dasbor → Profil → Hapus Akun</strong> (konfirmasi ketik HAPUS). Sistem mencabut semua sesi dan menganonimkan nama, email, telepon, alamat lengkap, catatan pesanan, chat, keluhan, ulasan, serta data rekening refund. Riwayat transaksi tetap disimpan tanpa identitas untuk kewajiban pembukuan dan pajak.
+          </p>
+        </section>
+        <section id="cookie-sdk" className="space-y-1.5 scroll-mt-24">
+          <h2 className="font-bold text-text-primary text-sm">5. Cookie &amp; Layanan Pihak Ketiga</h2>
+          <p>
+            Kami memakai penyimpanan esensial untuk sesi login (BetterAuth), keamanan anti-bot (Cloudflare Turnstile), dan keranjang 3D. Analitik (Google Analytics 4 &amp; Cloudflare Web Analytics) hanya dimuat setelah Anda menyetujui banner cookie. Integrasi pihak ketiga meliputi Google OAuth, iPaymu (pembayaran), Fonnte (notifikasi pesanan WhatsApp), Resend/Brevo (email transaksional), Firebase Cloud Messaging (notifikasi aplikasi), Turso (database), Cloudflare R2 (penyimpanan desain), dan OpenStreetMap/Leaflet (peta pengiriman). Lihat{" "}
+            <Link href="/cookies" className="text-text-primary underline underline-offset-2 hover:text-brand-accent">
+              Kebijakan Cookie
+            </Link>.
+          </p>
+        </section>
+        <section id="batas-usia" className="space-y-1.5 scroll-mt-24">
+          <h2 className="font-bold text-text-primary text-sm">6. Batas Usia &amp; Berhenti Berlangganan (Opt-Out)</h2>
+          <p>
+            Layanan Kaos Kami ditujukan bagi pengguna berusia minimal <strong>18 tahun</strong> (atau di bawah pengawasan dan persetujuan orang tua/wali yang sah). Anda dapat menonaktifkan notifikasi promosi/pemasaran kapan saja melalui <strong>Dasbor → Profil → Preferensi Notifikasi</strong> atau mengirim permintaan ke{" "}
+            <a href={`mailto:${SHOP_SUPPORT_EMAIL}`} className="text-text-primary underline underline-offset-2 hover:text-brand-accent">
+              {SHOP_SUPPORT_EMAIL}
+            </a>.
           </p>
         </section>
       </div>

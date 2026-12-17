@@ -28,6 +28,7 @@ export function CookieConsentBanner() {
   const dismiss = (choice: "accepted" | "essential") => {
     try {
       window.localStorage.setItem(STORAGE_KEY, `${choice}:${new Date().toISOString()}`);
+      window.dispatchEvent(new CustomEvent("kaos-cookie-consent-change", { detail: choice }));
     } catch {
       // Abaikan jika storage diblokir
     }
@@ -50,6 +51,10 @@ export function CookieConsentBanner() {
             Kami menggunakan cookie esensial &amp; analitik ringan untuk menyimpan keranjang, sesi login, dan kenyamanan belanja Anda.{" "}
             <Link href="/privacy" className="font-semibold text-text-primary underline underline-offset-2 hover:text-brand-accent">
               Kebijakan Privasi
+            </Link>
+            {" & "}
+            <Link href="/cookies" className="font-semibold text-text-primary underline underline-offset-2 hover:text-brand-accent">
+              Cookie
             </Link>
             .
           </p>

@@ -68,6 +68,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [registerOtpCode, setRegisterOtpCode] = useState("");
   const [otpCooldown, setOtpCooldown] = useState(0);
   const [registerTurnstileToken, setRegisterTurnstileToken] = useState<string | null>(null);
+  const [registerConsent, setRegisterConsent] = useState(false);
 
   // Forgot Password Form States (Email-First + OTP Reset)
   const [forgotStep, setForgotStep] = useState<1 | 2>(1); // 1 = Input Email, 2 = OTP + New Password
@@ -966,9 +967,31 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       </div>
                     )}
 
+                    {/* Persetujuan Usia & S&K / Privasi (unchecked by default) */}
+                    <label className="flex items-start gap-2 text-[11px] text-text-muted leading-snug cursor-pointer select-none pt-1">
+                      <input
+                        type="checkbox"
+                        required
+                        checked={registerConsent}
+                        onChange={(e) => setRegisterConsent(e.target.checked)}
+                        className="mt-0.5 rounded border-border-subtle text-brand-accent focus:ring-brand-accent shrink-0"
+                      />
+                      <span>
+                        Saya berusia minimal 18 tahun (atau mendapat izin orang tua/wali) dan menyetujui{" "}
+                        <a href="/terms" target="_blank" rel="noopener noreferrer" className="underline text-text-primary hover:text-brand-accent">
+                          Syarat &amp; Ketentuan
+                        </a>{" "}
+                        serta{" "}
+                        <a href="/privacy" target="_blank" rel="noopener noreferrer" className="underline text-text-primary hover:text-brand-accent">
+                          Kebijakan Privasi
+                        </a>
+                        .
+                      </span>
+                    </label>
+
                     <button
                       type="submit"
-                      disabled={loading}
+                      disabled={loading || !registerConsent}
                       className="w-full mt-2 py-2.5 px-4 rounded-xl font-sans text-xs font-bold tracking-wider uppercase bg-brand-accent text-canvas shadow-sm hover:brightness-110 active:scale-[0.99] disabled:opacity-50 transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center justify-center gap-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
                     >
                       {loading ? (
@@ -1098,9 +1121,31 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                       </div>
                     )}
 
+                    {/* Persetujuan Usia & S&K / Privasi (unchecked by default) */}
+                    <label className="flex items-start gap-2 text-[11px] text-text-muted leading-snug cursor-pointer select-none pt-1">
+                      <input
+                        type="checkbox"
+                        required
+                        checked={registerConsent}
+                        onChange={(e) => setRegisterConsent(e.target.checked)}
+                        className="mt-0.5 rounded border-border-subtle text-brand-accent focus:ring-brand-accent shrink-0"
+                      />
+                      <span>
+                        Saya berusia minimal 18 tahun (atau mendapat izin orang tua/wali) dan menyetujui{" "}
+                        <a href="/terms" target="_blank" rel="noopener noreferrer" className="underline text-text-primary hover:text-brand-accent">
+                          Syarat &amp; Ketentuan
+                        </a>{" "}
+                        serta{" "}
+                        <a href="/privacy" target="_blank" rel="noopener noreferrer" className="underline text-text-primary hover:text-brand-accent">
+                          Kebijakan Privasi
+                        </a>
+                        .
+                      </span>
+                    </label>
+
                     <button
                       type="submit"
-                      disabled={loading}
+                      disabled={loading || !registerConsent}
                       className="w-full mt-2 py-2.5 px-4 rounded-xl font-sans text-xs font-bold tracking-wider uppercase bg-brand-accent text-canvas shadow-sm hover:brightness-110 active:scale-[0.99] disabled:opacity-50 transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center justify-center gap-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
                     >
                       {loading ? (

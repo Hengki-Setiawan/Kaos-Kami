@@ -76,7 +76,7 @@ export default function TermsPage() {
                 Layanan meliputi penyediaan pakaian polos (ready stock), layanan kustomisasi sablon digital berbasis web 3D interaktif, cetak maklon sablon DTF, serta jasa pengiriman ke seluruh Indonesia.
               </li>
               <li>
-                <strong>Pelanggan</strong> adalah individu atau badan hukum yang membuat akun, menggunakan konfigurator 3D, atau menyelesaikan transaksi pembayaran di platform Kaos Kami.
+                <strong>Pelanggan</strong> adalah individu berusia minimal <strong>18 tahun</strong> (atau di bawah pengawasan dan persetujuan orang tua/wali yang sah) atau badan hukum yang membuat akun, menggunakan konfigurator 3D, atau menyelesaikan transaksi pembayaran di platform Kaos Kami.
               </li>
             </ul>
           </section>

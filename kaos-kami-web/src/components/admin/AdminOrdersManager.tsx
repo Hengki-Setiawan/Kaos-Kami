@@ -705,7 +705,7 @@ export function AdminOrdersManager({
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
                         src={order.items[0].snapshotImageUrl}
-                        alt=""
+                        alt={`Preview desain pesanan ${order.orderNumber || ""}`.trim()}
                         className="w-full h-full object-contain p-0.5"
                       />
                     ) : (

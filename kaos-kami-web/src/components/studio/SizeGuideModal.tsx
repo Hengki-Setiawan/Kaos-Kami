@@ -1038,7 +1038,7 @@ export function SizeGuideModal({
                     onHoverMetric={setActiveMetric}
                   />
 
-                  <div className="w-full mt-3 pt-2.5 border-t border-neutral-800/80 text-center font-mono text-[11px] text-neutral-400">
+                  <div className="w-full mt-3 pt-2.5 border-t border-neutral-800/80 text-center font-mono text-[11px] text-neutral-300">
                     Standar Fitting: Regular Indonesian Streetwear Fit
                   </div>
                 </div>

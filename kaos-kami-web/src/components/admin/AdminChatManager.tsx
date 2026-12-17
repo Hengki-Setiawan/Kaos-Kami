@@ -451,7 +451,7 @@ export function AdminChatManager() {
                       <div className="relative w-10 h-10 rounded-full bg-surface border border-border-subtle shrink-0 flex items-center justify-center overflow-hidden">
                         {t.userImage ? (
                           // eslint-disable-next-line @next/next/no-img-element
-                          <img src={t.userImage} alt="" className="w-full h-full object-cover" />
+                          <img src={t.userImage} alt={t.userName || "Avatar pelanggan"} className="w-full h-full object-cover" />
                         ) : (
                           <User size={18} className="text-text-muted" />
                         )}

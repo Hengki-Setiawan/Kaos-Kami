@@ -597,7 +597,7 @@ export function CleanInvoiceView({
 
         {/* Minimal Footer Strip */}
         <div className="px-5 sm:px-7 py-3 bg-surface/60 border-t border-border-subtle/60 flex flex-wrap items-center justify-between gap-2 text-[11px] text-text-muted print:hidden">
-          <span>Workshop: Jl. Galangan Kapal, Lrg. Permandian 1, Makassar 90211</span>
+          <span>Workshop: Jl. Galangan Kapal, Lrg. Permandian 1, Makassar 90211 · support@kaoskami.biz.id</span>
           <a
             href={APK_DOWNLOAD_URL}
             target="_blank"
@@ -613,7 +613,7 @@ export function CleanInvoiceView({
 
       {/* Print-only legal footer */}
       <p className="hidden print:block text-[10px] text-center text-gray-600 pt-2">
-        Kaos Kami Makassar · {SHOP_WORKSHOP_ADDRESS} · WhatsApp +{SHOP_WHATSAPP}
+        Kaos Kami Makassar · {SHOP_WORKSHOP_ADDRESS} · WhatsApp +{SHOP_WHATSAPP} · support@kaoskami.biz.id
       </p>
 
       {/* Mobile Sticky Pay Bar (clean h-10 alignment) */}

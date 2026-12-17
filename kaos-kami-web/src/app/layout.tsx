@@ -5,6 +5,7 @@ import { QueryProvider } from "@/components/providers/QueryProvider";
 import { DesignSyncProvider } from "@/components/providers/DesignSyncProvider";
 import { AppDownloadBanner } from "@/components/ui/AppDownloadBanner";
 import { CookieConsentBanner } from "@/components/ui/CookieConsentBanner";
+import { ConditionalAnalytics } from "@/components/ui/ConditionalAnalytics";
 import { NotificationGpsPrompt } from "@/components/ui/NotificationGpsPrompt";
 import { KamitoChatWidget } from "@/components/chat/KamitoChatWidget";
 import Script from "next/script";
@@ -102,6 +103,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         />
       </head>
       <body className="bg-canvas text-text-primary selection:bg-brand-accent selection:text-canvas min-h-screen">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[9999] focus:px-4 focus:py-2 focus:rounded-lg focus:bg-text-primary focus:text-canvas focus:text-xs focus:font-bold focus:shadow-xl"
+        >
+          Langsung ke konten utama
+        </a>
         {/* Cleanup peninggalan Service Worker lama (PWA tidak dipakai — project memakai Capacitor native APK) */}
         <Script id="sw-cleanup" strategy="afterInteractive">
           {`
@@ -131,35 +138,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           }}
         />
 
-        {/* Google Analytics 4 (Free Tier) */}
-        {gaId && (
-          <>
-            <Script
-              src={`https://www.googletagmanager.com/gtag/js?id=${gaId}`}
-              strategy="afterInteractive"
-            />
-            <Script id="ga4-init" strategy="afterInteractive">
-              {`
-                window.dataLayer = window.dataLayer || [];
-                function gtag(){dataLayer.push(arguments);}
-                gtag('js', new Date());
-                gtag('config', '${gaId}', {
-                  page_path: window.location.pathname,
-                });
-              `}
-            </Script>
-          </>
-        )}
-
-        {/* Cloudflare Web Analytics (100% Free & Privacy-First) */}
-        {cfAnalyticsToken && (
-          <Script
-            defer
-            src="https://static.cloudflareinsights.com/beacon.min.js"
-            data-cf-beacon={`{"token": "${cfAnalyticsToken}"}`}
-            strategy="afterInteractive"
-          />
-        )}
+        {/* Analitik (GA4 & Cloudflare Web Analytics) hanya dimuat setelah persetujuan cookie */}
+        <ConditionalAnalytics gaId={gaId} cfAnalyticsToken={cfAnalyticsToken} />
 
         {/* Global ChunkLoadError Auto-Recovery */}
         <Script id="chunk-error-recovery" strategy="afterInteractive">
@@ -178,7 +158,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
 
         <QueryProvider>
           <DesignSyncProvider>
-            <SmoothScrollProvider>{children}</SmoothScrollProvider>
+            <SmoothScrollProvider>
+              <div id="main-content" tabIndex={-1} className="outline-none">
+                {children}
+              </div>
+            </SmoothScrollProvider>
             <AppDownloadBanner />
             <CookieConsentBanner />
             <NotificationGpsPrompt />

@@ -175,6 +175,16 @@ export const Footer: React.FC = () => {
                 </Link>
               </li>
               <li>
+                <Link href="/privacy" className="text-text-muted hover:text-brand-accent transition-colors">
+                  Kebijakan Privasi
+                </Link>
+              </li>
+              <li>
+                <Link href="/cookies" className="text-text-muted hover:text-brand-accent transition-colors">
+                  Kebijakan Cookie
+                </Link>
+              </li>
+              <li>
                 <Link href="/refund" className="text-text-muted hover:text-brand-accent transition-colors">
                   Garansi &amp; Retur
                 </Link>
@@ -198,6 +208,12 @@ export const Footer: React.FC = () => {
             <div className="text-xs text-text-muted pt-0.5 leading-snug">
               <span>Buka: <strong className="text-text-primary font-medium">{workshopHours}</strong></span>
               <span className="block">Care: <strong className="text-text-primary font-medium">{phoneDisplay}</strong></span>
+              <span className="block">
+                Email:{" "}
+                <a href="mailto:support@kaoskami.biz.id" className="text-text-primary font-medium hover:text-brand-accent transition-colors">
+                  support@kaoskami.biz.id
+                </a>
+              </span>
             </div>
           </div>
         </div>
