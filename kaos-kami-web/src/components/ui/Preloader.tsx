@@ -163,8 +163,8 @@ export const Preloader: React.FC = () => {
             <div className="relative w-64 h-[4px] bg-border-subtle/80 overflow-hidden rounded-full shadow-inner">
               {/* Bar terisi proporsional */}
               <div
-                className="h-full bg-brand-accent transition-[width] duration-300 ease-out shadow-sm"
-                style={{ width: `${persen}%` }}
+                className="w-full h-full bg-brand-accent origin-left transition-transform duration-300 ease-out shadow-sm"
+                style={{ transform: `scaleX(${Math.max(0, Math.min(100, persen)) / 100})` }}
               />
               {/* Shimmer beam bergerak aktif (tidak pernah diam/beku) */}
               <div className="absolute inset-y-0 w-24 bg-gradient-to-r from-transparent via-white/60 to-transparent animate-shimmer" />

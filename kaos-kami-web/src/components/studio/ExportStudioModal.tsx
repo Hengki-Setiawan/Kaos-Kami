@@ -736,8 +736,8 @@ export const ExportStudioModal: React.FC = () => {
                   </div>
                   <div className="w-full h-2 rounded-full bg-canvas border border-border-subtle overflow-hidden">
                     <div
-                      className="h-full bg-brand-accent transition-[width] duration-100 ease-out"
-                      style={{ width: `${videoProgress}%` }}
+                      className="w-full h-full bg-brand-accent origin-left transition-transform duration-100 ease-out"
+                      style={{ transform: `scaleX(${Math.max(0, Math.min(100, videoProgress)) / 100})` }}
                     />
                   </div>
                 </div>
@@ -749,7 +749,7 @@ export const ExportStudioModal: React.FC = () => {
                   type="button"
                   disabled={isExporting}
                   onClick={handleExport360Video}
-                  className="w-full py-3.5 px-5 rounded-2xl bg-brand-accent hover:brightness-110 text-white font-semibold text-xs uppercase tracking-wider transition-[filter,transform] shadow-sm active:scale-[0.99] flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
+                  className="w-full py-3.5 px-5 rounded-2xl bg-brand-accent hover:brightness-110 text-white font-semibold text-xs uppercase tracking-wider whitespace-nowrap transition-[filter,transform] shadow-lg shadow-brand-accent/25 active:scale-[0.99] flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
                 >
                   {isExporting ? <Loader2 size={16} className="animate-spin" /> : <Film size={16} />}
                   <span>{isExporting ? `Merekam (${videoProgress}%)…` : `Mulai Rekam Video 360° (${videoDuration} Detik)`}</span>

@@ -323,7 +323,7 @@ export const SimpanEksporTabContent: React.FC<SimpanEksporTabContentProps> = ({
                     onChange={(e) => setDesignTitleInput(e.target.value)}
                     placeholder="Nama desain"
                     maxLength={60}
-                    className="flex-1 px-3 py-2 rounded-xl bg-canvas border border-border-subtle text-xs text-text-primary focus:outline-none focus:border-text-primary"
+                    className="flex-1 px-3 py-2 rounded-xl bg-canvas border border-border-subtle text-xs text-text-primary focus:outline-none focus:border-text-primary focus-visible:ring-2 focus-visible:ring-brand-accent/35"
                   />
                   <button
                     type="button"

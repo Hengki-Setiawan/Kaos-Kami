@@ -24,7 +24,7 @@ const UPDATED = new Date().toLocaleDateString("id-ID", {
 
 export default function RefundPage() {
   return (
-    <div className="min-h-screen bg-canvas text-text-primary flex flex-col font-sans">
+    <div className="min-h-[100svh] bg-canvas text-text-primary flex flex-col font-sans">
       <Navbar />
       <main className="flex-1 px-4 pt-24 sm:pt-28 pb-16 max-w-4xl mx-auto space-y-8 w-full">
         <div>

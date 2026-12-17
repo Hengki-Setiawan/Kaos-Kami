@@ -205,7 +205,7 @@ export const SablonTabContent: React.FC<SablonTabContentProps> = ({
                 value={customTextString}
                 onChange={(e) => setCustomTextString(e.target.value)}
                 placeholder="Ketik teks sablon"
-                className="w-full px-3 py-2 rounded-lg bg-canvas border border-border-subtle text-text-primary focus:outline-none focus:border-text-primary text-xs font-medium"
+                className="w-full px-3 py-2 rounded-lg bg-canvas border border-border-subtle text-text-primary focus:outline-none focus:border-text-primary focus-visible:ring-2 focus-visible:ring-brand-accent/35 text-xs font-medium"
               />
             </div>
 
@@ -217,7 +217,7 @@ export const SablonTabContent: React.FC<SablonTabContentProps> = ({
                 <select
                   value={customTextFont}
                   onChange={(e) => setCustomTextFont(e.target.value as any)}
-                  className="w-full px-2.5 py-1.5 rounded-lg bg-canvas border border-border-subtle text-text-primary text-xs focus:outline-none focus:border-text-primary"
+                  className="w-full px-2.5 py-1.5 rounded-lg bg-canvas border border-border-subtle text-text-primary text-xs focus:outline-none focus:border-text-primary focus-visible:ring-2 focus-visible:ring-brand-accent/35"
                 >
                   {FONT_PRESETS.map((font) => (
                     <option key={font.id} value={font.id}>
@@ -337,7 +337,7 @@ export const SablonTabContent: React.FC<SablonTabContentProps> = ({
                       }}
                       autoFocus
                       placeholder="Nama sablon"
-                      className="flex-1 min-w-0 px-2 py-1 rounded-lg bg-canvas border border-brand-accent text-xs font-medium text-text-primary focus:outline-none"
+                      className="flex-1 min-w-0 px-2 py-1 rounded-lg bg-canvas border border-brand-accent text-xs font-medium text-text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent/35"
                     />
                     <button
                       type="button"

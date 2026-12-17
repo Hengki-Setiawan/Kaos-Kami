@@ -259,7 +259,7 @@ export function TrackClient() {
   };
 
   return (
-    <div className="min-h-screen bg-canvas text-text-primary px-4 pt-24 sm:pt-28 pb-16 max-w-xl mx-auto space-y-6">
+    <div className="min-h-[100svh] bg-canvas text-text-primary px-4 pt-24 sm:pt-28 pb-16 max-w-xl mx-auto space-y-6">
       <Link href="/" className="inline-flex items-center gap-1.5 font-sans text-xs font-semibold text-text-muted hover:text-brand-accent transition-colors">
         <ArrowLeft size={14} />
         <span>Kembali ke Beranda</span>

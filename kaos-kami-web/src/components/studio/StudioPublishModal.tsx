@@ -500,7 +500,7 @@ export function StudioPublishModal() {
                     type="text"
                     value={productName}
                     onChange={(e) => setProductName(e.target.value)}
-                    className="w-full p-2.5 rounded-xl bg-canvas border border-border-subtle text-text-primary focus:outline-none focus:border-brand-accent text-xs"
+                    className="w-full p-2.5 rounded-xl bg-canvas border border-border-subtle text-text-primary focus:outline-none focus:border-brand-accent focus-visible:ring-2 focus-visible:ring-brand-accent/35 text-xs"
                     required
                   />
                 </div>
@@ -515,7 +515,7 @@ export function StudioPublishModal() {
                       type="number"
                       value={priceInput}
                       onChange={(e) => setPriceInput(e.target.value)}
-                      className="w-full p-2.5 rounded-xl bg-canvas border border-border-subtle text-text-primary focus:outline-none focus:border-brand-accent font-bold text-xs"
+                      className="w-full p-2.5 rounded-xl bg-canvas border border-border-subtle text-text-primary focus:outline-none focus:border-brand-accent focus-visible:ring-2 focus-visible:ring-brand-accent/35 font-bold text-xs"
                       required
                     />
                   </div>
@@ -527,7 +527,7 @@ export function StudioPublishModal() {
                       type="number"
                       value={stockInput}
                       onChange={(e) => setStockInput(e.target.value)}
-                      className="w-full p-2.5 rounded-xl bg-canvas border border-border-subtle text-text-primary focus:outline-none focus:border-brand-accent font-bold text-xs"
+                      className="w-full p-2.5 rounded-xl bg-canvas border border-border-subtle text-text-primary focus:outline-none focus:border-brand-accent focus-visible:ring-2 focus-visible:ring-brand-accent/35 font-bold text-xs"
                       required
                     />
                   </div>

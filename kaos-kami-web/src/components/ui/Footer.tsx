@@ -33,7 +33,7 @@ export const Footer: React.FC = () => {
 
   return (
     <footer className="relative z-20 border-t border-border-subtle/80 bg-canvas text-xs text-text-primary font-sans overflow-hidden">
-      <div className="max-w-6xl mx-auto px-6 md:px-12 py-6 sm:py-7 space-y-4 sm:space-y-5">
+      <div className="max-w-7xl mx-auto px-6 md:px-12 py-6 sm:py-7 space-y-4 sm:space-y-5">
         {/* ─── 1. COMPACT 4-COLUMN EDITORIAL GRID ─── */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-5 lg:gap-6 items-start">
           {/* Kolom 1: Brand, Deskripsi Singkat & Sosial + APK (4 cols) */}

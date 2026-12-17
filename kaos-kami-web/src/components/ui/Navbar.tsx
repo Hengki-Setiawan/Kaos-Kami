@@ -216,9 +216,9 @@ export const Navbar: React.FC = () => {
           adminViewMode === "admin" ? (
             <Link
               href="/admin"
-              className="group relative h-10 flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 rounded-full font-sans text-sm font-medium border transition-[color,background-color,border-color,opacity,transform,box-shadow] duration-200 active:scale-95 shadow-sm
-                bg-white text-neutral-900 border-amber-500/70 hover:bg-amber-500 hover:text-black hover:border-amber-600 hover:shadow-sm
-                dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/50 dark:hover:bg-amber-500 dark:hover:text-black dark:hover:border-amber-400 shadow-sm shrink-0"
+              className="group relative h-10 flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 rounded-full font-sans text-sm font-medium whitespace-nowrap border transition-[color,background-color,border-color,opacity,transform,box-shadow] duration-200 active:scale-95 shadow-sm shadow-amber-500/20
+                bg-white text-neutral-900 border-amber-500/70 hover:bg-amber-500 hover:text-black hover:border-amber-600
+                dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/50 dark:hover:bg-amber-500 dark:hover:text-black dark:hover:border-amber-400 shrink-0"
               title="Buka Dashboard Admin & Workshop DTF"
             >
               <div className="w-5 h-5 rounded-full bg-amber-500/20 text-amber-600 dark:text-amber-400 group-hover:bg-black/20 group-hover:text-black flex items-center justify-center transition-colors">

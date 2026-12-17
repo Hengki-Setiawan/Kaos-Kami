@@ -409,7 +409,7 @@ export const CartDrawer: React.FC = () => {
                   <Link
                     href="/studio"
                     onClick={closeCart}
-                    className="w-full py-3 px-4 rounded-xl bg-brand-accent text-canvas font-sans font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 hover:brightness-110 shadow-md active:scale-[0.98] transition-[color,background-color,border-color,opacity,transform,box-shadow]"
+                    className="w-full py-3 px-4 rounded-xl bg-brand-accent text-canvas font-sans font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 hover:brightness-110 shadow-md shadow-brand-accent/25 active:scale-[0.98] whitespace-nowrap transition-[color,background-color,border-color,opacity,transform,box-shadow]"
                   >
                     <Sparkles size={14} />
                     <span>Buka Studio 3D</span>
@@ -636,7 +636,7 @@ export const CartDrawer: React.FC = () => {
                   closeCart();
                   setIsCheckoutModalOpen(true);
                 }}
-                className="w-full py-3.5 rounded-xl bg-brand-accent text-canvas font-sans font-semibold text-sm tracking-wide hover:brightness-110 active:scale-95 transition-[color,background-color,border-color,opacity,transform,box-shadow] shadow-sm flex items-center justify-center space-x-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
+                className="w-full py-3.5 rounded-xl bg-brand-accent text-canvas font-sans font-semibold text-sm tracking-wide hover:brightness-110 active:scale-95 transition-[color,background-color,border-color,opacity,transform,box-shadow] shadow-md shadow-brand-accent/25 whitespace-nowrap flex items-center justify-center space-x-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent focus-visible:ring-offset-2 focus-visible:ring-offset-canvas"
               >
                 <span>Lanjut ke Checkout</span>
                 <ArrowRight size={15} />

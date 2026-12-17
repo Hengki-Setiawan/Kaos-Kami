@@ -1308,7 +1308,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                           value={recipientName}
                           onChange={(e) => setRecipientName(e.target.value)}
                           placeholder="Nama penerima"
-                          className="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-surface border border-slate-300 dark:border-white/15 focus:border-brand-accent text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none transition-colors"
+                          className="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-surface border border-slate-300 dark:border-white/15 focus:border-brand-accent focus-visible:ring-2 focus-visible:ring-brand-accent/35 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none transition-colors"
                         />
                       </div>
 
@@ -1599,7 +1599,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                         <select
                           value={district}
                           onChange={(e) => setDistrict(e.target.value)}
-                          className="w-full px-3 py-2.5 rounded-xl bg-surface border border-border-subtle focus:border-brand-accent text-xs font-sans text-text-primary focus:outline-none"
+                          className="w-full px-3 py-2.5 rounded-xl bg-surface border border-border-subtle focus:border-brand-accent focus-visible:ring-2 focus-visible:ring-brand-accent/35 text-xs font-sans text-text-primary focus:outline-none"
                         >
                           {MAKASSAR_SUBDISTRICTS.map((sub) => (
                             <option key={sub} value={sub}>
@@ -1619,7 +1619,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                           value={fullAddress}
                           onChange={(e) => setFullAddress(e.target.value)}
                           placeholder="Nama jalan, nomor rumah, RT/RW, patokan lokasi / lorong"
-                          className="w-full px-3.5 py-2.5 rounded-xl bg-surface border border-border-subtle focus:border-brand-accent text-xs font-sans text-text-primary focus:outline-none leading-relaxed"
+                          className="w-full px-3.5 py-2.5 rounded-xl bg-surface border border-border-subtle focus:border-brand-accent focus-visible:ring-2 focus-visible:ring-brand-accent/35 text-xs font-sans text-text-primary focus:outline-none leading-relaxed"
                         />
                       </div>
 
@@ -1632,7 +1632,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                           value={courierNotes}
                           onChange={(e) => setCourierNotes(e.target.value)}
                           placeholder="Patokan alamat (opsional)"
-                          className="w-full px-3.5 py-2 rounded-xl bg-surface border border-border-subtle focus:border-brand-accent text-xs font-sans text-text-primary focus:outline-none"
+                          className="w-full px-3.5 py-2 rounded-xl bg-surface border border-border-subtle focus:border-brand-accent focus-visible:ring-2 focus-visible:ring-brand-accent/35 text-xs font-sans text-text-primary focus:outline-none"
                         />
                       </div>
                         </>
@@ -1652,7 +1652,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                             value={destQuery}
                             onChange={(e) => handleDestSearch(e.target.value)}
                             placeholder="Cari nama kota atau kabupaten..."
-                            className="flex-1 px-3 py-2 rounded-xl bg-surface border border-border-subtle focus:border-brand-accent text-sm text-text-primary focus:outline-none"
+                            className="flex-1 px-3 py-2 rounded-xl bg-surface border border-border-subtle focus:border-brand-accent focus-visible:ring-2 focus-visible:ring-brand-accent/35 text-sm text-text-primary focus:outline-none"
                           />
                           <button
                             type="button"
@@ -1775,7 +1775,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                             }
                           }}
                           placeholder="Nama jalan, nomor rumah, RT/RW, kelurahan, kecamatan"
-                          className="w-full px-3 py-2 rounded-xl bg-surface border border-border-subtle focus:border-brand-accent text-xs font-sans text-text-primary focus:outline-none leading-relaxed"
+                          className="w-full px-3 py-2 rounded-xl bg-surface border border-border-subtle focus:border-brand-accent focus-visible:ring-2 focus-visible:ring-brand-accent/35 text-xs font-sans text-text-primary focus:outline-none leading-relaxed"
                         />
                         {gpsCoords && (
                           <div className="mt-1.5 text-[10px] font-mono text-emerald-400 flex items-center gap-1">

@@ -43,7 +43,7 @@ export const TechSpecsOverlay: React.FC = () => {
 
   return (
     <section
-      className={`min-h-[84vh] w-full flex flex-col justify-center p-6 md:p-12 relative pointer-events-none select-none transition-[opacity,transform] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+      className={`min-h-[84svh] w-full flex flex-col justify-center p-6 md:p-12 relative isolate pointer-events-none select-none transition-[opacity,transform] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${
         isVisible
           ? "opacity-100 translate-y-0"
           : "opacity-0 translate-y-12 pointer-events-none"

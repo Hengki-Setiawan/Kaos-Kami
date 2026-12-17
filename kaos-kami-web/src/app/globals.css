@@ -40,6 +40,9 @@
 .max-h-dvh {
   max-height: 100dvh;
 }
+.font-mono {
+  font-variant-numeric: slashed-zero tabular-nums;
+}
 
 /* Mobile Capacitor & Native Touch Physics (Tier-1 Startup Feel) */
 * {

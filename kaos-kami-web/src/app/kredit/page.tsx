@@ -124,7 +124,7 @@ const CREDITS: Array<{ title: string; author: string; authorUrl: string; source:
 
 export default function KreditPage() {
   return (
-    <div className="min-h-screen bg-canvas text-text-primary flex flex-col font-sans">
+    <div className="min-h-[100svh] bg-canvas text-text-primary flex flex-col font-sans">
       <Navbar />
       <main className="flex-1 px-5 pt-24 sm:pt-28 pb-16">
         <div className="max-w-3xl mx-auto space-y-6">

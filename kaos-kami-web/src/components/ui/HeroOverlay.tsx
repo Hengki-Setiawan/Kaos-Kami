@@ -93,7 +93,7 @@ export const HeroOverlay: React.FC = () => {
 
   return (
     <section
-      className={`min-h-screen h-[100dvh] w-full flex flex-col justify-between p-6 md:p-12 lg:p-16 pt-20 sm:pt-24 pb-8 relative pointer-events-none select-none transition-[opacity,transform] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+      className={`min-h-[100svh] h-[100dvh] w-full flex flex-col justify-between p-6 md:p-12 lg:p-16 pt-20 sm:pt-24 pb-8 relative isolate pointer-events-none select-none transition-[opacity,transform] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${
         isVisible
           ? "opacity-100 translate-y-0"
           : "opacity-0 -translate-y-12 pointer-events-none"
@@ -121,7 +121,7 @@ export const HeroOverlay: React.FC = () => {
         <div className="pt-1 pointer-events-auto flex flex-wrap items-center gap-3">
           <Link
             href="/studio"
-            className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-brand-accent text-white font-sans font-semibold text-sm hover:brightness-110 transition-[filter,transform] duration-150 shadow-sm active:scale-[0.97]"
+            className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-brand-accent text-white font-sans font-semibold text-sm whitespace-nowrap hover:brightness-110 transition-[filter,transform] duration-150 shadow-lg shadow-brand-accent/25 active:scale-[0.97]"
           >
             <Box size={16} />
             <span>Desain Mockup 3D</span>
@@ -135,7 +135,7 @@ export const HeroOverlay: React.FC = () => {
                 el.scrollIntoView({ behavior: "smooth" });
               }
             }}
-            className="inline-flex items-center px-6 py-3 rounded-full bg-surface/85 backdrop-blur-xl border border-border-subtle hover:border-text-primary/30 text-text-primary font-sans font-medium text-sm transition-[border-color,color,transform] duration-150 active:scale-[0.97]"
+            className="inline-flex items-center px-6 py-3 rounded-full bg-surface/85 backdrop-blur-xl border border-border-subtle hover:border-text-primary/30 text-text-primary font-sans font-medium text-sm whitespace-nowrap transition-[border-color,color,transform] duration-150 active:scale-[0.97]"
           >
             <span>Belanja Katalog</span>
           </a>

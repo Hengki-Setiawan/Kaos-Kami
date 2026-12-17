@@ -11,7 +11,7 @@ export const metadata = {
 
 export default function CookiesPage() {
   return (
-    <div className="min-h-screen bg-canvas text-text-primary flex flex-col">
+    <div className="min-h-[100svh] bg-canvas text-text-primary flex flex-col">
       <Navbar />
       <main className="flex-1 px-4 pt-24 sm:pt-28 pb-16 max-w-3xl mx-auto space-y-6 w-full">
         <Link href="/" className="font-sans text-xs font-semibold text-text-muted hover:text-brand-accent transition-colors">

@@ -54,7 +54,7 @@ export const AboutWorkshopSection: React.FC = () => {
       id="tentang-kami"
       className="relative z-20 bg-canvas px-6 md:px-12 py-20 md:py-28 scroll-mt-24 font-sans text-text-primary"
     >
-      <div className="max-w-6xl mx-auto space-y-14 sm:space-y-18">
+      <div className="max-w-7xl mx-auto space-y-14 sm:space-y-18">
         {/* ─── 1. EDITORIAL BRAND MANIFESTO (Frameless Streetwear Editorial) ─── */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
           <div className="lg:col-span-6 space-y-3">

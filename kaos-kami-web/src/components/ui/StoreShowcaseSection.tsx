@@ -17,7 +17,7 @@ const Showcase3DOrbitViewer = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="w-full aspect-[4/5] min-h-[420px] md:min-h-[500px] bg-gradient-to-b from-[#18181b] to-[#09090b] border border-border-subtle rounded-2xl flex flex-col items-center justify-center font-mono text-xs text-text-muted gap-2 animate-pulse">
+      <div className="w-full aspect-[4/5] min-h-[420px] md:min-h-[500px] bg-gradient-to-b from-[#18181b] via-[#101014] to-[#09090b] border border-border-subtle rounded-2xl flex flex-col items-center justify-center font-mono text-xs text-text-muted gap-2 animate-pulse">
         <RotateCw size={24} className="animate-spin text-brand-accent" />
         <span>Memuat Model 3D Interaktif...</span>
       </div>
@@ -464,7 +464,7 @@ export const StoreShowcaseSection: React.FC = () => {
           <div className="flex items-center gap-3 shrink-0">
             <Link
               href="/catalog"
-              className="inline-flex items-center justify-center space-x-2 font-sans text-xs font-bold text-brand-accent hover:underline uppercase tracking-wider shrink-0 py-2.5 px-5 rounded-full border border-brand-accent/30 bg-brand-accent/10 hover:bg-brand-accent/20 transition-[color,background-color,border-color,opacity,transform,box-shadow] shadow-sm active:scale-95"
+              className="inline-flex items-center justify-center space-x-2 font-sans text-xs font-bold text-brand-accent hover:underline uppercase tracking-wider whitespace-nowrap shrink-0 py-2.5 px-5 rounded-full border border-brand-accent/30 bg-brand-accent/10 hover:bg-brand-accent/20 transition-[color,background-color,border-color,opacity,transform,box-shadow] shadow-sm shadow-brand-accent/15 active:scale-95"
             >
               <span>SEMUA KOLEKSI ({groupedProducts.length})</span>
               <ArrowRight size={14} />

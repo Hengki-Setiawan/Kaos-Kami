@@ -102,7 +102,7 @@ export const KalkulatorSablonClient: React.FC = () => {
   const overLimit = hasil !== null && hasil.maks > 35;
 
   return (
-    <div className="min-h-screen bg-canvas text-text-primary flex flex-col font-sans">
+    <div className="min-h-[100svh] bg-canvas text-text-primary flex flex-col font-sans">
       <Navbar />
       <main className="flex-1 px-5 sm:px-10 pt-24 sm:pt-28 pb-16 max-w-4xl mx-auto space-y-10 w-full">
         <header className="space-y-2">

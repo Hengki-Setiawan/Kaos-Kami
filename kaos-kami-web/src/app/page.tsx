@@ -82,7 +82,7 @@ export default function Home() {
   }
 
   return (
-    <main className="relative bg-canvas text-text-primary min-h-screen">
+    <main className="relative bg-canvas text-text-primary min-h-[100svh]">
       {/* 1. Fullscreen Initial Preloader (covers screen from frame 0 until 3D ready) */}
       <Preloader />
 

@@ -416,7 +416,7 @@ export function CatalogClient() {
   const isFilterActive = searchQuery !== "" || selectedCategory !== "ALL" || selectedSizeFilter !== "ALL" || sortBy !== "default";
 
   return (
-    <div className="min-h-screen bg-canvas text-text-primary flex flex-col selection:bg-brand-accent selection:text-canvas">
+    <div className="min-h-[100svh] bg-canvas text-text-primary flex flex-col selection:bg-brand-accent selection:text-canvas">
       <Navbar />
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-3.5 sm:px-6 lg:px-8 pt-20 sm:pt-24 pb-16 space-y-5">
