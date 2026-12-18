@@ -1225,8 +1225,8 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
             </button>
           </div>
 
-          <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium hidden sm:inline">
-            {step === 1 ? "TAHAP 1" : "TAHAP 2"} · {step}/2
+          <span className="text-[11px] font-medium hidden sm:inline text-slate-500 dark:text-slate-400">
+            {step === 1 ? "Tahap 1/2 · Isi data kirim" : "Langkah terakhir · 2/2"}
           </span>
         </div>
 

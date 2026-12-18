@@ -279,8 +279,19 @@ export const DirectQrisModal: React.FC<DirectQrisModalProps> = ({
       <div className="relative w-full sm:max-w-[392px] max-h-[94dvh] overflow-y-auto bg-white rounded-t-3xl sm:rounded-2xl shadow-2xl border border-zinc-200/90 text-zinc-900 sm:my-auto">
         {isPaid && (
           <div className="absolute inset-0 z-30 bg-white/98 backdrop-blur-md flex flex-col items-center justify-center p-6 text-center animate-fadeIn">
-            <div className="w-14 h-14 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mb-3">
-              <CheckCircle2 size={30} />
+            <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mb-3.5 animate-number-pop shadow-sm shadow-emerald-500/15">
+              <svg
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className="w-8 h-8"
+                aria-hidden="true"
+              >
+                <path d="M5 13l4 4L19 7" className="animate-check-draw" />
+              </svg>
             </div>
             <h3 className="font-sans text-base font-bold text-zinc-900 mb-1">
               Pembayaran Terkonfirmasi
