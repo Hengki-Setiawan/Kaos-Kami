@@ -121,7 +121,7 @@ export const auth = betterAuth({
       create: {
         before: async (user, ctx) => {
           if (!isEmailPasswordSignup(ctx)) return;
-          const email = String(user.email || "").trim().toLowerCase();
+          const email = String(user.email || "").normalize("NFKC").trim().toLowerCase();
           if (!email) {
             throw new APIError("BAD_REQUEST", { message: "Email wajib diisi." });
           }
@@ -149,7 +149,7 @@ export const auth = betterAuth({
         },
         after: async (user, ctx) => {
           if (!isEmailPasswordSignup(ctx)) return;
-          const email = String(user.email || "").trim().toLowerCase();
+          const email = String(user.email || "").normalize("NFKC").trim().toLowerCase();
           const ticket = readRequestHeader(ctx, "x-email-verification-ticket").trim();
           if (!email || !ticket) return;
           // Sekali pakai: baru dihapus setelah user benar-benar dibuat.

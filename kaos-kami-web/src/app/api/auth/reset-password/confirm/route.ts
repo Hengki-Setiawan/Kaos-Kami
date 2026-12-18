@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { and, eq } from "drizzle-orm";
+import { and, eq, gt } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { hashPassword } from "better-auth/crypto";
 import { db } from "@/lib/db";
@@ -27,7 +27,7 @@ export async function POST(req: NextRequest) {
     }
 
     const { email, code, newPassword } = parsed.data;
-    const cleanEmail = email.trim().toLowerCase();
+    const cleanEmail = email.normalize("NFKC").trim().toLowerCase();
 
     // Anti brute-force 6-digit: maks 5x percobaan per 5 menit per email & 10x per IP
     const emailLimit = await checkRateLimitAsync(`reset-confirm:target:${cleanEmail}`, 5, 300);
@@ -46,22 +46,27 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Cari record OTP di tabel Verification
+    // Anti-Replay (#6): konsumsi OTP reset password secara atomik (single-use DELETE ... RETURNING).
     const hashedCode = hashOtp(code);
-    const record = await db.query.Verification.findFirst({
-      where: (t, { and, eq }) =>
-        and(eq(t.identifier, `pwd-reset-otp:${cleanEmail}`), eq(t.value, hashedCode)),
-      orderBy: (t, { desc }) => desc(t.createdAt),
-    });
+    const consumed = await db
+      .delete(Verification)
+      .where(
+        and(
+          eq(Verification.identifier, `pwd-reset-otp:${cleanEmail}`),
+          eq(Verification.value, hashedCode),
+          gt(Verification.expiresAt, new Date())
+        )
+      )
+      .returning({ id: Verification.id });
 
-    if (!record || new Date() > record.expiresAt) {
+    if (consumed.length === 0) {
       return NextResponse.json(
         { error: "Kode verifikasi salah atau sudah kadaluarsa. Silakan minta kode baru." },
         { status: 400 }
       );
     }
 
-    // Hapus OTP yang sudah dipakai
+    // Bersihkan sisa kode kadaluarsa untuk email ini
     await db.delete(Verification).where(eq(Verification.identifier, `pwd-reset-otp:${cleanEmail}`)).catch(() => {});
 
     // Cari user di database

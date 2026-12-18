@@ -112,7 +112,7 @@ export const KalkulatorSablonClient: React.FC = () => {
           <h1 className="font-sans font-bold text-2xl sm:text-3xl uppercase">
             Kalkulator Sablon: Ukuran, GSM & Placement
           </h1>
-          <p className="text-sm font-mono text-text-muted leading-relaxed">
+          <p className="text-sm font-sans text-text-muted leading-relaxed">
             Semua angka di halaman ini dihitung dari standar produksi yang sama dengan mesin
             harga checkout: lebar cetak maks <strong className="text-text-primary">35 cm</strong> (batas
             sablon DTF), tier A6–A3, dan berat kain GSM per apparel.
@@ -205,7 +205,7 @@ export const KalkulatorSablonClient: React.FC = () => {
               </label>
             );
           })}
-          <p className="text-[11px] font-mono text-text-muted">
+          <p className="text-[11px] font-sans text-text-muted">
             Batas rel geser 35 cm = batas fisik cetak DTF (maks heat press).
           </p>
         </div>
@@ -230,7 +230,7 @@ export const KalkulatorSablonClient: React.FC = () => {
             )}
           </div>
         ) : (
-          <p className="text-xs font-mono text-text-muted" role="status">Isi lebar & tinggi dalam cm (angka saja).</p>
+          <p className="text-xs font-sans text-text-muted" role="status">Isi lebar &amp; tinggi dalam cm (angka saja).</p>
         )}
         <div className="overflow-x-auto">
           <table className="w-full text-xs font-mono tabular-nums">
@@ -376,7 +376,7 @@ export const KalkulatorSablonClient: React.FC = () => {
             </div>
           );
         })}
-        <p className="text-[11px] font-mono text-text-muted leading-relaxed">
+        <p className="text-[11px] font-sans text-text-muted leading-relaxed">
           Catatan: hoodie depan maks 28 × 26 cm (terbatas saku kanguru), coach jacket depan
           maks 14 cm per panel (terpisah resleting). Tinggi badan & lebar dada tiap apparel
           tercantum agar ukuran sablon proporsional dengan badan pemakai.
@@ -386,11 +386,11 @@ export const KalkulatorSablonClient: React.FC = () => {
       {/* 4 — Diskon Grosir DTF & Lusinan (Volume Wholesale) */}
       <section aria-label="Diskon grosir lusinan" className="p-5 sm:p-6 rounded-2xl bg-surface/60 border border-border-subtle space-y-6">
         <div>
-          <span className="text-[11px] font-sans text-brand-accent font-bold uppercase tracking-wider block mb-1">
-            SSOT PRICING ENGINE // DISKON OTOMATIS
+          <span className="text-xs font-sans text-brand-accent font-semibold block mb-1">
+            Diskon Otomatis Grosir
           </span>
-          <h2 className="font-sans font-bold text-xl uppercase">4 · Diskon Grosir Sablon & Lusinan</h2>
-          <p className="text-xs font-mono text-text-muted mt-1 leading-relaxed">
+          <h2 className="font-sans font-bold text-xl">Diskon Grosir Sablon &amp; Lusinan</h2>
+          <p className="text-xs font-sans text-text-muted mt-1 leading-relaxed">
             Semakin banyak jumlah pesanan kaos/hoodie yang Anda buat, semakin hemat biaya per lembar.
             Diskon volume langsung terpotong otomatis saat checkout.
           </p>
@@ -406,7 +406,7 @@ export const KalkulatorSablonClient: React.FC = () => {
               </span>
             </div>
             <p className="font-sans font-bold text-sm text-text-primary">Lusinan Mini-Bulk</p>
-            <p className="font-mono text-[11px] text-text-muted">
+            <p className="font-sans text-[11px] text-text-muted">
               Cocok untuk seragam panitia kecil, tim divisi, atau squad olahraga.
             </p>
           </div>
@@ -419,7 +419,7 @@ export const KalkulatorSablonClient: React.FC = () => {
               </span>
             </div>
             <p className="font-sans font-bold text-sm text-text-primary">Komunitas & Kelas</p>
-            <p className="font-mono text-[11px] text-text-muted">
+            <p className="font-sans text-[11px] text-text-muted">
               Pilihan terfavorit mahasiswa kampus Makassar, komunitas mobil/motor, dan paguyuban.
             </p>
           </div>
@@ -432,7 +432,7 @@ export const KalkulatorSablonClient: React.FC = () => {
               </span>
             </div>
             <p className="font-sans font-bold text-sm text-text-primary">Partai Besar & Event</p>
-            <p className="font-mono text-[11px] text-text-muted">
+            <p className="font-sans text-[11px] text-text-muted">
               Festival kampus, gathering instansi/BUMN, kampanye organisasi, atau merchandise band.
             </p>
           </div>

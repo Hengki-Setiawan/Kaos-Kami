@@ -33,7 +33,7 @@ export const BackGraphicOverlay: React.FC = () => {
     >
       <div className="max-w-md lg:max-w-lg space-y-5 text-left z-20">
         <div className="space-y-2">
-          <span className="text-[11px] font-semibold text-brand-accent tracking-wide uppercase block">
+          <span className="text-xs font-semibold text-brand-accent block">
             Kalibrasi Skala Cetak 1:1
           </span>
           <h2 className="text-2xl sm:text-3xl md:text-[34px] font-display font-bold leading-[1.08] tracking-tight text-text-primary">

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { eq } from "drizzle-orm";
+import { and, eq, gt } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { Verification } from "@/lib/drizzle-schema";
 import { hashOtp } from "@/lib/otp";
@@ -24,7 +24,7 @@ export async function POST(req: NextRequest) {
     }
 
     const { email, code } = parsed.data;
-    const cleanEmail = email.trim().toLowerCase();
+    const cleanEmail = email.normalize("NFKC").trim().toLowerCase();
 
     // Anti brute-force 6-digit: maks 5x percobaan per 5 menit per email & IP
     const emailLimit = await checkRateLimitAsync(`verify-email-otp:target:${cleanEmail}`, 5, 300);
@@ -43,27 +43,32 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Cari record OTP di tabel Verification
+    // Anti-Replay (#6): konsumsi OTP secara atomik (single-use DELETE ... RETURNING).
     const hashedCode = hashOtp(code);
-    const record = await db.query.Verification.findFirst({
-      where: (t, { and, eq }) =>
-        and(eq(t.identifier, `email-otp:${cleanEmail}`), eq(t.value, hashedCode)),
-      orderBy: (t, { desc }) => desc(t.createdAt),
-    });
+    const consumed = await db
+      .delete(Verification)
+      .where(
+        and(
+          eq(Verification.identifier, `email-otp:${cleanEmail}`),
+          eq(Verification.value, hashedCode),
+          gt(Verification.expiresAt, new Date())
+        )
+      )
+      .returning({ id: Verification.id });
 
-    if (!record || new Date() > record.expiresAt) {
+    if (consumed.length === 0) {
       return NextResponse.json(
         { error: "Kode verifikasi salah atau sudah kadaluarsa. Silakan minta kode baru." },
         { status: 400 }
       );
     }
 
-    // Hapus OTP yang sudah dipakai
+    // Bersihkan sisa kode kadaluarsa untuk email ini
     await db.delete(Verification).where(eq(Verification.identifier, `email-otp:${cleanEmail}`)).catch(() => {});
 
-    // Buat token sementara kepemilikan terverifikasi untuk pendaftaran (berlaku 15 menit).
+    // Buat token sementara CSPRNG (#13) kepemilikan terverifikasi untuk pendaftaran (berlaku 15 menit).
     // Upsert: identifier sudah UNIQUE; dua verifikasi paralel tidak boleh 500.
-    const verificationTicket = hashOtp(`verified:${cleanEmail}:${Date.now()}`);
+    const verificationTicket = hashOtp(`verified:${cleanEmail}:${crypto.randomUUID()}`);
     const ticketExpiresAt = new Date(Date.now() + 15 * 60 * 1000);
     await db
       .insert(Verification)

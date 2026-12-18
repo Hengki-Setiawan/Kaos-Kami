@@ -39,14 +39,14 @@ export default function ContactPage() {
         <div>
           <Link
             href="/"
-            className="font-mono text-xs text-text-muted hover:text-brand-accent transition-colors"
+            className="font-sans text-xs font-medium text-text-muted hover:text-brand-accent transition-colors"
           >
             ← KEMBALI KE BERANDA
           </Link>
           <h1 className="font-sans text-3xl md:text-4xl font-bold uppercase text-text-primary mt-4 tracking-tight">
             Hubungi Kami (Kontak Resmi)
           </h1>
-          <p className="font-mono text-xs text-text-muted mt-2">
+          <p className="font-sans text-xs text-text-muted mt-2">
             Informasi legalitas identitas usaha, kantor operasional, dan saluran komunikasi resmi Kaos Kami Makassar.
           </p>
         </div>
@@ -74,7 +74,7 @@ export default function ContactPage() {
                 <h2 className="text-sm font-bold text-text-primary uppercase tracking-wide">
                   Alamat Usaha & Workshop
                 </h2>
-                <span className="text-[11px] text-text-muted font-mono">Kantor Produksi & Self-Pickup</span>
+                <span className="text-[11px] text-text-muted font-sans">Kantor Produksi &amp; Self-Pickup</span>
               </div>
             </div>
 
@@ -94,7 +94,7 @@ export default function ContactPage() {
                 href={SHOP_MAPS_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-surface/80 border border-border-subtle hover:border-brand-accent text-xs font-mono text-text-primary transition-colors"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-surface/80 border border-border-subtle hover:border-brand-accent text-xs font-sans font-medium text-text-primary transition-colors"
               >
                 <span>Buka Google Maps</span>
                 <ExternalLink size={12} />

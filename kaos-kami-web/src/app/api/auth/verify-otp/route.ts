@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { eq } from "drizzle-orm";
+import { and, eq, gt } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { Verification } from "@/lib/drizzle-schema";
 import { hashOtp } from "@/lib/otp";
@@ -36,16 +36,22 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const record = await db.query.Verification.findFirst({
-      where: (t, { and, eq }) => and(eq(t.identifier, `otp:${clean}`), eq(t.value, hashOtp(code))),
-      orderBy: (t, { desc }) => desc(t.createdAt),
-    });
-    // Satu pesan untuk salah & kadaluarsa (anti-oracle brute-force).
-    if (!record || new Date() > record.expiresAt) {
+    // Anti-Replay (#6): konsumsi atomik single-use via DELETE ... RETURNING (cegah race condition paralel).
+    const consumed = await db
+      .delete(Verification)
+      .where(
+        and(
+          eq(Verification.identifier, `otp:${clean}`),
+          eq(Verification.value, hashOtp(code)),
+          gt(Verification.expiresAt, new Date())
+        )
+      )
+      .returning({ id: Verification.id });
+    if (consumed.length === 0) {
       return NextResponse.json({ error: "Kode salah atau kadaluarsa" }, { status: 400 });
     }
 
-    // Hapus SEMUA kode nomor ini (satu-pakai, tanpa sisa).
+    // Bersihkan sisa kode kadaluarsa untuk nomor ini jika ada.
     await db.delete(Verification).where(eq(Verification.identifier, `otp:${clean}`)).catch(() => {});
 
     // Tandai phone terverifikasi — bisa set User.phoneNumber verified jika ada session, tapi untuk checkout cukup return success

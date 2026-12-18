@@ -2,6 +2,17 @@
 @tailwind components;
 @tailwind utilities;
 
+@layer base {
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+}
+
 :root {
   /* P0-3: token terunifikasi web (obsidian default) — cermin
      kaos-kami-web/src/app/globals.css agar kelas bg-canvas/

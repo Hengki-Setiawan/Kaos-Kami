@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { eq } from "drizzle-orm";
+import { and, eq, gt } from "drizzle-orm";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { User, Verification } from "@/lib/drizzle-schema";
@@ -64,12 +64,17 @@ export async function POST(req: NextRequest) {
     let isVerified = Boolean(hasExistingPhone && !isChangingNumber && current?.phoneVerified);
 
     if (parsed.data.otpCode) {
-      const otpRecord = await db.query.Verification.findFirst({
-        where: (t, { and, eq }) =>
-          and(eq(t.identifier, `otp:${canonNew}`), eq(t.value, hashOtp(parsed.data.otpCode!))),
-        orderBy: (t, { desc }) => desc(t.createdAt),
-      });
-      if (!otpRecord || new Date() > otpRecord.expiresAt) {
+      const consumed = await db
+        .delete(Verification)
+        .where(
+          and(
+            eq(Verification.identifier, `otp:${canonNew}`),
+            eq(Verification.value, hashOtp(parsed.data.otpCode!)),
+            gt(Verification.expiresAt, new Date())
+          )
+        )
+        .returning({ id: Verification.id });
+      if (consumed.length === 0) {
         return NextResponse.json({ error: "Kode OTP salah atau kadaluarsa. Minta kode ke nomor BARU dulu." }, { status: 401 });
       }
       await db.delete(Verification).where(eq(Verification.identifier, `otp:${canonNew}`)).catch(() => {});

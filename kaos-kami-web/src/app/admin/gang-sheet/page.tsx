@@ -2876,25 +2876,25 @@ export default function GangSheetBuilderPage() {
             {hasil ? (
               <div className="grid grid-cols-3 gap-2.5">
                 <div className="p-2.5 rounded-xl bg-black/5 dark:bg-white/5 border border-border-subtle">
-                  <p className="text-[10px] font-mono uppercase text-text-muted">Utilisasi Roll</p>
+                  <p className="text-[10px] font-sans font-medium uppercase text-text-muted">Utilisasi Roll</p>
                   <p className="text-lg font-black text-amber-600 dark:text-amber-400">
                     {utilLive.toFixed(1)}%
                   </p>
                   <p className="text-[10px] text-text-muted font-mono">{isiBinAktif.length} kopi di meter ini</p>
                 </div>
                 <div className="p-2.5 rounded-xl bg-black/5 dark:bg-white/5 border border-border-subtle">
-                  <p className="text-[10px] font-mono uppercase text-text-muted">Estimasi Biaya</p>
+                  <p className="text-[10px] font-sans font-medium uppercase text-text-muted">Estimasi Biaya</p>
                   <p className="text-lg font-black text-text-primary">{fmtRp(totalBiaya)}</p>
                   <p className="text-[10px] text-text-muted font-mono">
                     {binCount} meter × {fmtRp(hargaPerMeter)}
                   </p>
                 </div>
                 <div className="p-2.5 rounded-xl bg-black/5 dark:bg-white/5 border border-border-subtle">
-                  <p className="text-[10px] font-mono uppercase text-text-muted">Strategi Penyusunan</p>
+                  <p className="text-[10px] font-sans font-medium uppercase text-text-muted">Strategi Penyusunan</p>
                   <p className="text-xs font-bold text-text-primary truncate mt-1">
                     {hasil.strategyName || "Multi-Tournament 16x"}
                   </p>
-                  <p className="text-[10px] text-emerald-600 dark:text-emerald-400 font-mono mt-0.5">
+                  <p className="text-[10px] text-emerald-600 dark:text-emerald-400 font-sans mt-0.5">
                     100% Ukuran Asli Terjaga
                   </p>
                 </div>

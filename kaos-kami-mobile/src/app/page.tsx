@@ -904,7 +904,7 @@ export default function MobileApp() {
               <h2 className="text-xl font-extrabold text-white font-sans leading-tight mb-1">
                 Kustom Kaos 3D
               </h2>
-              <p className="text-xs text-zinc-400 mb-4 leading-relaxed font-mono">
+              <p className="text-xs text-zinc-400 mb-4 leading-relaxed font-sans">
                 Katun Combed 24s · Sablon DTF Presisi · Simulasi 360°
               </p>
 
@@ -957,7 +957,7 @@ export default function MobileApp() {
                   <ShoppingBag className="w-4 h-4" />
                 </div>
                 <h3 className="text-xs font-bold text-white font-sans">Katalog</h3>
-                <p className="text-[9px] text-zinc-400 mt-0.5 font-mono">Ready Stock</p>
+                <p className="text-[9px] text-zinc-400 mt-0.5 font-sans">Ready Stock</p>
               </GlassCard>
 
               <GlassCard
@@ -972,7 +972,7 @@ export default function MobileApp() {
                   <Calculator className="w-4 h-4" />
                 </div>
                 <h3 className="text-xs font-bold text-[#FF6B35] font-sans">Kalkulator</h3>
-                <p className="text-[9px] text-zinc-400 mt-0.5 font-mono">Hitung DTF</p>
+                <p className="text-[9px] text-zinc-400 mt-0.5 font-sans">Hitung DTF</p>
               </GlassCard>
 
               <GlassCard
@@ -987,7 +987,7 @@ export default function MobileApp() {
                   <ClipboardList className="w-4 h-4" />
                 </div>
                 <h3 className="text-xs font-bold text-white font-sans">Pesanan</h3>
-                <p className="text-[9px] text-zinc-400 mt-0.5 font-mono">Lacak & QRIS</p>
+                <p className="text-[9px] text-zinc-400 mt-0.5 font-sans">Lacak &amp; QRIS</p>
               </GlassCard>
             </div>
 
@@ -999,7 +999,7 @@ export default function MobileApp() {
                 </div>
                 <div>
                   <h4 className="text-xs font-bold text-white font-sans">Garansi Kualitas DTF</h4>
-                  <p className="text-[10px] text-zinc-400 font-mono">Presisi A3 • Combed 24s • QC Fisik</p>
+                  <p className="text-[10px] text-zinc-400 font-sans">Presisi A3 • Combed 24s • QC Fisik</p>
                 </div>
               </div>
               <HapticButton
@@ -1407,7 +1407,7 @@ export default function MobileApp() {
                 </div>
                 <div>
                   <h4 className="text-xs font-bold text-white font-sans">Kalkulator Sablon DTF</h4>
-                  <p className="text-[10px] text-zinc-400 font-mono">Simulasi Biaya & Diskon Grosir</p>
+                  <p className="text-[10px] text-zinc-400 font-sans">Simulasi Biaya &amp; Diskon Grosir</p>
                 </div>
               </div>
               <ChevronRight className="w-4 h-4 text-zinc-500" />
@@ -1438,7 +1438,7 @@ export default function MobileApp() {
                 >
                   <div>
                     <p className="text-xs font-semibold text-zinc-200">{item.title}</p>
-                    <p className="text-[10px] text-zinc-400 font-mono">{item.desc}</p>
+                    <p className="text-[10px] text-zinc-400 font-sans">{item.desc}</p>
                   </div>
                   <ExternalLink className="w-3.5 h-3.5 text-zinc-500 flex-shrink-0 ml-2" />
                 </button>

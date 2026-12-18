@@ -29,14 +29,14 @@ export default function TermsPage() {
         <div>
           <Link
             href="/"
-            className="font-mono text-xs text-text-muted hover:text-brand-accent transition-colors"
+            className="font-sans text-xs font-medium text-text-muted hover:text-brand-accent transition-colors"
           >
             ← KEMBALI KE BERANDA
           </Link>
           <h1 className="font-sans text-3xl md:text-4xl font-bold uppercase text-text-primary mt-4 tracking-tight">
             Syarat & Ketentuan Layanan
           </h1>
-          <p className="font-mono text-xs text-text-muted mt-2">
+          <p className="font-sans text-xs text-text-muted mt-2">
             Terakhir diperbarui: {UPDATED} · Kaos Kami, Kota Makassar, Sulawesi Selatan.
           </p>
         </div>

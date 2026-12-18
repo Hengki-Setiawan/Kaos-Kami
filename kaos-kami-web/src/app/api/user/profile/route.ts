@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { and, eq, inArray, ne, or, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, ne, or, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import {
   Account,
@@ -114,12 +114,17 @@ export async function PATCH(req: NextRequest) {
         return NextResponse.json({ error: "Terlalu sering." }, { status: 429, headers: rateLimitHeaders(rl, 10) });
       }
       const canonCur = canonicalPhone(meNow.phoneNumber);
-      const otpRecord = await db.query.Verification.findFirst({
-        where: (t, { and, eq }) =>
-          and(eq(t.identifier, `otp:${canonCur}`), eq(t.value, hashOtp(verifyCurrentPhoneOtp))),
-        orderBy: (t, { desc }) => desc(t.createdAt),
-      });
-      if (!otpRecord || new Date() > otpRecord.expiresAt) {
+      const consumed = await db
+        .delete(Verification)
+        .where(
+          and(
+            eq(Verification.identifier, `otp:${canonCur}`),
+            eq(Verification.value, hashOtp(verifyCurrentPhoneOtp)),
+            gt(Verification.expiresAt, new Date())
+          )
+        )
+        .returning({ id: Verification.id });
+      if (consumed.length === 0) {
         return NextResponse.json({ error: "Kode OTP salah atau kadaluarsa." }, { status: 401 });
       }
       await db.delete(Verification).where(eq(Verification.identifier, `otp:${canonCur}`)).catch(() => {});
@@ -172,12 +177,17 @@ export async function PATCH(req: NextRequest) {
           if (rlPhone.isLimited) {
             return NextResponse.json({ error: "Terlalu banyak percobaan OTP." }, { status: 429, headers: rateLimitHeaders(rlPhone, 5) });
           }
-          const otpRecord = await db.query.Verification.findFirst({
-            where: (t, { and, eq }) =>
-              and(eq(t.identifier, `otp:${canonNew}`), eq(t.value, hashOtp(otpCode))),
-            orderBy: (t, { desc }) => desc(t.createdAt),
-          });
-          if (!otpRecord || new Date() > otpRecord.expiresAt) {
+          const consumed = await db
+            .delete(Verification)
+            .where(
+              and(
+                eq(Verification.identifier, `otp:${canonNew}`),
+                eq(Verification.value, hashOtp(otpCode)),
+                gt(Verification.expiresAt, new Date())
+              )
+            )
+            .returning({ id: Verification.id });
+          if (consumed.length === 0) {
             return NextResponse.json({ error: "Kode OTP salah atau kadaluarsa." }, { status: 401 });
           }
           await db.delete(Verification).where(eq(Verification.identifier, `otp:${canonNew}`)).catch(() => {});

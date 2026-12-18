@@ -51,8 +51,8 @@ export const TechSpecsOverlay: React.FC = () => {
     >
       <div className="max-w-md lg:max-w-lg space-y-5 z-20">
         <div>
-          <span className="font-sans text-[10px] sm:text-xs text-brand-accent tracking-widest uppercase font-bold">
-            SPESIFIKASI MATERIAL DISTRO
+          <span className="font-sans text-xs text-brand-accent font-semibold">
+            Spesifikasi Material Distro
           </span>
           <h2 className="text-2xl sm:text-3xl md:text-[34px] font-display font-extrabold uppercase leading-[1.06] tracking-tight text-text-primary mt-1.5">
             {cms.specsTitle || "KATUN COMBED NYAMAN"}

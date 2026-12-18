@@ -15,7 +15,7 @@ export interface CouponResult {
 
 /** Validasi kode kupon terhadap subtotal. Throw Error dengan pesan user-friendly jika tak valid. */
 export async function validateCoupon(rawCode: string, subtotalIdr: number): Promise<CouponResult> {
-  const code = rawCode.trim().toUpperCase();
+  const code = rawCode.normalize("NFKC").trim().toUpperCase();
   if (!code) throw new Error("Kode kupon kosong");
   const coupon = await db.query.Coupon.findFirst({
     where: (t, { eq }) => eq(t.code, code),
@@ -35,7 +35,7 @@ export async function validateCoupon(rawCode: string, subtotalIdr: number): Prom
 
 /** Tambah usedCount atomik (gagal false jika nonaktif/kadaluarsa/kuota habis). */
 export async function consumeCoupon(code: string): Promise<boolean> {
-  const norm = code.trim().toUpperCase();
+  const norm = code.normalize("NFKC").trim().toUpperCase();
   if (!norm) return false;
   const now = new Date();
   const res = await db
