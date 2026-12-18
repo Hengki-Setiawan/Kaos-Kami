@@ -86,10 +86,10 @@ export const Navbar: React.FC = () => {
     <div className={`fixed top-0 inset-x-0 w-full ${Z_CLASS_NAV} pointer-events-none flex flex-col`}>
       <AnnouncementTicker />
       <header
-        className={`w-full h-16 pointer-events-auto backdrop-blur-2xl border-b transition-[background-color,border-color,opacity,box-shadow] duration-300 ${
+        className={`w-full h-16 pointer-events-auto backdrop-blur-xl border-b transition-[background-color,border-color,opacity,box-shadow] duration-300 ${
           isScrolled
-            ? "bg-surface/95 dark:bg-black/90 border-border-strong shadow-md"
-            : "bg-surface/85 dark:bg-black/75 border-border-subtle"
+            ? "bg-white/95 dark:bg-[#0B0C10]/95 border-slate-200 dark:border-white/15 shadow-sm"
+            : "bg-white/90 dark:bg-[#0B0C10]/80 border-slate-200/80 dark:border-white/10"
         } text-text-primary ${
           isHideWebsiteUI ? "opacity-30 hover:opacity-100" : "opacity-100"
         }`}
@@ -116,10 +116,10 @@ export const Navbar: React.FC = () => {
           />
         </Link>
 
-        {/* Navigation Links (Clean Left Flow - English) */}
+        {/* Navigation Links (Selaras Bahasa Indonesia) */}
         <nav
           className="hidden lg:flex items-center space-x-6 text-sm font-sans"
-          aria-label="Main navigation"
+          aria-label="Navigasi utama"
         >
           <Link
             href="/"
@@ -129,9 +129,9 @@ export const Navbar: React.FC = () => {
                 window.scrollTo({ top: 0, behavior: "smooth" });
               }
             }}
-            className="text-text-muted hover:text-text-primary transition-colors font-medium py-1 nav-sliding-underline"
+            className="text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white transition-colors font-semibold py-1 nav-sliding-underline"
           >
-            Home
+            Beranda
           </Link>
           <Link
             href="/#etalase"
@@ -144,9 +144,9 @@ export const Navbar: React.FC = () => {
                 }
               }
             }}
-            className="text-text-muted hover:text-text-primary transition-colors font-medium py-1 nav-sliding-underline"
+            className="text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white transition-colors font-semibold py-1 nav-sliding-underline"
           >
-            Catalog
+            Katalog
           </Link>
           <Link
             href="/#tentang-kami"
@@ -159,16 +159,16 @@ export const Navbar: React.FC = () => {
                 }
               }
             }}
-            className="text-text-muted hover:text-text-primary transition-colors font-medium py-1 nav-sliding-underline"
+            className="text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white transition-colors font-semibold py-1 nav-sliding-underline"
           >
-            About Us
+            Tentang Kami
           </Link>
           {mounted && session?.user && (
             <Link
               href="/dashboard/orders"
-              className="text-text-muted hover:text-text-primary transition-colors font-medium py-1 nav-sliding-underline"
+              className="text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white transition-colors font-semibold py-1 nav-sliding-underline"
             >
-              My Orders
+              Pesanan Saya
             </Link>
           )}
         </nav>
@@ -179,19 +179,19 @@ export const Navbar: React.FC = () => {
         {/* Lonceng notifikasi interaktif user: HANYA bila login dan di luar halaman /dashboard (sudah ada di header dashboard) */}
         {mounted && session?.user && !isDashboardRoute && <UserNotificationBell />}
 
-        {/* Shopping Cart Button: Tersedia untuk SEMUA pengunjung (Tamu maupun Login) */}
+        {/* Shopping Cart Button: Bersih menyatu dengan header */}
         {mounted && (
           <button
             onClick={openCart}
-            className="relative w-10 h-10 rounded-full bg-surface border border-border-subtle text-text-muted hover:text-brand-accent hover:border-brand-accent/40 transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center justify-center shrink-0 cursor-pointer"
+            className="relative w-9 h-9 rounded-full hover:bg-slate-100 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 hover:text-brand-accent transition-colors flex items-center justify-center shrink-0 cursor-pointer"
             title="Keranjang Belanja"
             aria-label="Keranjang Belanja"
           >
-            <ShoppingBag size={16} />
+            <ShoppingBag size={17} />
             {cartCount > 0 && (
               <span
                 key={cartCount}
-                className="animate-number-pop absolute -top-1 -right-1 min-w-4 h-4 px-1 rounded-full bg-brand-accent text-canvas text-[9px] font-mono font-bold tabular-nums flex items-center justify-center shadow-xs"
+                className="animate-number-pop absolute top-0 right-0 min-w-4 h-4 px-1 rounded-full bg-brand-accent text-white text-[9px] font-mono font-bold tabular-nums flex items-center justify-center shadow-xs"
               >
                 {cartCount > 99 ? "99+" : cartCount}
               </span>
@@ -199,50 +199,44 @@ export const Navbar: React.FC = () => {
           </button>
         )}
 
-        {/* Light / Dark Mode Quick Toggle (Unified w-10 h-10, sembunyi <380px) */}
+        {/* Light / Dark Mode Quick Toggle */}
         <button
           onClick={() => setStudioTheme(isLight ? "obsidian" : "gallery")}
-          className="max-[379px]:hidden w-10 h-10 rounded-full bg-surface border border-border-subtle text-text-muted hover:text-text-primary transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center justify-center shrink-0"
+          className="max-[379px]:hidden w-9 h-9 rounded-full hover:bg-slate-100 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 hover:text-slate-950 dark:hover:text-white transition-colors flex items-center justify-center shrink-0 cursor-pointer"
           title={mounted ? (isLight ? "Mode Gelap (Obsidian)" : "Mode Terang (Gallery)") : "Ganti Tema"}
           aria-label="Toggle Light/Dark Mode"
           suppressHydrationWarning
         >
           {mounted ? (
-            isLight ? <Moon size={16} className="text-neutral-800" /> : <Sun size={16} className="text-brand-accent" />
+            isLight ? <Moon size={16} className="text-slate-700" /> : <Sun size={16} className="text-brand-accent" />
           ) : (
             <Sun size={16} className="text-brand-accent" />
           )}
         </button>
 
-        {/* Admin Quick Jump Pill / Mode Pelanggan Switcher */}
+        {/* Admin Quick Jump Pill / Mode Pelanggan Switcher — Selaras palet Slate/Cobalt */}
         {mounted && isAdmin && (
           adminViewMode === "admin" ? (
             <Link
               href="/admin"
-              className="group relative h-10 flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3.5 rounded-full font-sans text-sm font-medium whitespace-nowrap border transition-[color,background-color,border-color,opacity,transform,box-shadow] duration-200 active:scale-95 shadow-sm shadow-amber-500/20
-                bg-white text-neutral-900 border-amber-500/70 hover:bg-amber-500 hover:text-black hover:border-amber-600
-                dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/50 dark:hover:bg-amber-500 dark:hover:text-black dark:hover:border-amber-400 shrink-0"
+              className="group h-9 flex items-center gap-1.5 px-3 rounded-full font-sans text-xs font-semibold whitespace-nowrap border transition-colors active:scale-[0.97]
+                bg-slate-900 text-white border-slate-900 hover:bg-slate-800
+                dark:bg-white/10 dark:text-white dark:border-white/15 dark:hover:bg-white/20 shrink-0"
               title="Buka Dashboard Admin & Workshop DTF"
             >
-              <div className="w-5 h-5 rounded-full bg-amber-500/20 text-amber-600 dark:text-amber-400 group-hover:bg-black/20 group-hover:text-black flex items-center justify-center transition-colors">
-                <ShieldCheck size={13} className="stroke-[2.5]" />
-              </div>
-              <span className="hidden xl:inline font-extrabold tracking-tight">PANEL ADMIN</span>
-              <span className="xl:hidden font-extrabold tracking-tight">ADMIN</span>
-              <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-amber-500 text-black font-black tracking-wider transition-transform group-hover:scale-105">
-                OPS
-              </span>
+              <ShieldCheck size={13} className="text-emerald-400 shrink-0" />
+              <span>Admin</span>
             </Link>
           ) : (
             <button
               onClick={() => setAdminViewMode("admin")}
-              className="group relative h-10 flex items-center gap-1.5 px-2.5 sm:px-3 rounded-full font-sans text-sm font-medium border transition-[color,background-color,border-color,opacity,transform,box-shadow] duration-200 active:scale-95 shadow-sm
-                bg-emerald-500/15 text-emerald-300 border-emerald-500/50 hover:bg-emerald-500 hover:text-black hover:border-emerald-400 shrink-0"
+              className="group h-9 flex items-center gap-1.5 px-3 rounded-full font-sans text-xs font-semibold border transition-colors active:scale-[0.97]
+                bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100
+                dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/40 shrink-0 cursor-pointer"
               title="Sedang dalam mode pratinjau pembeli. Klik untuk kembali ke Mode Admin."
             >
-              <span className="w-2 h-2 rounded-full bg-emerald-400" />
-              <span className="hidden xl:inline font-extrabold tracking-tight">MODE PELANGGAN</span>
-              <span className="xl:hidden font-extrabold tracking-tight">PELANGGAN</span>
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+              <span>Mode Pembeli</span>
             </button>
           )
         )}
@@ -251,25 +245,25 @@ export const Navbar: React.FC = () => {
         {mounted && session?.user ? (
           <Link
             href="/dashboard/orders"
-            className="h-10 flex items-center gap-2 px-4 rounded-full font-sans text-sm border bg-surface border-brand-accent/40 text-brand-accent font-bold hover:bg-brand-accent/10 transition-[color,background-color,border-color,opacity,transform,box-shadow] shrink-0 cursor-pointer"
+            className="h-9 flex items-center gap-1.5 px-3 rounded-full font-sans text-xs font-semibold border bg-slate-50 dark:bg-white/5 border-slate-200 dark:border-white/15 text-slate-800 dark:text-slate-100 hover:border-brand-accent/50 hover:text-brand-accent transition-colors shrink-0 cursor-pointer"
             title={`Dashboard Pesanan: ${session.user.name}`}
             aria-label="Buka Dashboard Pesanan"
           >
-            <UserIcon size={15} />
-            <span className="hidden sm:inline font-medium normal-case tracking-normal">
+            <UserIcon size={14} className="text-brand-accent shrink-0" />
+            <span className="hidden sm:inline normal-case tracking-normal">
               {session.user.name?.split(" ")[0]}
             </span>
           </Link>
         ) : (
           <button
             onClick={() => setIsAuthOpen(true)}
-            className="h-10 flex items-center gap-2 px-4 rounded-full font-sans text-sm border bg-surface border-border-subtle text-text-primary hover:border-border-strong transition-[color,background-color,border-color,opacity,transform,box-shadow] shrink-0 cursor-pointer"
+            className="h-9 flex items-center gap-1.5 px-3.5 rounded-full font-sans text-xs font-semibold border bg-white dark:bg-white/5 border-slate-200 dark:border-white/15 text-slate-800 dark:text-slate-100 hover:border-slate-300 dark:hover:border-white/30 transition-colors shrink-0 cursor-pointer"
             title="Masuk / Daftar Akun"
             aria-label="Masuk Akun Pengguna"
           >
-            <UserIcon size={15} />
-            <span className="hidden sm:inline font-bold normal-case tracking-normal">
-              Login
+            <UserIcon size={14} />
+            <span className="hidden sm:inline normal-case tracking-normal">
+              Masuk
             </span>
           </button>
         )}
@@ -277,20 +271,20 @@ export const Navbar: React.FC = () => {
         {/* Tablet / Mobile hamburger */}
         <button
           onClick={() => setIsMenuOpen((v) => !v)}
-          className="lg:hidden w-10 h-10 rounded-full bg-surface border border-border-subtle text-text-muted hover:text-text-primary transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center justify-center"
+          className="lg:hidden w-9 h-9 rounded-full hover:bg-slate-100 dark:hover:bg-white/10 text-slate-700 dark:text-slate-300 transition-colors flex items-center justify-center"
           aria-label={isMenuOpen ? "Tutup menu" : "Buka menu"}
           aria-expanded={isMenuOpen}
         >
-          {isMenuOpen ? <X size={16} /> : <Menu size={16} />}
+          {isMenuOpen ? <X size={17} /> : <Menu size={17} />}
         </button>
 
-        {/* Enter 3D Sandbox Dedicated Page (English: Create 3D) — responsif: tablet/desktop inline, di mobile masuk menu dropdown */}
+        {/* Enter 3D Studio */}
         <Link
           href="/studio"
-          className="hidden sm:inline-flex items-center justify-center h-10 px-4 sm:px-5 rounded-full font-sans text-sm font-bold bg-brand-accent text-white shadow-sm hover:brightness-110 active:scale-95 transition-[color,background-color,border-color,opacity,transform,box-shadow] shrink-0"
-          aria-label="Open 3D Studio"
+          className="hidden sm:inline-flex items-center justify-center h-9 px-4 rounded-full font-sans text-xs font-semibold bg-brand-accent text-white shadow-xs hover:brightness-110 active:scale-[0.97] transition-[filter,transform] shrink-0"
+          aria-label="Buka Studio 3D"
         >
-          <span>Create 3D</span>
+          <span>Studio 3D</span>
         </Link>
       </div>
     </div>
@@ -325,10 +319,10 @@ export const Navbar: React.FC = () => {
             </Link>
           )}
           {[
-            { href: "/", label: "Home" },
-            { href: "/#etalase", label: "Catalog" },
-            { href: "/#tentang-kami", label: "About Us" },
-            ...(mounted && session?.user ? [{ href: "/dashboard/orders", label: "My Orders" }] : []),
+            { href: "/", label: "Beranda" },
+            { href: "/#etalase", label: "Katalog" },
+            { href: "/#tentang-kami", label: "Tentang Kami" },
+            ...(mounted && session?.user ? [{ href: "/dashboard/orders", label: "Pesanan Saya" }] : []),
           ].map((l) => (
             <Link
               key={l.href}

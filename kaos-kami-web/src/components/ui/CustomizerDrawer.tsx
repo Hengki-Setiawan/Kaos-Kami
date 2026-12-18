@@ -1867,7 +1867,7 @@ export const CustomizerDrawer: React.FC = () => {
             : "opacity-100 translate-y-0 pointer-events-auto visible"
         }`}
       >
-        <div className={`w-full h-full rounded-2xl shadow-[0_20px_50px_-15px_rgba(0,0,0,0.22)] border border-border-subtle overflow-hidden flex flex-col bg-white/95 dark:bg-[#0B0C10]/95 backdrop-blur-xl ${
+        <div className={`w-full h-full rounded-2xl shadow-[0_20px_50px_-15px_rgba(15,23,42,0.18)] border border-slate-200/90 dark:border-white/10 overflow-hidden flex flex-col bg-white dark:bg-[#0B0C10]/95 backdrop-blur-xl ${
           isDrawerHidden ? "pointer-events-none" : "pointer-events-auto"
         }`}>
           {/* Top Header Bar */}
@@ -1921,11 +1921,11 @@ export const CustomizerDrawer: React.FC = () => {
           )}
 
           {/* 3 Primary Tabs Navigation — Clean Pro-Tool Segmented Control */}
-          <div className="px-4 pt-2.5 pb-1 shrink-0">
+          <div className="px-4 pt-3 pb-1 shrink-0">
             <div
               role="tablist"
               aria-label="Menu kustomisasi"
-              className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-surface/75 text-xs font-sans tabular-nums"
+              className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-100 dark:bg-white/[0.06] border border-slate-200/80 dark:border-white/10 text-xs font-sans tabular-nums"
             >
               {[
                 { id: "apparel", label: "Produk" },
@@ -1940,8 +1940,8 @@ export const CustomizerDrawer: React.FC = () => {
                   onClick={() => handleTabChange(id as StudioTab)}
                   className={`py-1.5 px-2 rounded-lg text-xs whitespace-nowrap transition-[color,background-color,box-shadow] cursor-pointer ${
                     activeTab === id
-                      ? "bg-white dark:bg-[#171923] text-brand-accent font-semibold shadow-xs"
-                      : "text-text-muted hover:text-text-primary font-medium"
+                      ? "bg-white dark:bg-[#171923] text-brand-accent font-semibold shadow-sm"
+                      : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white font-medium"
                   }`}
                 >
                   <span className="truncate">{label}</span>

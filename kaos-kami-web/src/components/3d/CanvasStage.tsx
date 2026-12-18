@@ -674,7 +674,7 @@ export const CanvasStage: React.FC<CanvasStageProps> = ({ camPos, lookAtPos }) =
             backgroundColor: themeBgHex,
             backgroundImage:
               studioTheme === "gallery" && !isFlashlightMode
-                ? "radial-gradient(ellipse at 60% 42%, #E2E8F0 0%, #D3DCE8 55%, #C3CFDF 100%)"
+                ? "radial-gradient(ellipse at 62% 44%, #FFFFFF 0%, #F5F7FA 58%, #EAEFF6 100%)"
                 : `linear-gradient(180deg, ${themeBgHex} 0%, ${themeGradientTo} 100%)`,
             touchAction: "pan-y",
           }}

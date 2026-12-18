@@ -113,7 +113,7 @@ export const HeroOverlay: React.FC = () => {
             </React.Fragment>
           ))}
         </h1>
-        <p className="font-sans text-sm sm:text-[15px] text-text-muted leading-relaxed max-w-md">
+        <p className="font-sans text-sm sm:text-[15px] text-slate-600 dark:text-slate-300 leading-relaxed max-w-md">
           {subtitle}
         </p>
 
@@ -135,15 +135,15 @@ export const HeroOverlay: React.FC = () => {
                 el.scrollIntoView({ behavior: "smooth" });
               }
             }}
-            className="group inline-flex items-center gap-1.5 px-6 py-3 rounded-full bg-surface/85 backdrop-blur-xl border border-border-subtle hover:border-text-primary/30 text-text-primary font-sans font-medium text-sm whitespace-nowrap transition-[border-color,color,transform] duration-150 active:scale-[0.97]"
+            className="group inline-flex items-center gap-1.5 px-6 py-3 rounded-full bg-white dark:bg-white/10 border border-slate-200 dark:border-white/20 hover:border-slate-300 dark:hover:border-white/35 text-slate-900 dark:text-white font-sans font-medium text-sm whitespace-nowrap shadow-xs transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.97]"
           >
             <span>Belanja Katalog</span>
             <span aria-hidden="true" className="inline-block transition-transform duration-150 group-hover:translate-x-0.5">→</span>
           </a>
         </div>
 
-        {/* Interactive 3D Quick-Preview Bar: warna kain + putar 360 langsung di landing */}
-        <div className="pt-3 pointer-events-auto inline-flex items-center gap-3 px-3.5 py-2 rounded-full bg-surface/75 backdrop-blur-xl border border-border-subtle">
+        {/* Interactive 3D Quick-Preview Bar: bersih tanpa kapsul pop-up transparan */}
+        <div className="pt-2 pointer-events-auto inline-flex items-center gap-3.5">
           <div className="flex items-center gap-1.5" role="group" aria-label="Pilih warna pratinjau 3D">
             {HERO_SWATCHES.map((sw) => {
               const active = selectedColor.toLowerCase() === sw.hex.toLowerCase();

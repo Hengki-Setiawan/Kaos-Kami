@@ -125,7 +125,7 @@ export function AdminNav({ role }: { role?: string | null }) {
         <nav className="space-y-3">
           {visibleGroups.map((group) => (
             <div key={group.title} className="space-y-0.5">
-              <span className="hidden xl:block text-[10px] font-semibold text-text-muted/80 uppercase tracking-wider px-3 pb-0.5">
+              <span className="hidden xl:block text-[10px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider px-3 pb-0.5">
                 {group.title}
               </span>
               {group.items.map(({ href, label, Icon }) => {
@@ -145,7 +145,7 @@ export function AdminNav({ role }: { role?: string | null }) {
                     className={`flex items-center md:justify-center xl:justify-between px-3 md:px-2 xl:px-3 py-1.5 rounded-xl transition-[color,background-color,border-color,opacity,transform,box-shadow] text-xs font-medium ${
                       active
                         ? "bg-brand-accent/10 text-brand-accent font-semibold"
-                        : "text-text-muted hover:text-text-primary hover:bg-black/[0.03] dark:hover:bg-white/[0.03]"
+                        : "text-slate-600 dark:text-slate-300 hover:text-text-primary hover:bg-slate-100/80 dark:hover:bg-white/[0.04]"
                     }`}
                   >
                     <div className="flex items-center md:space-x-0 xl:space-x-2.5 space-x-2.5 min-w-0">

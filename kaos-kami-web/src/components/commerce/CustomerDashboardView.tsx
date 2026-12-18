@@ -442,7 +442,7 @@ export function CustomerDashboardView({
             type="button"
             onClick={() => setNotifOpen(true)}
             aria-label="Buka notifikasi pesanan"
-            className="relative px-3.5 py-2.5 rounded-xl bg-canvas border border-border-subtle hover:border-border-strong text-text-primary text-xs font-semibold flex items-center gap-2 cursor-pointer transition-colors"
+            className="relative px-3.5 py-2.5 rounded-xl bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10 hover:border-slate-300 text-text-primary text-xs font-semibold flex items-center gap-2 cursor-pointer transition-colors shadow-xs"
           >
             <Bell size={15} className="text-text-muted" />
             <span className="hidden sm:inline">Notifikasi</span>
@@ -567,15 +567,15 @@ export function CustomerDashboardView({
         aria-label="Menu Dashboard Pelanggan"
         className="grid grid-cols-3 sm:flex sm:items-center gap-1 border-b border-border-subtle pb-px"
       >
-        <button
-          type="button"
-          onClick={() => setActiveTab("orders")}
-          className={`px-2 sm:px-4 py-2.5 text-[11px] sm:text-sm font-semibold flex items-center justify-center sm:justify-start gap-1 sm:gap-1.5 border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
-            activeTab === "orders"
-              ? "border-brand-accent text-brand-accent"
-              : "border-transparent text-text-muted hover:text-text-primary"
-          }`}
-        >
+          <button
+            type="button"
+            onClick={() => setActiveTab("orders")}
+            className={`px-2 sm:px-4 py-2.5 text-[11px] sm:text-sm font-semibold flex items-center justify-center sm:justify-start gap-1 sm:gap-1.5 border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
+              activeTab === "orders"
+                ? "border-brand-accent text-brand-accent"
+                : "border-transparent text-slate-600 dark:text-slate-300 hover:text-text-primary"
+            }`}
+          >
           <Package size={14} className="shrink-0" />
           <span>Pesanan</span>
           <span className="px-1.5 py-0.2 rounded-full bg-surface-elevated text-text-muted text-[10px] sm:text-[11px] font-mono">
@@ -589,7 +589,7 @@ export function CustomerDashboardView({
           className={`px-2 sm:px-4 py-2.5 text-[11px] sm:text-sm font-semibold flex items-center justify-center sm:justify-start gap-1 sm:gap-1.5 border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
             activeTab === "designs"
               ? "border-brand-accent text-brand-accent"
-              : "border-transparent text-text-muted hover:text-text-primary"
+              : "border-transparent text-slate-600 dark:text-slate-300 hover:text-text-primary"
           }`}
         >
           <Layers size={14} className="shrink-0" />
@@ -606,7 +606,7 @@ export function CustomerDashboardView({
           className={`px-2 sm:px-4 py-2.5 text-[11px] sm:text-sm font-semibold flex items-center justify-center sm:justify-start gap-1 sm:gap-1.5 border-b-2 transition-colors whitespace-nowrap cursor-pointer ${
             activeTab === "account"
               ? "border-brand-accent text-brand-accent"
-              : "border-transparent text-text-muted hover:text-text-primary"
+              : "border-transparent text-slate-600 dark:text-slate-300 hover:text-text-primary"
           }`}
         >
           <Settings size={14} className="shrink-0" />

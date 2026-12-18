@@ -107,15 +107,15 @@ body {
 
 [data-theme="gallery"] {
   color-scheme: light;
-  --color-canvas: #F8FAFC; /* Crisp Clean White, eliminates muddy beige/brown */
-  --color-surface: rgba(255, 255, 255, 0.92);
+  --color-canvas: #F8FAFC; /* Crisp Clean Gallery White */
+  --color-surface: #FFFFFF;
   --color-surface-elevated: #FFFFFF;
   --color-text-primary: #0F172A;
-  --color-text-muted: #64748B;
-  --color-brand-accent: #2563EB; /* Vivid Cobalt Blue: WCAG AA 4.6:1 contrast on white canvas */
+  --color-text-muted: #475569; /* Slate-600: tajam & kontras WCAG AA di latar terang */
+  --color-brand-accent: #2563EB; /* Vivid Cobalt Blue */
   --color-success: #10B981;
-  --color-border-subtle: rgba(0, 0, 0, 0.08);
-  --color-border-strong: rgba(0, 0, 0, 0.16);
+  --color-border-subtle: rgba(15, 23, 42, 0.09);
+  --color-border-strong: rgba(15, 23, 42, 0.16);
 }
 
 /* Automatic logo switching based on active theme */

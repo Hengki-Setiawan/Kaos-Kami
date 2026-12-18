@@ -116,9 +116,9 @@ export const ApparelMeshRenderer: React.FC = () => {
   const groupRef = useRef<THREE.Group>(null);
   const apparelMotionGroupRef = useRef<THREE.Group>(null);
 
-  const targetStoryPos = useRef(new THREE.Vector3(0.68, -0.05, 0));
-  const targetStoryRot = useRef(new THREE.Euler(0, -0.28, 0));
-  const targetStoryScale = useRef(1.35);
+  const targetStoryPos = useRef(new THREE.Vector3(0.64, 0.01, 0));
+  const targetStoryRot = useRef(new THREE.Euler(0, 0, 0));
+  const targetStoryScale = useRef(1.50);
 
   useFrame((state, delta) => {
     if (!groupRef.current) return;
@@ -128,11 +128,11 @@ export const ApparelMeshRenderer: React.FC = () => {
       const floatY = Math.sin(time * 1.8) * 0.025;
 
       if (activePhase === 1) {
-        const posX = isMobile ? 0 : 0.95;
-        const posY = isMobile ? 0.28 : 0.08;
-        const scale = isMobile ? 0.96 : 1.70;
+        const posX = isMobile ? 0 : 0.64;
+        const posY = isMobile ? 0.28 : 0.01;
+        const scale = isMobile ? 0.96 : 1.50;
         targetStoryPos.current.set(posX, posY + floatY, 0);
-        targetStoryRot.current.set(0.04, -0.22, 0);
+        targetStoryRot.current.set(0, 0, 0);
         targetStoryScale.current = scale;
       } else if (activePhase === 2) {
         targetStoryPos.current.set(isMobile ? 0 : 0.78, isMobile ? 0.34 : 0.06 + floatY * 0.5, 0.05);

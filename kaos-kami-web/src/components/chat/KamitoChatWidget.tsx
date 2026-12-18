@@ -237,7 +237,7 @@ export function KamitoChatWidget() {
         }}
         aria-label="Konsultasi WhatsApp Kaos Kami"
         title="Chat WhatsApp Workshop · Seret untuk memindahkan posisi"
-        className={`${isDashboardMobileHidden ? "hidden sm:flex" : "flex"} items-center gap-2 p-2 sm:pl-2 sm:pr-3 sm:py-1.5 rounded-full bg-surface/90 backdrop-blur-xl shadow-lg hover:shadow-xl text-text-primary transition-shadow cursor-grab active:cursor-grabbing select-none touch-none border border-border-subtle/50`}
+        className={`${isDashboardMobileHidden ? "hidden sm:flex" : "flex"} items-center gap-2 p-2 sm:pl-2 sm:pr-3.5 sm:py-1.5 rounded-full bg-white dark:bg-[#141720] shadow-md hover:shadow-lg text-text-primary transition-shadow cursor-grab active:cursor-grabbing select-none touch-none border border-slate-200 dark:border-white/15`}
       >
         <div className="w-8 h-8 rounded-full bg-emerald-500 text-white flex items-center justify-center shrink-0">
           <MessageCircle size={16} />

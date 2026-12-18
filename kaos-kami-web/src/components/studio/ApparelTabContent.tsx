@@ -144,12 +144,12 @@ export const ApparelTabContent: React.FC<ApparelTabContentProps> = ({
                       : `${info.name} (Rp ${info.basePriceIdr.toLocaleString("id-ID")})`
                 }
                 aria-disabled={locked}
-                className={`px-3 py-2 rounded-xl border text-left flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                className={`px-3 py-2 rounded-xl border text-left flex items-center justify-between gap-2 transition-[color,background-color,border-color,transform] duration-150 active:scale-[0.98] cursor-pointer ${
                   isActive
-                    ? "bg-brand-accent/10 text-brand-accent border-brand-accent/70 shadow-xs"
+                    ? "bg-brand-accent/10 text-brand-accent border-brand-accent shadow-xs"
                     : locked
-                      ? "bg-surface/40 border-border-subtle/50 text-text-muted/45 cursor-not-allowed"
-                      : "bg-surface/60 border-border-subtle/60 text-text-primary hover:bg-surface hover:border-border-strong"
+                      ? "bg-slate-50 dark:bg-white/[0.02] border-slate-200/60 dark:border-white/5 text-text-muted/45 cursor-not-allowed"
+                      : "bg-white dark:bg-white/[0.04] border-slate-200 dark:border-white/10 text-text-primary hover:border-slate-300 dark:hover:border-white/25"
                 }`}
               >
                 <span className="text-xs font-semibold truncate">{label}</span>
@@ -171,16 +171,6 @@ export const ApparelTabContent: React.FC<ApparelTabContentProps> = ({
               </button>
             );
           })}
-          {currentApparelSizes.length > 4 && (
-            <button
-              type="button"
-              onClick={() => setShowAllSizes((v) => !v)}
-              className="py-2 px-2.5 rounded-xl text-[11px] font-medium text-brand-accent bg-brand-accent/8 hover:bg-brand-accent/15 transition-colors flex items-center gap-1 cursor-pointer"
-            >
-              <span>{showAllSizes ? "Ringkas" : "Selengkapnya"}</span>
-              {showAllSizes ? <ChevronUp size={11} /> : <ChevronDown size={11} />}
-            </button>
-          )}
         </div>
       </div>
 
@@ -375,7 +365,7 @@ export const ApparelTabContent: React.FC<ApparelTabContentProps> = ({
                       : "bg-brand-accent text-white border-brand-accent shadow-xs"
                     : isSzOut
                       ? "bg-rose-50/70 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800/50 text-rose-700 dark:text-rose-300"
-                      : "bg-surface/60 border-border-subtle/70 text-text-primary hover:bg-surface hover:border-brand-accent/40"
+                      : "bg-white dark:bg-white/[0.04] border-slate-200 dark:border-white/10 text-text-primary hover:border-brand-accent/50"
                 }`}
               >
                 <div className="flex items-center gap-1">
@@ -411,7 +401,7 @@ export const ApparelTabContent: React.FC<ApparelTabContentProps> = ({
         </div>
 
         {/* Quick Physical Dimension Strip (1-Baris Ringkas) */}
-        <div className="mt-3 px-3 py-2 rounded-xl bg-surface/60 flex items-center justify-between text-[11px] tabular-nums">
+        <div className="mt-3 px-3 py-2 rounded-xl bg-slate-50 dark:bg-white/[0.04] border border-slate-200/70 dark:border-white/10 flex items-center justify-between text-[11px] tabular-nums">
           <div className="flex items-center gap-2 truncate">
             <Ruler size={12} className="text-brand-accent shrink-0" />
             <div className="truncate">

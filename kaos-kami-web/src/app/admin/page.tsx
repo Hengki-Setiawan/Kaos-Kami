@@ -120,7 +120,7 @@ export default async function AdminHomeOverviewPage() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
         <Link
           href="/admin/laporan"
-          className="p-4 rounded-2xl bg-surface border border-border-subtle hover:border-border-strong transition-colors space-y-2"
+          className="p-4 rounded-2xl bg-white dark:bg-surface border border-slate-200/80 dark:border-white/10 hover:border-slate-300 dark:hover:border-white/25 shadow-xs transition-colors space-y-2"
         >
           <div className="flex items-center justify-between text-text-muted">
             <span className="font-medium">Omzet Terkonfirmasi</span>
@@ -134,7 +134,7 @@ export default async function AdminHomeOverviewPage() {
 
         <Link
           href="/admin/orders"
-          className="p-4 rounded-2xl bg-surface border border-border-subtle hover:border-border-strong transition-colors space-y-2"
+          className="p-4 rounded-2xl bg-white dark:bg-surface border border-slate-200/80 dark:border-white/10 hover:border-slate-300 dark:hover:border-white/25 shadow-xs transition-colors space-y-2"
         >
           <div className="flex items-center justify-between text-text-muted">
             <span className="font-medium">Perlu Tindakan</span>
@@ -150,7 +150,7 @@ export default async function AdminHomeOverviewPage() {
 
         <Link
           href="/admin/production"
-          className="p-4 rounded-2xl bg-surface border border-border-subtle hover:border-border-strong transition-colors space-y-2"
+          className="p-4 rounded-2xl bg-white dark:bg-surface border border-slate-200/80 dark:border-white/10 hover:border-slate-300 dark:hover:border-white/25 shadow-xs transition-colors space-y-2"
         >
           <div className="flex items-center justify-between text-text-muted">
             <span className="font-medium">Antrean Sablon DTF</span>
@@ -164,7 +164,7 @@ export default async function AdminHomeOverviewPage() {
 
         <Link
           href="/admin/designs"
-          className="p-4 rounded-2xl bg-surface border border-border-subtle hover:border-border-strong transition-colors space-y-2"
+          className="p-4 rounded-2xl bg-white dark:bg-surface border border-slate-200/80 dark:border-white/10 hover:border-slate-300 dark:hover:border-white/25 shadow-xs transition-colors space-y-2"
         >
           <div className="flex items-center justify-between text-text-muted">
             <span className="font-medium">Desain & Pelanggan</span>
