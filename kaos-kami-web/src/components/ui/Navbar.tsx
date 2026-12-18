@@ -189,7 +189,10 @@ export const Navbar: React.FC = () => {
           >
             <ShoppingBag size={16} />
             {cartCount > 0 && (
-              <span className="absolute -top-1 -right-1 min-w-4 h-4 px-1 rounded-full bg-brand-accent text-canvas text-[9px] font-mono font-bold flex items-center justify-center shadow-xs">
+              <span
+                key={cartCount}
+                className="animate-number-pop absolute -top-1 -right-1 min-w-4 h-4 px-1 rounded-full bg-brand-accent text-canvas text-[9px] font-mono font-bold tabular-nums flex items-center justify-center shadow-xs"
+              >
                 {cartCount > 99 ? "99+" : cartCount}
               </span>
             )}

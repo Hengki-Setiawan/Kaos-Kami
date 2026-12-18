@@ -15,6 +15,7 @@ const STATIC_ROUTES: Array<{ path: string; changeFrequency: "daily" | "weekly" |
   { path: "/terms", changeFrequency: "monthly", priority: 0.5 },
   { path: "/refund", changeFrequency: "monthly", priority: 0.5 },
   { path: "/privacy", changeFrequency: "monthly", priority: 0.3 },
+  { path: "/cookies", changeFrequency: "monthly", priority: 0.3 },
   { path: "/kredit", changeFrequency: "monthly", priority: 0.3 },
 ];
 

@@ -50,6 +50,12 @@ export const metadata: Metadata = {
     "mockup 3d kaos",
   ],
   authors: [{ name: "Kaos Kami Studio" }],
+  alternates: {
+    canonical: "/",
+  },
+  ...(process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION
+    ? { verification: { google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION } }
+    : {}),
   openGraph: {
     title: "Kaos Kami | Sablon Kaos & Streetwear Makassar",
     description: "Jasa sablon DTF satuan tanpa minimal order & kaos polos berkualitas di Kota Makassar.",

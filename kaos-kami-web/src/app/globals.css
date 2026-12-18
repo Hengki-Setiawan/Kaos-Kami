@@ -2,6 +2,31 @@
 @tailwind components;
 @tailwind utilities;
 
+@layer base {
+  /* Design Term #12 (Widow Prevention): cegah 1 kata menggantung di akhir baris */
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
+  }
+}
+
+/* Design Term #10/#18/#20: View Transitions & spring curve yang interruptible */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 210ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: 1ms;
+  }
+}
+
 /* A11y enterprise: indikator fokus keyboard yg tak bisa dimatikan (WCAG 2.4.7).
    JANGAN tambah outline:none tanpa pengganti di mana pun. */
 :focus-visible {
@@ -362,8 +387,56 @@ textarea {
 
 @media (prefers-reduced-motion: reduce) {
   .animate-marquee-continuous,
-  .animate-marquee-ticker {
+  .animate-marquee-ticker,
+  .animate-check-draw,
+  .animate-error-shake,
+  .animate-number-pop {
     animation: none;
     transform: none;
   }
+}
+
+/* High-Craft Micro-Interactions (#2 Number pop-in, #7 Success check, #10 Error shake) */
+@keyframes check-draw {
+  0% {
+    stroke-dashoffset: 24;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+.animate-check-draw {
+  stroke-dasharray: 24;
+  stroke-dashoffset: 24;
+  animation: check-draw 240ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes error-shake {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  20%, 60% {
+    transform: translate3d(-4px, 0, 0);
+  }
+  40%, 80% {
+    transform: translate3d(4px, 0, 0);
+  }
+}
+.animate-error-shake {
+  animation: error-shake 260ms cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+@keyframes number-pop {
+  0% {
+    transform: scale(0.72);
+  }
+  55% {
+    transform: scale(1.14);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.animate-number-pop {
+  animation: number-pop 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }

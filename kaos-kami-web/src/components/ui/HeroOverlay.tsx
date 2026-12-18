@@ -135,9 +135,10 @@ export const HeroOverlay: React.FC = () => {
                 el.scrollIntoView({ behavior: "smooth" });
               }
             }}
-            className="inline-flex items-center px-6 py-3 rounded-full bg-surface/85 backdrop-blur-xl border border-border-subtle hover:border-text-primary/30 text-text-primary font-sans font-medium text-sm whitespace-nowrap transition-[border-color,color,transform] duration-150 active:scale-[0.97]"
+            className="group inline-flex items-center gap-1.5 px-6 py-3 rounded-full bg-surface/85 backdrop-blur-xl border border-border-subtle hover:border-text-primary/30 text-text-primary font-sans font-medium text-sm whitespace-nowrap transition-[border-color,color,transform] duration-150 active:scale-[0.97]"
           >
             <span>Belanja Katalog</span>
+            <span aria-hidden="true" className="inline-block transition-transform duration-150 group-hover:translate-x-0.5">→</span>
           </a>
         </div>
 

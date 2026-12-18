@@ -1237,7 +1237,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
           className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5 space-y-4 scrollbar-thin scrollbar-thumb-slate-300 dark:scrollbar-thumb-white/10"
         >
           {errorMessage && (
-            <div role="alert" className="p-3 rounded-xl bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 text-red-700 dark:text-red-300 text-xs font-medium flex items-center gap-2 animate-fadeIn">
+            <div role="alert" className="p-3 rounded-xl bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 text-red-700 dark:text-red-300 text-xs font-medium flex items-center gap-2 animate-error-shake">
               <AlertCircle size={16} className="shrink-0 text-red-600 dark:text-red-400" />
               <span>{errorMessage}</span>
             </div>
@@ -2229,7 +2229,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
                     </span>
                   </label>
                   {errorMessage && (
-                    <div role="alert" className="p-3 rounded-xl bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 text-red-700 dark:text-red-300 text-xs font-medium flex items-center gap-2">
+                    <div role="alert" className="p-3 rounded-xl bg-red-50 dark:bg-red-500/10 border border-red-200 dark:border-red-500/30 text-red-700 dark:text-red-300 text-xs font-medium flex items-center gap-2 animate-error-shake">
                       <AlertCircle size={15} className="shrink-0 text-red-600 dark:text-red-400" />
                       <span>{errorMessage}</span>
                     </div>

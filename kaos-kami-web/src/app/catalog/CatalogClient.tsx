@@ -344,15 +344,28 @@ export function CatalogClient() {
     openCart();
   };
 
+  // Design Term #20: Shared/View Transition ringan (0 KB JS) dengan fallback aman
+  const withViewTransition = (fn: () => void) => {
+    const doc = typeof document !== "undefined" ? (document as Document & { startViewTransition?: (cb: () => void) => void }) : null;
+    const reduced = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (doc?.startViewTransition && !reduced) {
+      doc.startViewTransition(fn);
+    } else {
+      fn();
+    }
+  };
+
   // Handler Buka Modal Quick View / Preview 3D
   const handleOpenQuickView = (product: ProductVariantItem, initialMode: "photo" | "3d" = "photo") => {
     const defaultSize = cardSelectedSizes[product.id] || product.size || "L";
-    setQuickViewProduct(product);
-    setModalMode(initialMode);
-    setModalSize(defaultSize);
-    setModalQty(1);
-    setActivePhotoIndex(0);
-    setModalAdded(false);
+    withViewTransition(() => {
+      setQuickViewProduct(product);
+      setModalMode(initialMode);
+      setModalSize(defaultSize);
+      setModalQty(1);
+      setActivePhotoIndex(0);
+      setModalAdded(false);
+    });
   };
 
   // Handler Add to Cart dari dalam Modal Quick View
@@ -499,8 +512,8 @@ export function CatalogClient() {
               ].map((c) => (
                 <button
                   key={c.id}
-                  onClick={() => setSelectedCategory(c.id)}
-                  className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-[color,background-color,border-color,opacity,transform,box-shadow] shrink-0 ${
+                  onClick={() => withViewTransition(() => setSelectedCategory(c.id))}
+                  className={`px-2.5 py-1 rounded-md text-[11px] font-semibold active:scale-[0.97] transition-[color,background-color,border-color,opacity,transform,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] shrink-0 ${
                     selectedCategory === c.id
                       ? "bg-brand-accent text-canvas font-bold shadow-xs"
                       : "text-text-muted hover:text-text-primary hover:bg-surface"
@@ -517,8 +530,8 @@ export function CatalogClient() {
               {["ALL", "S", "M", "L", "XL", "XXL"].map((sz) => (
                 <button
                   key={sz}
-                  onClick={() => setSelectedSizeFilter(sz)}
-                  className={`min-w-[24px] h-6 px-1 rounded text-[10px] font-mono font-bold transition-[color,background-color,border-color,opacity,transform,box-shadow] flex items-center justify-center ${
+                  onClick={() => withViewTransition(() => setSelectedSizeFilter(sz))}
+                  className={`min-w-[24px] h-6 px-1 rounded text-[10px] font-mono font-bold active:scale-[0.96] transition-[color,background-color,border-color,opacity,transform,box-shadow] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] flex items-center justify-center ${
                     selectedSizeFilter === sz
                       ? "bg-brand-accent text-canvas"
                       : "text-text-muted hover:text-text-primary hover:bg-surface"
@@ -703,7 +716,18 @@ export function CatalogClient() {
                       >
                         {isAdded ? (
                           <>
-                            <Check size={12} />
+                            <svg
+                              viewBox="0 0 16 16"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2.2"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              className="w-3 h-3 shrink-0"
+                              aria-hidden="true"
+                            >
+                              <path d="M3.2 8.4 L6.4 11.6 L12.8 4.4" className="animate-check-draw" />
+                            </svg>
                             <span>Masuk Keranjang</span>
                           </>
                         ) : isOutOfStock ? (
